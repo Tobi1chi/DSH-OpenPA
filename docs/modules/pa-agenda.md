@@ -6,36 +6,36 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 ## 设计思路
 
-用户已明确安排的时间与标题属于日程。待办描述能独立勾选的事项，现状卡则保留证据和进展。夜间整理可以从日程核对安排，把长期记忆用于日程之外的原因和结果。重复日程保留原规则，查询时只展开需要的时间段，以便调整整组或取消其中一次。[日程归属决策](../../.arch/ground_truth.md)
+用户明确安排的时间和标题以日程库为准。待办是能单独勾掉的事项，现状卡则记录证据和进展。夜间整理从日程核对安排，长期记忆只记日程放不下的原因和结果。重复日程保存规则本身，查询时只展开需要的时间段，便于修改整组或取消其中一次。[日程归属决策](../../.arch/ground_truth.md#作用域--pa_memory_dreaming)
 
 ## 内部结构
 
-`packages/core/src/index.ts` 的 `createAgenda` 打开库、组装 `PaAgenda`，`time.ts` 和 `recurrence.ts` 处理时间、发生编号和重复规则。`types.ts` 定义 `AgendaEvent`、`Todo`、`Repeat`、`EventPatch`。`packages/dsh/src/plugin.ts` 发布服务，`tools.ts` 处理角色权限和参数。
+`packages/core/src/index.ts` 的 `createAgenda` 打开库、组装 `PaAgenda`，`time.ts` 和 `recurrence.ts` 处理时间解析和重复规则展开。`types.ts` 定义 `AgendaEvent`、`Todo`、`Repeat`、`EventPatch`。`packages/dsh/src/plugin.ts` 发布服务，`tools.ts` 处理角色权限和参数。
 
 ## 关键流程
 
-1. 录入定时时使用具体时刻，全天日程用当地日期。全天结束日不包含在日程内；工具和服务按配置时区解释日期。
-2. 查询 `[from, to)` 时，展开与区间相交的发生；重复支持日、工作日、周、月、年。短月和闰日按实现落到有效日期，重复保持当地开始时间。
-3. 修改一般作用于整组。删除可用发生编号和 `occurrence` 指定一次例外。勾掉待办时记录完成时刻。成功写入后 `onChange` 通知网页等消费者重读。
+1. 时间可写 `YYYY-MM-DD HH:mm`（按配置时区解释）、带时区的 ISO 时间，或纯日期（表示全天）。全天日程的结束日期不包含在内。
+2. 查询 `[from, to)` 时，展开与区间相交的各次日程；重复支持每天、工作日、每周、每月、每年，并保持当地开始时间。按月重复遇到短月落在当月最后一天；闰日的年重复在平年落在 2 月 28 日。
+3. 修改和删除默认作用于整组；删除时用 `occurrence` 指定日期，只取消其中一次。勾掉待办时记录完成时间。写入成功后 `onChange` 通知网页等使用方重读。
 
 ## 对外接口
 
-- `paAgenda.events(range: EventRange): AgendaEvent[]`，`readEvent(id): AgendaEvent | undefined`。
+- `paAgenda.events(range: EventRange): AgendaEvent[]`，`readEvent(id): AgendaEvent | undefined`，`toInstant(value): string`，`timeZone`。
 - `addEvent(event)`、`updateEvent(id, patch)`、`removeEvent(id, { occurrence }?)`；`todos({ includeDone? })`、`addTodo(todo)`、`updateTodo(id, patch)`、`removeTodo(id)`、`onChange(cb)`。
-- DSH 工具 `calendar({ action, ... })`、`todo({ action, ... })`。网页和感知直接消费服务。[类型定义](https://github.com/Tobi1chi/pa-agenda/blob/main/packages/core/src/types.ts)
+- DSH 工具 `calendar({ action, ... })`（list、add、update、remove）、`todo({ action, ... })`（另有 done）。`calendar` 的 list 默认查今天起 7 天，`todo` 的 list 默认只列未完成。网页、pa-sense 和 shell 的夜间整理直接使用服务。[类型定义](https://github.com/Tobi1chi/pa-agenda/blob/main/packages/core/src/types.ts)
 
 ## 配置
 
-`timeZone` 可显式指定。工具 `writers` 默认 `pa-main`，`readers` 默认 `pa-info`。数据根用 `PA_DATA_DIR`，否则由 DSH home 派生。
+`timeZone` 默认取环境变量 `TZ`，再退到 `Asia/Shanghai`。工具权限：`writers` 默认 `["pa-main"]`，`readers` 默认 `["pa-info"]`，读者只能 list，其他会话看不到这两个工具。数据根取 `PA_DATA_DIR`，否则为 DSH home 下的 `pa/`。
 
 ## 数据与持久化
 
-默认 `run/data/pa-agenda/agenda.sqlite`，用 WAL。表分日程、待办和重复例外。完成的待办继续保留，带完成时间。
+`<数据根>/pa-agenda/agenda.sqlite`，pa-app 下为 `run/data/pa-agenda/agenda.sqlite`，用 WAL。表分日程、待办和重复例外。完成的待办继续保留，带完成时间。
 
 ## 测试
 
-`npm test`、`npm run typecheck`。有 DSH 时可指定 `DSH_BIN` 跑 `npm run test:smoke`。测试覆盖日期边界、重复例外、角色权限和工具流程。
+`npm test`、`npm run typecheck`。`npm run test:smoke` 需要 `DSH_BIN` 指向 DSH 0.2.2-rc.5 的绝对路径，用真 DSH 加日程和待办、重启后再列出。测试覆盖日期与时区边界、重复与例外、重叠提示、角色权限和工具流程。
 
 ## 已知限制与计划
 
-删除整组目前硬删，尚无独立的取消历史。连接器提供日程/待办查询，当前不发布变更推送。外部日历同步没有装入默认发行。[仓库说明](https://github.com/Tobi1chi/pa-agenda/blob/main/README.md)
+删除整组是硬删，不留取消记录。pa-sense 连接器只提供查询，日程变更不产生推送。没有外部日历同步。[仓库说明](https://github.com/Tobi1chi/pa-agenda/blob/main/README.md)

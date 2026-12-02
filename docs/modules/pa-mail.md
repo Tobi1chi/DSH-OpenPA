@@ -13,9 +13,9 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 | 包与代表文件 | 职责 |
 | --- | --- |
 | `packages/core/src/index.ts`、`config.ts` | `createMailService`、账号加载、生命周期和互斥锁。 |
-| core 的 `sync.ts`、`archive.ts`、`mime.ts` | IMAP 连接与游标、邮件解析、线程和附件引用、SQLite 索引。 |
+| core 的 `sync.ts`、`archive.ts`、`mime.ts`、`store.ts`、`outbox.ts` | IMAP 连接与游标、邮件解析、线程和附件引用、SQLite 索引、待发布事件队列。 |
 | core 的 `drafts.ts`、`draft-remote.ts`、`deliveries.ts`、`owner.ts` | 草稿的本地/服务器状态、服务器发送结果核对、主人身份验证。 |
-| `packages/dsh/src/plugin.ts`、`tools.ts`、`send.ts` | 注册工具与来源服务，启用事件发布和审批，隔离模型所见的外部正文。 |
+| `packages/dsh/src/plugin.ts`、`tools.ts`、`send.ts`、`presentation.ts` | 注册工具与 `paMailSource`，选择事件发布路径，接入发送审批，给模型所见的外部正文加边界并交 `paPolicy` 检查。 |
 | `packages/cli` | 账号设置、诊断、收信、搜索、草稿、确认发送与脚本化管理。 |
 
 主要类型是 `MailService`、`SearchQuery`、`MailView`、`DraftView`、`SendPreview` 和 `SendOutcome`。源码在 [core/types.ts](https://github.com/Tobi1chi/pa-mail/blob/main/packages/core/src/types.ts)。
@@ -25,9 +25,9 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 ### 收信与原文查询
 
 1. 载入账号和授权配置，按文件夹 UID 游标同步。首次回填以 UID 基线区分存量与新到来信。并发启动时由一个进程持有收信租约，其他进程仍可读库。
-2. 解析 MIME，把正文、线程、时间、位置和附件信息写本地归档。新信事件与归档进度关联，写本地待发表队列。邮件正文和附件需要时再查。
-3. DSH 适配器为 `pa-sense` 暴露订阅。感知接管时，将稳定事件交给网关落盘后确认。感知停用、缺失等条件下可改为直接向总线投递，事件保留自己的原始引用。
-4. `mail_read` 取正文或下载指定附件。邮件文本可以经 `paPolicy` 处理。PA 自有邮箱中声称来自主人的文字要通过可信 DMARC 或本地 DKIM 等校验，验证成功的主人说明由工具单独标识。
+2. 解析 MIME，把正文、线程、时间、位置和附件信息写本地归档。新信事件与归档进度关联，写入本地待发布队列。邮件正文和附件需要时再查。
+3. DSH 适配器经 `paMailSource.subscribeNew` 让 pa-sense 订阅新信。pa-sense 在场时，事件交给它写入后才算确认。pa-sense 未加载或不接管邮件时，改为直接投给 `paAgentmsg`，事件保留自己的原始引用。
+4. `mail_read` 分段读邮件或整条线索，指定附件序号时下载该附件。邮件文本在 `paPolicy` 存在时交它检查。PA 自有邮箱中声称来自主人的文字要通过可信 DMARC 或本地 DKIM 等校验，验证成功的主人说明由工具单独标识。
 
 ### 草稿确认与外发
 
@@ -45,16 +45,16 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 
 ## 配置
 
-插件 `dataDir`、`timing`、`enabled` 选择路径、服务间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由通道网关的 `approval.rules.externalMail` 管理，模块独立运行仍默认确认。[配置与协议](https://github.com/Tobi1chi/pa-mail/blob/main/docs/contract.md)
+插件 `dataDir`（默认 `$PA_DATA_DIR/pa-mail`，pa-app 用 `PA_MAIL_DIR` 指定）、`timing`、`enabled`（默认 true）选择路径、重连与轮询间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由通道网关的 `approval.rules.externalMail` 管理，模块独立运行仍默认确认。[配置与协议](https://github.com/Tobi1chi/pa-mail/blob/main/docs/contract.md)
 
 ## 数据与持久化
 
-默认 `run/data/pa-mail/mail.sqlite` 用 WAL 存邮件、FTS5 索引、游标、线程、事件 outbox、草稿和投递状态。附件按需保存。账号参数在 `config.json`，授权码在 `secrets.json`，目录和凭据文件限制为当前用户。应让模型可运行的 shell 沙箱排除整个邮件数据目录。
+`<dataDir>/mail.sqlite`（pa-app 装配下在 `run/data/pa-mail/`）用 WAL 存邮件、FTS5 索引、游标、线程、事件 outbox、草稿和投递状态。附件在读取时才下载到 `attachments/`。账号参数在 `config.json`，授权码在 `secrets.json`，目录和凭据文件限制为当前用户。模型能用的 shell 沙箱应排除整个邮件数据目录。
 
 ## 测试
 
-`npm test`、`npm run typecheck`。core 测试用假 IMAP/SMTP、DNS 和权限夹具，覆盖回填、同步、草稿以及不确定投递；DSH 测试检查工具、发布和发送审批。另有 [验收入口](https://github.com/Tobi1chi/pa-mail/blob/main/acceptance/run.sh)。
+`npm test`、`npm run typecheck`。core 测试用假 IMAP/SMTP、代理和 DNS 夹具，覆盖配置、回填、同步、归档、草稿、主人验证以及结果不明的投递；DSH 测试检查工具、内容检查、事件发布路径和发送审批；CLI 测试覆盖账号、草稿和终端确认发送。另有 [验收入口](https://github.com/Tobi1chi/pa-mail/blob/main/acceptance/run.sh)。
 
 ## 已知限制与计划
 
-真实邮箱登录、不同客户端的线程与已发送文件夹行为需要按平台验证。工具仅编辑纯文本草稿，无法自己添加附件或改富文本；可发送服务器已保存的既有附件和富文本。附件只下载，正文解析有限长。某些 IMAP 服务器缺少 UIDPLUS，删除自有草稿的核对存在短暂并发窗口。[真实邮箱验收清单](https://github.com/Tobi1chi/pa-mail/blob/main/docs/real-mailbox-checklist.md)
+真实邮箱登录、不同客户端的线程与已发送文件夹行为需要按平台验证。工具仅编辑纯文本草稿，无法自己添加附件或改富文本；可发送服务器已保存的既有附件和富文本。附件只下载不解析，正文解析上限 1 MiB。某些 IMAP 服务器缺少 UIDPLUS，删除自有草稿的核对存在短暂并发窗口。[真实邮箱验收清单](https://github.com/Tobi1chi/pa-mail/blob/main/docs/real-mailbox-checklist.md)

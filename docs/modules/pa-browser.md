@@ -12,38 +12,38 @@ pa-browser 给主 PA 增加可以并行的网页事务。每次 `browser` 调用
 
 - `packages/core/src/index.ts` 实现 `Browser`、`Session`、`Step`。任务根据会话 ID 选择 Chrome 窗口和当前目标，顺序执行步骤。
 - core 的 `cdp.ts`、`snapshot.ts`、`dom.ts` 管 Chrome 连接和控件快照，`native.ts` 通过 agent-browser 执行浏览器命令，`front.ts` 管理前台选择。
-- core 的 `control.ts` 管理暂停和接管的执行租约，`policy.ts` 含页面状态、控件和支付类操作的判定。
-- `packages/dsh/src/plugin.ts`、`preset.ts` 注册 DSH 工具、浏览器预设、实时模型选择和内容/审批接入。`packages/dsh/bin/` 生成和运行 Chrome、TigerVNC、noVNC 的用户服务。
+- core 的 `control.ts` 管理暂停和接管的执行租约，`policy.ts` 含页面状态、控件和支付类操作的判定，`config.ts` 读宿主 `config.json`。
+- `packages/dsh/cordis.patch.yml` 定义 `browser` 预设和 spawn 型 `browser` 工具。`plugin.ts` 注册六个浏览器工具、`paBrowser` 服务、实时模型选择和内容检查/审批接入，`preset.ts` 把预设内的工具限制为这六个。`packages/dsh/bin/` 生成和运行显示器（TigerVNC）、Chrome、noVNC 三个 systemd 用户服务。
 
 ## 关键流程
 
 1. 主 PA 用 DSH 的 spawn 工具启动 `browser` 预设。子助理得到显式任务描述，然后用 `browser_open` 和 `browser_read` 识别目标。阅读以可访问树、页面内容和稳定程度有限的控件引用为主，可按关键词或偏移读取。
 2. `browser_do` 接受一组 `Step`，按序操作并对当前窗口、页面和控件做检查。检测到支付操作或需要凭证等情况时停止相关步骤。已经写出且结果不明的操作应先回站点查结果。
-3. 识别出登录或表单提交且网关规则启用时，插件通过 DSH 请求批准。等待时释放步骤执行占用，之后重新进入执行。拒绝或等待期间发生接管时停止原步骤；发生接管时工具会要求先重读页面。
-4. `browser_handoff` 返回任务卡点及查看入口。主 PA 请求用户在网页或 noVNC 接手。Web 代理默认只读，接管模式等待持有的步骤租约退出后放行用户输入。交还后可调用 `send_message` 让原子助理重读当前页面，再决定下一步。
+3. 识别出登录或表单提交，且通道网关的 `browserLogin` 或 `submitForm` 规则启用时，插件通过 DSH 请求批准；没有加载网关时不询问。等待时释放步骤执行占用，之后重新进入执行。拒绝或等待期间发生接管时停止原步骤；发生接管时工具会要求先重读页面。
+4. `browser_handoff` 返回任务卡点及查看入口。主 PA 请求用户在网页或 noVNC 接手。pa-ui 的网页代理默认只读；接管时等当前步骤到达边界、释放租约后才放行用户输入。交还后主 PA 可用 `send_message` 叫回原来的子助理，先重读当前页面再决定下一步。
 5. 子助理通过 DSH 回主 PA。用户登录资料由 Chrome 维持，空闲任务窗口按配置回收。在同一账号上并行执行多个写操作可能互相干扰，应按任务拆分读与写。
 
 [接管和审批时序](../architecture.md#流程三浏览器事务接管与审批)
 
 ## 对外接口
 
-- `paBrowser.status(): Promise<BrowserStatus>` 给网页查询是否在运行、当前任务、是否等待/接管，查看地址通过单独的 `paBrowser.viewUrl: string` 提供。
+- `paBrowser.status(): Promise<BrowserStatus>` 给网页查询是否在运行、当前网址和标题、步数、是否等待、暂停或接管；查看地址由 `paBrowser.viewUrl: string` 提供。
 - `paBrowser.control(action: "pause" | "resume" | "takeOver" | "handBack")` 返回暂停和接管结果。
 - `browser_open({ url, newWindow? })`、`browser_read({ find?, limit?, from? })`、`browser_do({ steps })`、`browser_window({ action, id? })`、`browser_handoff({ reason })`、`browser_screenshot({})`。
-- 适配层在正文路径使用 `paPolicy.inspect`，当前调用用 `im-inbound` 来源标签。表单和登录分别问 `paImGateway.requiresApproval`，真正的审批调用 DSH `approval.request`。[工具实现](https://github.com/Tobi1chi/pa-browser/blob/main/packages/dsh/src/plugin.ts)
+- 工具返回的网页文字在 `paPolicy` 存在时经 `paPolicy.inspect` 检查，来源标签为 `im-inbound`。表单和登录分别问 `paImGateway.requiresApproval`，审批本身调用 DSH `approval.request`。[工具实现](https://github.com/Tobi1chi/pa-browser/blob/main/packages/dsh/src/plugin.ts)
 
 ## 配置
 
-插件读 `dataDir`、`direct`、`idleHours`、`model`。`direct` 允许普通会话直接获得工具，仍受该会话工具配置约束；`idleHours` 默认 24，0 关闭回收；`model` 可即时改。宿主 `config.json` 配显示、尺寸、`rfbPort`、`viewPort`、`cdpPort`、Chrome/VNC 可执行程序、`novncDir`、`viewUrl`、`askFirst`、`chromeArgs`。宿主与插件的数据目录须对应。[宿主配置](https://github.com/Tobi1chi/pa-browser/blob/main/README.md#配置)
+插件读 `dataDir`（默认 `$PA_DATA_DIR/pa-browser`）、`direct`（默认 false）、`idleHours`、`model`。`direct` 允许普通会话直接获得工具，仍受该会话工具配置约束；`idleHours` 默认 24，0 关闭回收；`model` 可即时改。宿主 `config.json` 配显示号、窗口尺寸、`rfbPort`、`viewPort`、`cdpPort`（默认 47831）、Chrome/Xtigervnc/websockify 可执行程序、`novncDir`、`viewUrl`、`askFirst`（点击前要先问用户的按钮关键词，付款规则始终生效）、`chromeArgs`。宿主与插件的数据目录须对应。[宿主配置](https://github.com/Tobi1chi/pa-browser/blob/main/README.md#配置)
 
 ## 数据与持久化
 
-默认 `run/data/pa-browser/` 下的 `profile/` 保存 Chrome 用户资料，`windows.json` 保存任务到窗口的映射，`blocked.jsonl` 记录拦截，`shots/` 存工具截图。Chrome 用户目录包含登录会话，不能随源码提交。窗口状态依赖运行中的 Chrome，恢复任务时要重新确认窗口和页面。
+数据目录（pa-app 装配下为 `run/data/pa-browser/`）下的 `profile/` 保存 Chrome 用户资料，`windows.json` 保存任务到窗口的映射，`blocked.jsonl` 记录拦截，`shots/` 存工具截图。Chrome 用户目录包含登录会话，不能随源码提交。窗口状态依赖运行中的 Chrome，恢复任务时要重新确认窗口和页面。
 
 ## 测试
 
-`npm test`、`npm run typecheck`。仓库有策略判断、宿主配置、插件审批和 Chrome 集成用例。真实 Chrome 场景还需验证站点登录、跨窗口行为和用户接管。[集成用例](https://github.com/Tobi1chi/pa-browser/blob/main/packages/core/test/browser.integration.test.ts)
+`npm test`、`npm run typecheck`。core 测试覆盖网址检查、空闲回收、支付与页面状态判定、弹窗、凭证输入、读页和控件定位、接管与交还；DSH 测试覆盖工具注册、`paPolicy` 接入、预设工具范围和 systemd 服务文件。有界面 Chrome 的集成用例需设 `PA_BROWSER_IT=1` 才运行。真实站点的登录、跨窗口行为和用户接管仍需手动验证。[集成用例](https://github.com/Tobi1chi/pa-browser/blob/main/packages/core/test/browser.integration.test.ts)
 
 ## 已知限制与计划
 
-可读性取决于页面的结构。画布、闭合 Shadow DOM 和缺少名称的控件可能要接手。支付识别覆盖内置规则可见的情形，付款仍由人做。跨网站的登录、认证和恢复由平台决定。独立网页监视、自动积累站点适配器和 Mac 桥属于早期方案或扩展方向，当前发行未接入。[设计原稿](https://github.com/Tobi1chi/pa-browser/blob/main/DESIGN.md)
+可读性取决于页面的结构。画布、闭合 Shadow DOM 和缺少名称的控件可能需要用户接手。支付识别覆盖内置规则可见的情形，付款仍由人做。各网站的登录、认证和会话恢复方式由网站决定。设计原稿里的网页盯梢、站点适配器积累和 Mac 扩展桥尚未实现。[设计原稿](https://github.com/Tobi1chi/pa-browser/blob/main/DESIGN.md)

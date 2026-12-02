@@ -1,6 +1,6 @@
 # DSH-OpenPA
 
-A personal agent built on DeepSeek Harness. It runs on an always-on Linux host, keeps track of what matters, and asks for approval before consequential actions. This repository is the documentation entry point. [pa-app](https://github.com/Tobi1chi/pa-app) assembles and runs the plugins.
+基于 DeepSeek Harness 的个人代理。常驻在一台 Linux 主机上，替你盯着要紧的事，重要动作先问你。本仓库只放文档和导航，插件的组装和运行在 [pa-app](https://github.com/Tobi1chi/pa-app)。
 
 ## 共生系统
 
@@ -38,7 +38,7 @@ PA 在 Linux 主机上常驻。它安静地收信、记住交代和跟进事项�
 | [pa-mem-bench](https://github.com/Tobi1chi/pa-mem-bench) | 记忆数据集和评测框架 | [记忆评测](docs/modules/pa-mem-bench.md) |
 | [pa-policy](https://github.com/Tobi1chi/pa-policy) | 外部内容入口检查与审计 | [内容策略](docs/modules/pa-policy.md) |
 | [pa-policy-eval](https://github.com/Tobi1chi/pa-policy-eval) | 独立的提示注入检测评测集 | [策略评测](docs/modules/pa-policy-eval.md) |
-| [pa-sense](https://github.com/Tobi1chi/pa-sense) | 只读来源契约、感知网关和首批连接器，待发布 | [感知](docs/modules/pa-sense.md) |
+| [pa-sense](https://github.com/Tobi1chi/pa-sense) | 只读来源契约、感知网关和首批连接器 | [感知](docs/modules/pa-sense.md) |
 | [pa-voice](https://github.com/Tobi1chi/pa-voice) | 全双工语音和任务委派原型 | [语音](docs/modules/pa-voice.md) |
 | [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | IM 配对、路由、队列和审批应答 | [通道网关](docs/modules/pa-imgateway.md) |
 | [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway-feishu) | 飞书与 Lark 机器人适配器 | [飞书](docs/modules/pa-imgateway-feishu.md) |

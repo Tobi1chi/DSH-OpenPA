@@ -1,10 +1,10 @@
 # 身份、头像和颜色
 
-在网页设置中的代理名页更新 `agentName`、`userTitle` 和 `persona`。在「外观」设置 `modeNames.assistant`、`modeNames.work` 和 `accent`。主 PA 的基础人设在发行 profile，额外的部署口吻可用 `run/persona.md` 或 `PA_PERSONA_FILE`。网页口吻作为主会话提示词的另一段读取。
+网页设置的第一页以代理名字为标题，在这里改名字（`agentName`）、怎么叫你（`userTitle`）和口吻（`persona`）。「外观」页改两个界面的名字（`modeNames.assistant`、`modeNames.work`）和主题色（`accent`）。主 PA 的基础人设在发行 profile（pa-app 的 `profile/cordis.patch.yml`）。部署时可在运行目录放 `persona.md`，或用 `PA_PERSONA_FILE` 指定文件，补充主 PA 的口吻。网页填写的口吻另作一段加进主会话的系统提示词。
 
-头像有三个状态。选尺寸一致的正方形 PNG/GIF，在网页分别上传到「待机」「忙碌」「等你」。内置上传走已认证的 `/pa-ui/avatar`，代理 dataDir 下的 `avatars/` 保存文件。可用项目 [A 版头像](../../brand/A-靛蓝底奶白猫.png)，也可上传自己的图片。
+头像有「平时」「在忙」「等你」三个状态，在第一页的「形象」下分别上传。每张须是边长不超过 1024 像素的正方形 PNG 或 GIF，不超过 2 MB，建议 128×128。上传走需登录的 `/pa-ui/avatar`，文件存在 PA 数据目录（`PA_DATA_DIR`）下的 `avatars/`。可以用项目的 [A 版头像](../../brand/A-靛蓝底奶白猫.png)，也可以上传自己的图片。
 
-扩展组件从看板 props 的 `identity`、`avatarSlot` 读取当前代理。下列片段取自实际状态枚举和前端应用主题色的位置。
+看板组件从 props 的 `identity` 和 `avatarSlot` 读当前代理的身份和头像状态。状态取值和前端应用主题色的代码如下。
 
 ```ts
 export const AVATAR_SLOTS = ['idle', 'busy', 'waiting'] as const
@@ -17,6 +17,6 @@ private setIdentity(identity: Identity): void {
 }
 ```
 
-自定义样式用 `var(--pa-accent)`，正文与背景可用 `--pa-ink`、`--pa-paper`、`--pa-panel`，让浅色和深色主题保持一致。
+自定义样式用 `var(--pa-accent)` 取主题色，文字和背景用 `--pa-ink`、`--pa-paper`、`--pa-panel`，浅色和深色主题会自动切换。
 
 [身份契约](https://github.com/Tobi1chi/pa-ui/blob/main/src/shared/identity.ts) · [主题与界面状态](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/mode.ts) · [头像上传](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/avatar.ts)

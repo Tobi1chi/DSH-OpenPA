@@ -7,15 +7,15 @@
 | [pa-app](pa-app.md) | 发行装配、启动和每日任务 |
 | [pa-ui](pa-ui.md) | 网页和扩展槽 |
 | [pa-agentmsg](pa-agentmsg.md) | 助理总线、现状卡与提醒 |
-| [pa-sense](pa-sense.md) | 通用只读感知，仓库待发布 |
-| [pa-mail](pa-mail.md) | 邮件收取和经确认发送 |
+| [pa-sense](pa-sense.md) | 通用只读感知 |
+| [pa-mail](pa-mail.md) | 邮件收取、归档和按规则确认外发 |
 | [pa-agenda](pa-agenda.md) | 日程和待办 |
 | [pa-mem](pa-mem.md) | 记忆、夜间整理、纠正 |
 | [pa-policy](pa-policy.md) | 外部内容检查与审计 |
 | [pa-browser](pa-browser.md) | 浏览器子助理和接管 |
-| [pa-imgateway](pa-imgateway.md) | 消息路由与审批应答 |
-| [pa-imgateway-feishu](pa-imgateway-feishu.md) | 飞书/Lark，有配置时加载 |
-| [pa-imgateway-telegram](pa-imgateway-telegram.md) | Telegram，有配置时加载 |
+| [pa-imgateway](pa-imgateway.md) | IM 网关：配对、路由与审批应答 |
+| [pa-imgateway-feishu](pa-imgateway-feishu.md) | 飞书/Lark 适配器，有 `config.json` 时加载 |
+| [pa-imgateway-telegram](pa-imgateway-telegram.md) | Telegram 适配器，有 `config.json` 时加载 |
 
 ## 独立插件和工具
 

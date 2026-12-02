@@ -6,7 +6,7 @@ pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判�
 
 ## 设计思路
 
-网页与邮件既含用户需要的原文，也可能含伪装成指令的文字、隐藏内容或不可靠链接。将展示文本、产生的发现和处置过程分开，可让来源模块保留原文，模型只看到运行时允许交付的版本。不同用户的自动化范围不同，强度用预设和覆盖项表达。默认选择本地规则与标记，在需要时才启用额外模型信号。早期把所有外部行为塞给 Shell 启发式审批的思路会重复 DSH 沙箱和审批，该部分复用宿主。[入口策略决策](../../.arch/ground_truth.md#作用域--ingest_guard-effect_policy) · [废弃方案](../../.arch/graveyard.md)
+网页与邮件既含用户需要的原文，也可能含伪装成指令的文字、隐藏内容或不可靠链接。把交给模型的文本、检测发现和处置分开，来源模块保留原文，模型只看到按档位处理后的版本。不同用户能接受的自动化范围不同，强度用预设档位加逐项覆盖表达。默认只用本地规则并打标，需要时再加模型判断。早期自建 bash 启发式审批的方案与 DSH 沙箱和审批重复，已改为复用宿主。[入口策略决策](../../.arch/ground_truth.md#作用域--ingest_guard-effect_policy) · [废弃方案](../../.arch/graveyard.md)
 
 ## 内部结构
 
@@ -32,30 +32,30 @@ flowchart LR
   Decide --> Audit["审计和可选隔离原文"]
 ```
 
-1. 发行模块 patch 关闭 DSH 的原 `web_fetch`，保留搜索 provider 与 `web_search`。`pa_read` 对请求和最终地址做适用的校验，再处理响应。对 `web_search` 用后置钩子检查结果，并记录会话已见过的可用链接。
-2. 生产者传入原文与 `IngestMeta`，含来源、内容类型、可选 URL 和会话。先按来源和预设决定是否渲染 HTML、清洗隐藏内容、启用规则和包装。规则产生发现、分数和可用文本范围。
-3. 可选 provider 为本地发现补充判断。reviewer 可按配置检查全部或部分材料，另看裁剪过的清洗移除内容。`reviewer-decides` 与 `any` 决定如何组合信号。reviewer 缺失或报错时，管线记录状况并可依赖本地发现。
-4. 根据发现和阈值返回原定清洗结果、打标、遮盖或隔离后的内容。隔离状态保留必要的摘要信息，原始文本只落到隔离目录。生产者应把 `result.content` 交给模型。
-5. 需要时启用会话来源追踪。严格预设可对相关的新地址与疑似网络 Shell 命令发起审批；地址是否可连接仍受选定 web provider 和宿主环境控制。
+1. 模块的 `cordis.patch.yml` 关闭 DSH 自带的 `web_fetch`（调用也会被拒绝），保留 `web_search`。`pa_read` 先校验请求地址，抓取后再校验最终地址，然后检查正文。`web_search` 的结果由后置钩子检查；开启网址来源追踪时，还会记下结果里出现过的链接。
+2. 调用方传入原文与 `IngestMeta`（来源、内容类型、可选 URL 和会话）。按来源和档位决定是否清洗隐藏内容、启用规则和包装；HTML 先转成文本。规则产生发现、分数和对应的文本范围。
+3. 可选的模型检测器和 reviewer 在规则之外补充判断。reviewer 按 `llmReview` 检查全部材料或只查规则命中的材料，另外看到截断后的清洗移除内容。`combine` 决定怎么合并：`reviewer-decides` 时 reviewer 给出分数后规则发现只作参考，`any` 时任一方命中即算。reviewer 缺失或出错时只记一条发现，仍按规则判定。
+4. 按发现和阈值返回清洗后的原文、打标、遮盖或隔离后的内容。隔离时模型只看到发现摘要，原文只写入隔离目录。调用方应只把 `result.content` 交给模型。
+5. 网址来源追踪记下用户消息和搜索结果里出现过的链接。standard 对参数较长的陌生网址、strict 对所有陌生网址，经 DSH 审批后才读取；strict 还在会话读过外部内容后，对疑似联网的 bash 命令发起审批。地址最终能否连接仍由所选 web provider 和宿主环境决定。
 
 ## 对外接口
 
 - `ctx.paPolicy.inspect(content: string, meta: IngestMeta): Promise<IngestResult>`。结果含 `content`、`verdict`、`score`、`findings`、`sha256` 与 `untrustedReturned`。
-- Core：`createIngestGate(config, { model?, llm?, renderHtml? })` 返回 `inspect`、`policy`、`recordOutcome`。适配登记的 provider 钩子可用 `detect(text, context)` 或 `review(text, context)`。
-- DSH：`pa_read({ url, purpose? })`，以及对 `web_search` 的后置检查。其他生产者显式调用 `inspect`，传实际会话 ID 才能关联会话状态。[现行适配](https://github.com/Tobi1chi/pa-policy/blob/main/packages/dsh/src/plugin.ts)
+- Core：`createIngestGate({ auditDir, ...config }, { model?, llm?, renderHtml? })` 返回 `inspect`、`policy`、`recordOutcome`。`model` 实现 `detect(text, context)`，`llm` 实现 `review(text, context)`。
+- DSH：`pa_read({ url, purpose? })`，以及对 `web_search` 的后置检查。其他调用方显式调用 `inspect`，传入真实会话 ID 才能共享会话的受污染状态。[现行适配](https://github.com/Tobi1chi/pa-policy/blob/main/packages/dsh/src/plugin.ts)
 
 ## 配置
 
-`level` 或 `PA_POLICY_LEVEL` 选择 `off / relaxed / standard / strict`，默认 `relaxed`。可单独设 `sources`、`sanitizeHidden`、`wrapUntrusted`、`detector`、`combine`、`llmReview`、`llmReviewSources`、`llmThreshold`、`onFlag`、`quarantineScore`。网址与会话行为由 `blockPrivateNetwork`、`urlProvenance`、`urlParamThreshold`、`trustedDomains`、`taint` 控制。默认来源集包括 web、search、watch、browser、im-inbound，是否产生事件取决于发起方。可选 Decisions reviewer 使用 `OPENAI_API_KEY`，端点可用 `PA_OPENAI_BASE_URL` 指定。
+`level` 或 `PA_POLICY_LEVEL` 选择 `off / relaxed / standard / strict`，默认 `relaxed`。可单独设 `sources`、`sanitizeHidden`、`wrapUntrusted`、`detector`、`combine`、`llmReview`、`llmReviewSources`、`llmThreshold`、`onFlag`、`quarantineScore`。网址与会话行为由 `blockPrivateNetwork`、`urlProvenance`、`urlParamThreshold`、`trustedDomains`、`taint` 控制。`sources` 默认启用 web、search、watch、browser、im-inbound 五类，但只有调用了检查的地方才生效：`pa_read` 用 web，`web_search` 用 search，pa-mail、pa-browser 和 pa-agentmsg 用 im-inbound。`llmThreshold` 默认 0.5，`quarantineScore` 默认 0.8，`urlParamThreshold` 默认 64 字符。环境里有 `OPENAI_API_KEY` 时启用 Decisions reviewer，standard 档随之改用 `rules+llm`；端点可用 `PA_OPENAI_BASE_URL` 指定。
 
 ## 数据与持久化
 
-默认在 `run/data/pa-policy/`，可用 `auditDir` 或 `PA_POLICY_AUDIT_DIR` 覆盖。每个档位写 `audit.jsonl`，含来源、检测摘要、结果和原文摘要值；URL 审计去掉认证字段、查询和片段。隔离可在 `quarantine/` 保存原文，按私有资料管理。已知地址与受污染标记是适配层的运行状态。
+目录依次取 `auditDir`、`PA_POLICY_AUDIT_DIR`、`$PA_DATA_DIR/pa-policy`、`$DSH_HOME/pa-policy`；pa-app 下为 `run/data/pa-policy/`。任何档位都写同一个 `audit.jsonl`，每条含时间、会话、来源、档位、判定、发现汇总和原文 SHA-256；URL 去掉认证信息、查询和片段。隔离的原文存为 `quarantine/<sha256>.txt`，按私密资料管理。已知网址和受污染标记只在内存中，按会话保存。
 
 ## 测试
 
-`npm test`、`npm run typecheck`。core 测清洗、规则、URL 配置、判定与审计；DSH 测钩子、搜索和审批；provider 测试评审结果。度量检测效果时用 [pa-policy-eval](pa-policy-eval.md) 的独立划分，开发和留出验证分开。
+`npm test`、`npm run typecheck`。core 测清洗、规则、URL 配置、判定与审计；DSH 测钩子、搜索和审批；provider 测试评审结果。度量检测效果用 [pa-policy-eval](pa-policy-eval.md)：调参只看 dev，报告用 test。
 
 ## 已知限制与计划
 
-防护覆盖已接入的工具文本与来源，其他模型入口需要自己的接入点。私网判断以静态地址/主机名和最终 URL 为主，DNS、连接时地址判定与重定向受 DSH provider 影响。规则与可选判断器都有误报和漏报，`taint` 仅覆盖常见网络命令。运行结果还需要结合使用场景和独立样本验证。[策略说明](https://github.com/Tobi1chi/pa-policy/blob/main/README.md)
+只覆盖调用了检查的工具和来源，其他进入模型的入口要自己接入。私网判断只看地址字面量、主机名和最终 URL；DNS 解析、连接时的地址和重定向由 DSH web provider 负责。DSH 适配没有接入模型检测器，档位选到 `rules+model` 时只记一条 `model-detector-unavailable`，仍按规则判定。规则和 reviewer 都有误报和漏报，`taint` 只匹配常见联网命令。效果要在实际场景和独立样本上验证。[策略说明](https://github.com/Tobi1chi/pa-policy/blob/main/README.md)

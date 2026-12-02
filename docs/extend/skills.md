@@ -1,23 +1,44 @@
 # 增加技能
 
-用 `SKILL.md` 放技能名、描述和工作步骤，资源放同一目录。由 DSH 的 `dsh-skill` 发现和调用。随 bundle 发布时，可以像 pa-ui 一样注册 provider，候选项指向随包资源，按需读取内容。
+技能是一个目录：`SKILL.md` 的 frontmatter 写 `name`（小写字母、数字和连字符）和 `description`，正文写工作步骤，资源放同一目录。DSH 的 `dsh-skill` 汇总各来源的技能，`dsh-skill-filesystem` 扫描本地技能目录（如 `<DSH_HOME>/skills`），模型通过 `dsh-tool-skill` 调用。随 bundle 发布时，可以像 pa-ui 一样注册 provider，让技能指向包内资源，用到时再读正文。
 
-下面取自 pa-ui Node 入口。该文件先构造 `SkillSummary` 和 `SkillCandidate`，设置 `invocation.modelInvocable`、`invocation.userInvocable`、`source: 'bundled'`、`resourceBase` 及 `BUNDLED_SKILL_RANK`。其中 `locator` 是 `SKILL.md` 的文件 URL，`readFile` 来自 `node:fs/promises`。
+下面是 pa-ui 的 [`src/node/skill.ts`](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/skill.ts)，在插件 `apply` 中调用。`package.json` 要把 `@deepseek-ai/dsh-skill` 列为 peerDependency，并让 `files` 包含技能目录。
 
 ```ts
-ctx.inject(['skills'], child => {
-  child.skills.registerProvider(() => ({
-    name: summary.provider,
-    async list() { return [candidate] },
-    async get(_candidate, { signal }) {
-      const raw = await readFile(locator, { encoding: 'utf8', signal })
-      const content = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim()
-      return { ...summary, content }
-    },
-  }))
-})
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import type { Context } from '@deepseek-ai/cordis'
+import { BUNDLED_SKILL_RANK, type SkillCandidate, type SkillSummary } from '@deepseek-ai/dsh-skill'
+
+export function installExtensionSkill(ctx: Context): void {
+  const directory = fileURLToPath(new URL('../assets/pa-ui-extend/', import.meta.url))
+  const locator = new URL('../assets/pa-ui-extend/SKILL.md', import.meta.url)
+  const summary = {
+    name: 'pa-ui-extend',
+    description: '为 PA 网页添加自定义看板组件、手机视图、对话侧栏和设置项。',
+    invocation: { modelInvocable: true, userInvocable: true },
+    source: 'bundled',
+    provider: 'pa-ui',
+    path: fileURLToPath(locator),
+    resourceBase: { kind: 'directory', path: directory },
+  } satisfies SkillSummary
+  const candidate: SkillCandidate = { ...summary, rank: BUNDLED_SKILL_RANK, locator }
+  ctx.inject(['skills'], child => {
+    child.skills.registerProvider(() => ({
+      name: summary.provider,
+      async list() { return [candidate] },
+      async get(_candidate, { signal }) {
+        const raw = await readFile(locator, { encoding: 'utf8', signal })
+        const content = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim()
+        return { ...summary, content }
+      },
+    }))
+  })
+}
 ```
 
-安装 bundle 后确认技能可见且资源已打包。技能说明可以指引模型使用已有工具，工具的权限和审批仍由 profile 和工具实现处理。
+`provider` 名称在注册表内唯一，`runtime` 为保留名。不需要随包资源时，也可以用 `ctx.skills.register({ name, description, source, content })` 直接注册内存中的技能。
+
+安装 bundle 后确认技能出现在技能列表，资源文件已打进包里。技能说明可以指引模型使用已有工具，工具的权限和审批仍由 profile 和工具实现决定。
 
 [pa-ui-extend 技能正文](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md) · [provider 实现](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/skill.ts)

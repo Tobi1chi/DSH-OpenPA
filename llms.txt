@@ -2,7 +2,7 @@
 
 > Documentation for a personal agent built on DeepSeek Harness 0.2.2-rc.5. The agent runs on an always-on Linux host. The pa-app repository assembles the Cordis plugins.
 
-Start with the repository overview, agent instructions, and installation guide. Module documentation describes the current source checkout. pa-sense is part of the assembly and awaits publication on GitHub.
+Start with the repository overview, agent instructions, and installation guide. Module documentation describes the current source checkout. pa-sense is part of the assembly.
 
 ## Docs
 

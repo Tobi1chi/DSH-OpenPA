@@ -11,7 +11,7 @@ This repository contains the public documentation for a personal agent built on 
 
 ## Install through pa-app
 
-Follow the [checkout layout](docs/install.md#安装) and the [pa-app README](https://github.com/Tobi1chi/pa-app/blob/main/README.md). From `pa-app`, run `node scripts/sync.mjs`, `npm install --ignore-scripts`, and `npm run build`. Once the human has configured credentials locally, use `bin/pa start`. The shipped patch `profile/cordis.patch.yml` loads as a bundle layer of `@pa-app/shell`; the runtime profile's own `cordis.patch.yml` is the user layer where DSH saves web settings, and startup never overwrites it. Change shipped defaults in `profile/cordis.patch.yml`; a user-layer entry for the same id replaces that entry's whole `config`. Edit module code in its owning checkout before resyncing. The `pa-sense` checkout is part of the assembly and awaits its GitHub release.
+Follow the [checkout layout](docs/install.md#安装) and the [pa-app README](https://github.com/Tobi1chi/pa-app/blob/main/README.md). From `pa-app`, run `node scripts/sync.mjs`, `npm install --ignore-scripts`, and `npm run build`. Once the human has configured credentials locally, use `bin/pa start`. The shipped patch `profile/cordis.patch.yml` loads as a bundle layer of `@pa-app/shell`; the runtime profile's own `cordis.patch.yml` is the user layer where DSH saves web settings; startup keeps it, except that it resets a full copy left by older launchers once. Change shipped defaults in `profile/cordis.patch.yml`; a user-layer entry for the same id replaces that entry's whole `config`. Edit module code in its owning checkout before resyncing. The `pa-sense` checkout is part of the assembly.
 
 ## Where changes go
 

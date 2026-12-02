@@ -2,7 +2,7 @@
 
 ## 看板组件
 
-在自己的 DSH bundle 提供客户端入口，声明依赖 `slots`。`ctx.slots.inject` 等到槽可用再注册。入口函数的 `.widget` 和注册项使用同一个稳定 ID。下面取自 `pa-ui-extend` 的可安装示例，`Note` 是示例读设置表单的 React 组件。
+在自己的 DSH bundle 里提供客户端入口（打包方式见[自定义与扩展](README.md#打包)），`inject` 声明 `slots`。`ctx.slots.inject` 会等槽声明后再注册。入口组件的 `.widget` 描述和注册项用同一个稳定 ID。下面取自 `pa-ui-extend` 的可安装示例，`h` 是 `require('react')` 得到的 `createElement`，`Note` 是示例里读设置表单的 React 组件。
 
 ```js
 const widget = {
@@ -13,24 +13,24 @@ const entry = Object.assign(props => h(props.phone ? widget.phone.compact : widg
 ctx.slots.inject('pa.board.widget', () => ctx.slots.register({ name: 'pa.board.widget', id: widget.id }, entry))
 ```
 
-`h` 是 React 的 `createElement`。类型 `BoardWidget`、`BoardWidgetProps` 从 `@pa-ui/dsh/board` 导入。用 `props.date` 取用户选中的日期，`props.openEvents(cardId)` 打开事件。跨度选 4、6、8、12。组件正文由自己渲染，标题、元信息和操作菜单由外框提供。缩略版设 `phone.compact`，`priority` 较小优先，`urgency(props)` 可参与自动排序。用户置顶和顺序覆盖自动布局。
+用 TypeScript 时，类型 `BoardWidget`、`BoardWidgetProps` 从 `@pa-ui/dsh/board` 导入。`props.date` 是用户选中的日期，`props.openEvents(cardId)` 打开对应事件。跨度从 4、6、8、12 中选，`minSpan` 是最窄可用宽度。组件只渲染正文，标题、元信息和「⋯」菜单由看板外框提供。手机首页用 `phone.compact`，`priority` 小的排前，自动排序时 `urgency(props)` 越大越靠前。用户的置顶和手动顺序优先于自动排序。
 
 [可安装示例的客户端入口](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/client.js) · [看板组件类型](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/board/contract.ts)
 
 ## 对话侧栏
 
-`pa.chat.rail` 在桌面主会话侧栏展开时出现在宿主下的列表槽。源码交给扩展的是下面这个渲染入口。
+`pa.chat.rail` 是主对话右侧栏里的列表槽，排在内置的「这件事」和浏览器面板之后，只在桌面主会话展开侧栏时渲染。pa-ui 这样把它交给扩展：
 
 ```tsx
 renderExtra={props => renderSlot('pa.chat.rail', props)}
 ```
 
-按仓库技能给出的注册方式，在同一个客户端入口注册自己的组件。类型 `ChatRailProps` 可从 `@pa-ui/dsh/chat` 导入，含 `sessionId`、`agentName`、可空的 `card`、`openEvents(cardId?)`。
+在同一个客户端入口注册自己的组件。组件收到 `sessionId`、`agentName`、可能为空的 `card` 和 `openEvents(cardId?)`，类型 `ChatRailProps` 从 `@pa-ui/dsh/chat` 导入。
 
 ```js
 ctx.effect(() => ctx.slots.inject('pa.chat.rail', () =>
   ctx.slots.register({ name: 'pa.chat.rail', id: 'pa-example.events' },
-    ({ openEvents }) => h('button', { onClick: () => openEvents() }, '查看事件'))))
+    ({ openEvents }) => h('button', { type: 'button', className: 'pa-link', onClick: () => openEvents() }, '查看事件'))))
 ```
 
 [主对话渲染源码](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/chat/Main.tsx) · [扩展技能](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md)
