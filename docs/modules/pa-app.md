@@ -14,7 +14,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 | --- | --- |
 | `scripts/sync.mjs`、`package.json` | 从相邻源码生成 `modules/` 镜像；把模块工作区与锁定的 DSH 版本一起安装和构建。 |
 | `bin/pa`、`bin/pa.mjs` | 入口脚本、环境装配、profile 初始化、进程控制、诊断与各模块 CLI。 |
-| `profile/cordis.patch.yml` | 定义主 PA 和注意力中枢、默认 models、人设、订阅、工具清单与浏览器/整理预设。 |
+| `profile/cordis.patch.yml` | 定义主 PA 和注意力中枢、默认 models、人设、订阅、工具清单与浏览器/整理预设。 经 `packages/shell/assembly.patch.yml` 软链作为 shell 的 bundle 层加载，排在用户层之前。 |
 | `packages/shell/src/plugin.ts` | 注入当前时间，限制其他会话的 PA 专用工具，注册每日任务、登录和模型状态。 |
 | shell 的 `daily.ts`、`dream.ts` | 日历和调度进度；整理会话、工具白名单、步数和预算，以及整理结果的事件发布。 |
 | shell 的 `job-requests.ts`、`login.ts` | 把外部终端的手动任务和凭证操作送到已运行的宿主。 |

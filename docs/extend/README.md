@@ -13,4 +13,4 @@
 
 网页扩展从 [pa-ui-extend 技能](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md)及其[可安装示例](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/package.json)开始。片段以 DSH `0.2.2-rc.5` 的已用接口为准。
 
-用 `dsh plugin --profile <profile> add <bundle>` 在独立开发 profile 试装。要随 `pa-app` 启动时，将 bundle 加进发行的依赖和模块加载列表，按需要补充发行 patch。`bin/pa start` 会重写生成的运行 profile 的 `package.json` 和 `cordis.patch.yml`。开发联调见[参与开发](../contributing.md)。
+用 `dsh plugin --profile <profile> add <bundle>` 在独立开发 profile 试装。要随 `pa-app` 启动时，将 bundle 加进发行的依赖和模块加载列表，按需要补充发行 patch。`bin/pa start` 每次重写运行 profile 的 `package.json`，用户层 `cordis.patch.yml` 保持不动。开发联调见[参与开发](../contributing.md)。

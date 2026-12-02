@@ -2,7 +2,7 @@
 
 以下路径以 `pa-app` 工作目录为基准。默认运行目录是 `run/`，也可由启动环境中的 `PA_RUN` 指定。启动默认值来自 `.env`、发行 profile 或模块 schema。字段用 `.volatile()` 声明时，插件可通过 `.get()` 读取更新后的值。
 
-**即时生效与重启后的保留**。DSH 网页设置把配置写入 `run/home/profiles/pa/cordis.patch.yml`。当前 `bin/pa start` 和 `restart` 会从 `profile/cordis.patch.yml` 重新复制该文件，网页中改过的设置会在下次启动时恢复为发行配置。要长期保留某项设置，在重启前把对应字段合并到自己的发行 patch，保留该条目已有的其余配置。头像、通道配置、卡片和业务数据各自存文件或数据库，继续随运行目录保存。
+**即时生效与重启后的保留**。发行配置 `profile/cordis.patch.yml` 由 `@pa-app/shell` 作为 bundle 层加载。网页设置写进运行 profile 自己的 `run/home/profiles/pa/cordis.patch.yml`（用户层），这一层排在发行配置之后，`bin/pa start` 和 `restart` 不会覆盖它，重启后设置仍在。DSH 的 patch 按条目整块替换 `config`：网页保存某个条目时会把它当时的完整配置（含 `!!js` 表达式）写进用户层，之后发行配置对该条目的改动会被用户层盖住。想回到发行默认，删掉用户层里对应的条目再重启。头像、通道配置、卡片和业务数据各自存文件或数据库，随运行目录保存。
 
 ## 身份与外观
 
