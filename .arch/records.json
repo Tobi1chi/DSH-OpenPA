@@ -1,0 +1,1223 @@
+{
+  "version": 1,
+  "settings": {
+    "global_fact_char_limit": 3000
+  },
+  "facts": [
+    {
+      "id": "GT-01",
+      "scope": [
+        "global"
+      ],
+      "text": "直接基于 DeepSeek Harness（@deepseek-ai/dsh，Node≥24.9 ESM + Cordis）扩展；DSH 已有的一律复用：agent loop、提示组装与缓存、会话历史、时间注入、压缩、重试、人设、LLM providers、子 agent、dsh-schedule、bash 与沙箱、dsh-tool-web、dsh-user-approval、输出截断、token 统计、DSH Web App",
+      "constraint": "不得修改 DSH 上游源码，也不得自建上述能力；PA 只做 DSH 没有的部分（长期记忆与 Dreaming、晨间记忆与纠正、非 LLM 的 web_watch、效果分级策略、agent-browser 工具、飞书通道与审批应答；注意力筛选后期再做，见 GT-20），全部以插件挂载并遵守 ctx.effect 资源清理",
+      "source": "docs/research/dsh-architecture.md；docs/research/dsh-plugin-api.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-02",
+      "scope": [
+        "global"
+      ],
+      "text": "每项 PA 能力做成独立仓库：通用 core（无厂商、无 DSH 代码）+ 可替换 providers + 薄 DSH 适配插件 + 验收/评测；插件之间零直接耦合，只经 DSH 扩展点接入，最后由发行 profile（cordis.patch.yml）组装。样板是 pa-mem；旧 packages/（@pa/* v1）只作参考实现",
+      "constraint": "新能力不得写进单体包或硬编码进其他插件；一次只点亮一个最小闭环，模块在 DSH 下通过验收才算已实现；任何插件不得绕过 effect_policy 审批",
+      "source": "~/Workspace/AI/pa-mem",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-03",
+      "scope": [
+        "global"
+      ],
+      "text": "部署以 24 小时 Linux 主机为中心（可无 GUI，用 Xvfb + noVNC 提供虚拟屏幕与人工接管）；Mac 端与手机端只做轻入口，后期经 A2A 或 App 接入",
+      "constraint": "核心运行时、记忆库与浏览器都优先面向无 GUI Linux 设计；不得把记忆库或主调度拆到端侧",
+      "source": "docs/research/headless-browser-linux.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-04",
+      "scope": [
+        "global"
+      ],
+      "text": "产品核心是“活人感”：自然口吻、连续人格、适度主动与情感温度；可逆、非高危范围内允许小错",
+      "constraint": "主交互不得退化为客服腔或八股汇报；表达与沙箱试错从宽，不可逆动作与宿主机边界零容错",
+      "source": "docs/user-journeys.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-05",
+      "scope": [
+        "global"
+      ],
+      "text": "v1 只做三个场景加晨间记忆：盯梢（web_watch 变化主动通知）、记得并跟进（到点带上下文主动来问）、网页代办与人工接管（验证码/登录失效交给用户，对外提交先审批）",
+      "constraint": "桌面伴侣、public 委托、邮件/文件/剪贴板 Connector 等推迟项不进 v1 实现，只保留接口位",
+      "source": "docs/mvp.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-06",
+      "scope": [
+        "global"
+      ],
+      "text": "数据本地、推理上云：记忆库、当日日志、浏览器 user-data-dir、插件配置与审计都在单一可挂载数据卷里；LLM 推理用云端 API，只发送检索后裁剪的最小上下文",
+      "constraint": "原始文件与记忆库不得整库上传；持久状态不得散落到宿主机其他路径，整套状态可原子备份与迁移",
+      "source": "docs/architecture-overview.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-07",
+      "scope": [
+        "core_transform"
+      ],
+      "text": "LLM 通道分 privacy 与 public 两套 endpoint + api_key，经 llm-pi-ai providers 配置；主调用只走 privacy 端点（可是官方 API，也可换成零留存/私有端点），public 只给脱敏后的子任务用（public_worker，v1 关闭）",
+      "constraint": "不得把未脱敏的用户上下文发往 public 端点；privacy 端点保持标准 API 协议，不绑定特定推理框架",
+      "source": "docs/research/dsh-architecture.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-08",
+      "scope": [
+        "core_transform",
+        "entry_input",
+        "proactive_triggers"
+      ],
+      "text": "DSH profile 可无 UI 常驻，插件用 ctx.agents.resume/create + agent.followup 主动发起 turn，会话跨重启恢复",
+      "constraint": "DSH agent loop 是唯一主循环；固定启动 cwd；用 tools.restrict 只暴露需要的工具",
+      "source": "docs/research/dsh-plugin-api.md（spike 实测）",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-09",
+      "scope": [
+        "proactive_triggers"
+      ],
+      "text": "提醒与跟进交给 dsh-schedule（宿主级持久化、跨会话投递、at/every/cron/rrule、自带管理页）；web_watch 由 PA 自有的非 LLM 轮询器执行",
+      "constraint": "不自建提醒存储；web_watch 每次检查不得调用 LLM，降噪在唤醒会话之前完成",
+      "source": "docs/mvp.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-10",
+      "scope": [
+        "effect_policy",
+        "action_tools"
+      ],
+      "text": "安全边界按沙箱内外划分：沙箱内操作免审；PA 工具都声明 effect，external_write 与 bash 中的网络写入由 pre-execute 返回 ask，经 dsh-user-approval 审批（Web UI 与飞书应答，轮内等 30 分钟，超时拒绝）；事件与记忆带 provenance；浏览器用独立 profile",
+      "constraint": "触及宿主机或外部不可逆动作必须审批，fail-closed；不得绕过 dsh-sandbox-local；审批等待期间会话被占用是已知取舍",
+      "source": "docs/mvp.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-11",
+      "scope": [
+        "final_output",
+        "entry_input"
+      ],
+      "text": "交互面：桌面用 DSH Web App（会话、审批、定时任务）；离桌用飞书通道，负责主动推送、入站消息转会话 followup、作为审批应答方；首次启动有 Day-0 引导（配置端点、绑定飞书、选人设、浏览器登录态）；后台事件办完即发自然短消息，高危动作附审批卡片",
+      "constraint": "通知与审批走统一事件接口，不耦合特定 IM SDK；飞书只做通道，消息与审批语义落在 DSH 会话与审批钩子上；不自建聊天页与 CLI",
+      "source": "docs/user-journeys.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-12",
+      "scope": [
+        "final_output"
+      ],
+      "text": "注意力预算：同类主动消息 10 分钟内合并，每小时默认最多 6 条，23:00–08:00 只积压不推送（审批卡片可例外），记录用户对主动消息的回复/采纳/忽略",
+      "constraint": "所有主动消息都先过注意力预算；超预算合并而不是丢弃",
+      "source": "docs/mvp.md#5",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-13",
+      "scope": [
+        "action_tools"
+      ],
+      "text": "浏览器底座：Xvfb + fluxbox + 常驻 Headed Chrome（CDP，持久 user-data-dir，启动前清 Singleton 锁）+ x11vnc/noVNC；上层用 vercel-labs/agent-browser（CLI/MCP，无内置 LLM 循环）",
+      "constraint": "不得采用自带 LLM 循环、会绕过 privacy 通道的浏览器框架作主控；常规 API 收敛到 bash/CLI，不单独造轮子",
+      "source": "docs/research/headless-browser-linux.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-14",
+      "scope": [
+        "pa_memory_store",
+        "pa_memory_dreaming"
+      ],
+      "text": "存储与生命周期：单文件 node:sqlite（facts + fact_entities + fact_tags + FTS5 trigram + float32 BLOB 向量），召回做 1 跳实体扩展；短期层是 staging 便签加当日 JSONL 日志；夜间由 pa-mem-dream 按 store 跑两段式 Dreaming（局部 Top-K 对齐，不全库喂 prompt），完成后清空 staging",
+      "constraint": "对话路径上不重建长期库，Dreaming 由外部定时器触发；不引原生扩展；高频泛化属性只作 tag，不参与实体扩展；冲突与纠正闭合 invalid_at，不物理删除",
+      "source": "~/Workspace/AI/pa-mem/packages/core/src/schema.ts；packages/dsh/bin/dream.ts",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-15",
+      "scope": [
+        "pa_memory_in"
+      ],
+      "text": "上下文四层：Harness 环境提示 → Agent 人设 → DSH 运行时上下文 → 用户输入；pa-mem 在 agent/pre-step 同步检索，只有命中才在尾部追加带 <pa-memory-recall> 标记的 user-role 块，未命中零追加",
+      "constraint": "不得把动态记忆或当前时间写进 system；不得强迫每轮 tool_call 或破坏 tool_call/tool_result 配对；写日志与 Dreaming 时必须滤掉召回块，防止回声",
+      "source": "~/Workspace/AI/pa-mem/packages/dsh/src/prestep.ts",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-16",
+      "scope": [
+        "pa_memory_core",
+        "pa_memory_out",
+        "pa_memory_providers"
+      ],
+      "text": "检索四段式：短句/闲聊 0ms 门控 → 2 层实体目录（≤400 静态核心按字典序固定在 system 末尾吃前缀缓存，长尾只放 user 侧）喂 qwen3.8-flash（关思考）规划多方向或拒答 → text-embedding-v4 + FTS5 + 1 跳实体并行召回 → 分方向 qwen3-rerank 融合；拒答时确定性锚点兜底。模型经 providers 可换",
+      "constraint": "提示词只写抽象规则，不得点名评测数据的实体或原句（leak-guard 全绿）；不做多层动态树下钻；默认召回 0 工具调用，memory_deep_search 只在漏召回时用；远端调用带超时与降级；external 来源不得覆盖 user/system 事实",
+      "source": "~/Workspace/AI/pa-mem/packages/core/src/memory.ts；packages/providers/src/clients.ts",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-17",
+      "scope": [
+        "pa_memory_dreaming",
+        "pa_memory_correction"
+      ],
+      "text": "晨间记忆：每晚 Dreaming 后生成 ≤5 条编号的新记忆摘要，起床时间（默认 08:30）推送；用户回复纠正即闭合 invalid_at 或写入 trust=user 的更正；当晚无新记忆不推送",
+      "constraint": "摘要必须保留 fact_id 映射以支持按编号纠正；纠正不物理删除",
+      "source": "docs/mvp.md#2",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-18",
+      "scope": [
+        "pa_memory"
+      ],
+      "text": "评测独立为 pa-mem-bench。2026-11-28：H1/H2 agent 级 100 题 pa 90 / prime 87 / mnemon 81；S2 写入链路 10/10、9/9 且 0 条错误入库；工作噪声 K=0→239 时 22→19（dsh-world 200 轮窗口 23→13）；不经 agent 时 v3 547/600、H1 133/138、H2 74/90。短板：MemBench 90 vs mnemon 120（修复前代码）、planner 拒答过多、单轮 p50 9.0s vs prime 6.2s",
+      "constraint": "v3 只作开发集；不得按 H1–H4、S2、H3、MemBench 的失败用例改 src，这些集合公开后只作验证集，新盲测须重新生成人设；agent 级评测必须走 bench/sandbox.mjs",
+      "source": "~/Workspace/AI/pa-mem-bench/reports/runs；docs/eval-notes.zh.md",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-19",
+      "scope": [
+        "ingest_guard",
+        "effect_policy"
+      ],
+      "text": "外部内容（网页、搜索、盯梢、浏览器正文、他人发来的 IM 消息）经受审查的读工具 pa_read 与共用校验库进入上下文；防注入校验各项（隐藏内容清洗、检测强度、命中处理、网址限制、读后收紧）全部由配置文件控制，提供 off / relaxed / standard / strict 预设并允许逐项覆盖，默认 relaxed",
+      "constraint": "安全强度由用户在 cordis.patch.yml 中选择，代码里不得写死最严档；各档位行为须有测试覆盖；审计在任何档位都保留",
+      "source": "用户决定 2026-11-28",
+      "date": "2026-11-28",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-20",
+      "scope": [
+        "final_output",
+        "proactive_triggers",
+        "pa_attention"
+      ],
+      "text": "主动消息按“用户是否交代过”分两条路：交代过的（提醒、盯梢命中、代办结果、人工接管、审批）直接送达，不经过注意力筛选；未交代的（猜你感兴趣、被动通知、PA 推测的待办）才经过 pa_attention，默认只进摘要。pa_attention 移出 MVP；MVP 中 PA 推测的待办先在晨间摘要里询问，用户同意后按交代过的处理。用户说“以后这类直接告诉我”即转为交代过的，说“别再给我看”即屏蔽该类",
+      "constraint": "不得再对用户交代过的消息做重要性判断、限流、延后或丢弃；夜间是否送达由任务创建时的设置决定，重复变动由 pa-watch 自行去重。未交代的信息要立即推送，只限于直接影响用户已有安排且来得及处理；外部内容自称紧急不算依据",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [
+        "GT-12"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-21",
+      "scope": [
+        "global"
+      ],
+      "text": "设计优先级：产品令人惊艳、好用排第一，安全后续持续优化",
+      "constraint": "方案从用户体验出发，给 agent 足够的上下文、工具和判断权；安全措施不得以削弱体验为默认",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-22",
+      "scope": [
+        "global"
+      ],
+      "text": "最后做一个总入口仓库：介绍、文档、INSTALL.md 和薄 dsh-bundle（只有依赖版本与 cordis.patch.yml），用户复制内容给自己的 agent 就能安装；测试期所有仓库保持 private，公开、发 npm、编译成 JS 后续处理",
+      "constraint": "dsh-bundle 不放业务代码；各能力仍按 GT-02 独立成仓库",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-23",
+      "scope": [
+        "pa_agentmsg",
+        "core_transform"
+      ],
+      "text": "PA 是多 agent 配合的框架，交互机制 pa-agentmsg 支持三种方式：A to B 会话（指定发信/收信 agent）、发布 topic 并在相关内容下互动、事件唤醒 agent",
+      "constraint": "独立仓库 pa-agentmsg；其他模块只经 Cordis 服务使用它，没装时仍能单独工作；临时委派继续用 DSH subagent",
+      "source": "用户决定 2026-11-29；docs/pa-agentmsg.md",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-24",
+      "scope": [
+        "pa_agentmsg",
+        "core_transform"
+      ],
+      "text": "每个 agent 只有一个会话，所有 topic 共用，飞书和网页是同一个主 PA；每晚 Dreaming 之后换新的上下文",
+      "constraint": "没结束的现状卡必须带入新上下文；Dreaming 没成功当晚不换；长活交后台 subagent，不占住会话",
+      "source": "用户决定 2026-11-29；docs/pa-agentmsg.md",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-25",
+      "scope": [
+        "core_transform",
+        "pa_memory_in"
+      ],
+      "text": "没自动召回不等于没有：用户模糊提到以前的事而 PA 想不起来时，带候选或问一句“昨天说的哪个来着”，拿到线索再 recall",
+      "constraint": "不得直接说不知道就停住；找过仍没有才如实说没找到，不编造",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-26",
+      "scope": [
+        "pa_attention"
+      ],
+      "text": "通知聚合由单独的信息聚合 agent 负责，信息的重要程度判断和归类由它决定，不由代码规则决定",
+      "constraint": "代码只守边界（用户规则、打扰上限、原文不丢、出错兜底）",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-27",
+      "scope": [
+        "pa_attention"
+      ],
+      "text": "邮件以后台无界面邮件客户端接入：PA 登录用户的多个邮箱收信并唤醒信息聚合 agent，首批 Gmail、QQ 邮箱、163 邮箱；不自建邮箱服务器",
+      "constraint": "收信、存草稿、确认后发送，不改用户邮件的已读状态、不删用户邮件；密码和授权码由用户填在 PA 机器本地；登录细节未实测，见 docs/pa-mail.md",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-28",
+      "scope": [
+        "entry_input"
+      ],
+      "text": "邮件不作为和 PA 聊天的入口；聊天入口候选前三为飞书、微信 ClawBot、Telegram，PA 独立邮箱只作为 PA 自有账号",
+      "constraint": "平台分数是 Codex 判断，见 docs/research/connectors/report.md；第一批接哪些聊天平台除飞书外未定",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-29",
+      "scope": [
+        "global"
+      ],
+      "text": "v1 做三个场景加晨间记忆，并加入邮件收取薄版（后台客户端收信、唤醒、存草稿、确认后发送）：盯梢（web_watch 变化主动通知）、记得并跟进（到点带上下文主动来问）、网页代办与人工接管（验证码/登录失效交给用户，对外提交先审批）",
+      "constraint": "桌面伴侣、public 委托、文件/剪贴板 Connector 等推迟项不进 v1 实现，只保留接口位",
+      "source": "用户决定 2026-11-29；docs/mvp.md",
+      "date": "2026-11-29",
+      "supersedes": [
+        "GT-05"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-30",
+      "scope": [
+        "global"
+      ],
+      "text": "模块可并行开发：pa-agentmsg、pa-mail、pa-watch、pa-browser 各由一个 session 负责，代码由 Codex 写，session 审查和验收；模块间只经 paAgentmsg 服务",
+      "constraint": "放宽 GT-02 的“一次只点亮一个最小闭环”：开发可并行，但模块仍须在 DSH 下通过验收才算已实现；接口和规则见 docs/parallel-build.md",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-31",
+      "scope": [
+        "global"
+      ],
+      "text": "第一步并行开发 8 条线：pa-agentmsg、pa-mail（用户现有邮箱 + 用户配置好的 PA 邮箱）、通道总线+飞书、微信 ClawBot、Telegram、企业微信、pa-voice（统一语音接口，全双工+委派）、pa-browser（先研究 agent 原生浏览器）；各由一个 session 负责，代码由 Codex 写，session 审查验收",
+      "constraint": "放宽 GT-02 的“一次只点亮一个最小闭环”：开发可并行，但模块仍须在 DSH 下通过验收才算已实现；接口和规则见 docs/parallel-build.md；pa-watch 等浏览器研究结果再定；pa-agentmsg 是架构 session 按依赖加的，其余为用户点名",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [
+        "GT-30"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-32",
+      "scope": [
+        "action_tools"
+      ],
+      "text": "不能接入的平台用浏览器自动化：希望用上用户自己的 cookie 和登录态，CLI 低频抓取，或委派子 agent 在浏览器里盯内容、办事；先研究现有 agent 原生浏览器再开发",
+      "constraint": "GT-10、GT-13 的独立 profile 改为待研究后由用户选择；访问频率要低；不用自带 LLM 循环的框架作主控仍有效",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-33",
+      "scope": [
+        "voice_gateway"
+      ],
+      "text": "语音做统一接口，目标是全双工交互的委派式系统：实时语音模型负责听说和打断，任务交给后面的 PA，做的同时能继续聊",
+      "constraint": "语音厂商、音频来源、后端委派都可换；先接口和假厂商，不花钱调真模型",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-34",
+      "scope": [
+        "final_output",
+        "entry_input",
+        "pa_agentmsg"
+      ],
+      "text": "用户 2026-11-29 真机看过后定：机器人单聊送达；同一件事引用该事的首条消息；审批卡用详细样式（收件人、主题、正文 + 同意/不同意按钮）。入站：装了 pa-agentmsg 走 userMessage，没装转主会话 followup（已按共用说明 §6 实现，用户未单独表态）。引用首条待联调时真机复看。",
+      "constraint": "飞书默认机器人单聊、引用首条、详细审批卡，三项都保留为配置；入站有 pa-agentmsg 时走它，GT-11 的 followup 只作没装时的退路",
+      "source": "待办项 OI-10",
+      "date": "2026-11-29",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-35",
+      "scope": [
+        "action_tools"
+      ],
+      "text": "浏览器第一版：Linux 上常驻普通官方 Chrome，登录凭证由用户手动登录，PA 办除付款以外的一切事；普通 Chrome 行不通再修改（包括考虑指纹浏览器）",
+      "constraint": "任何会花钱的一步都停下交给用户；第一版不改指纹、不自动过验证码，不做逐步确认；登录哪些账号由用户决定，取代 GT-10 中浏览器部分的限制；不用自带 LLM 循环的框架作主控仍有效；范围见 docs/pa-browser.md",
+      "source": "用户决定 2026-11-29",
+      "date": "2026-11-29",
+      "supersedes": [
+        "GT-32"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-36",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "text": "pa-agentmsg 的消息格式不固定，用户可以自己改，不加硬门限；助理接活后卡住了，可以把事 raise 回另一个助理",
+      "constraint": "消息类型、状态、字段由配置决定，默认值可改可删可加；格式对不上时照送并提醒，只有没法执行的才退回；具体做法见 docs/pa-agentmsg.md §10，待用户复核",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-37",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "text": "pa-agentmsg 的消息格式不固定，用户可以自己改，不加硬门限；助理卡住时 raise，语义等同异常 throw：抛给派活的调用者，没接住就沿调用链往上冒",
+      "constraint": "消息类型、状态、字段由配置决定，格式对不上时照送并提醒；raise 抛出即结束那条 request，不挂起等待；冒到链顶要送到用户，不能无声消失；具体做法见 docs/pa-agentmsg.md §10，待用户复核",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [
+        "GT-36"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-38",
+      "scope": [
+        "action_tools"
+      ],
+      "text": "浏览器不做常驻助理，包装成工具给主PA：每调一次开一个浏览器子 agent，可并行",
+      "constraint": "用 DSH 自带子 agent，固定浏览器预设只给 browser 工具；GT-24 的每个 agent 一个会话只对常驻助理成立；做法见 docs/pa-browser.md §3",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-39",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "text": "信息聚合不做常驻助理，包装成工具；常驻的只剩主PA",
+      "constraint": "重要程度仍由信息聚合子 agent 判断（GT-26）；事件触发的不叫醒主PA，除非有话要说；做法见 docs/pa-agentmsg.md §11，待用户复核",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-40",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "text": "信息聚合的形态待定：用户提过包装成工具，随即表示没想充分，收回 GT-39",
+      "constraint": "在用户定下之前不按任何一种形态开发；GT-26（重要程度不由代码规则判断）仍有效",
+      "source": "用户 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [
+        "GT-39"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-41",
+      "scope": [
+        "pa_agentmsg",
+        "pa_attention"
+      ],
+      "text": "信息聚合当作主PA 前面的缓冲 agent：外部事件先进它，只有要说的才进主PA 上下文",
+      "constraint": "它不能直接对用户说话，也不能对外写；重要程度仍由它判断（GT-26）；具体做法（常驻、待看卡、订阅例外）为默认，见 docs/pa-agentmsg.md §11",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [
+        "GT-40"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-42",
+      "scope": [
+        "final_output",
+        "entry_input",
+        "pa_agentmsg"
+      ],
+      "text": "往 IM 发消息包装为工具，主PA 运行不等于往 IM 频道发内容",
+      "constraint": "正文不自动转发到 IM；工具只给主PA；审批卡、正在输入、出错提示仍由代码发；参数与细节为默认，见 docs/pa-im.md",
+      "source": "用户决定 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-43",
+      "scope": [
+        "pa_memory",
+        "pa_agentmsg"
+      ],
+      "text": "子 agent（含信息聚合、浏览器）用 pa-mem 只读：查向量库和当日缓存区；向量库由 Dreaming 每日更新",
+      "constraint": "当日缓存区只由主会话里用户的原话写入；子 agent 不写、没有 memory_feedback；memory_feedback 是主PA 专用的即时改动例外",
+      "source": "用户 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-44",
+      "scope": [
+        "pa_memory"
+      ],
+      "text": "当天日志记主会话的全量原始上下文，Dreaming 每天读取、处理、写入；日志默认保留三天，按 ring buffer 方式可配",
+      "constraint": "Dreaming 用进度位置避免重复处理；喂给模型时再挑选（你的话和 PA 对你说的话为主，外部内容标明来源）；提取规则不变，PA 的话只当上下文；细节为默认",
+      "source": "用户 2026-11-30",
+      "date": "2026-11-30",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-45",
+      "scope": [
+        "pa_memory"
+      ],
+      "text": "当天日志记主会话的全量原始上下文；原始日志默认保留 365 天（maxMB 200 兜底），原文是真相，记忆只存一句话事实和出处",
+      "constraint": "Dreaming 用进度位置避免重复处理；不得把原文抄进记忆；live 上线须在旧 3 天保留删掉 12-01 日志前（12-04 零点）完成",
+      "source": "~/Workspace/AI/pa-mem/packages/dsh/src/daylog.ts；用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-44"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-46",
+      "scope": [
+        "pa_memory_store",
+        "pa_memory_dreaming"
+      ],
+      "text": "存储仍是单文件 node:sqlite（facts + 实体 + 标签 + FTS5 + 向量）；夜间整理改为每晚新开的 dream 预设子助理，用工具读日志、记忆、日程和外部来源，模型只提交操作，由代码闸门决定落库；新增 fact_evidence（多出处）、negatives（别记）、dream_notes 三张表",
+      "constraint": "整理只在夜里跑，对话路径上不重建长期库；不引原生扩展；冲突与纠正闭合 invalid_at，不物理删除；出处必须是本次会话工具真正返回过的内容；失败退回旧两步流程，保证不比现在差",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-14"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-47",
+      "scope": [
+        "pa_memory_dreaming",
+        "pa_memory_correction"
+      ],
+      "text": "记忆默认对用户隐藏，主 PA 必须知道自己昨晚记住了什么（上下文里的【昨晚记住的】段，带编号和日期）；晨报 08:00 由主 PA 用自己口吻写，合并日程、待看和一两件昨晚想到的，最多问一件；纠正走主 PA 的 memory_feedback，“别记”另存否定记录",
+      "constraint": "不得给用户平铺记忆清单或管理界面；dream.done 不进主 PA 收件箱；不得把纠正变成测试用例",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-17"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-48",
+      "scope": [
+        "pa_memory",
+        "pa_agentmsg"
+      ],
+      "text": "子 agent（信息聚合、浏览器等）用 pa-mem 只读；唯一例外是 dream 整理子助理，它只能经 memory_propose 过代码闸门写入",
+      "constraint": "当日缓存区只由主会话里用户的原话写入；其他子 agent 不写、没有 memory_feedback；memory_feedback 仍是主 PA 专用的即时改动",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-43"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-49",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "text": "其他来源（如 OpenRayneo 全天智记、邮件）由各自项目暴露成工具，整理助理调用即可；pa-mem 只在 dream 预设里列出开放哪些工具",
+      "constraint": "pa-mem 不为外部来源设计同步、说话人换算等内部机制；加新来源只改开放工具清单，不改 pa-mem",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-50",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "text": "日程库是安排时间和标题的真相：过去的日程不自动清理，calendar list 可按任意起止时间查；待办勾完保留并带完成时间；只有删除日程是硬删",
+      "constraint": "整理不重复记日程已有的时间标题，只记日程放不下的原因和结果；回看历史安排去日程库查。删除日程不留取消痕迹是已知缺口，等真有需要再改成标记取消",
+      "source": "~/Workspace/AI/pa-agenda/packages/core/src/index.ts；~/Workspace/AI/pa-agenda/packages/dsh/src/tools.ts",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-51",
+      "scope": [
+        "global"
+      ],
+      "text": "定位是和用户共生的系统，不是听吩咐的助理：核心是一个循环——感知（各来源静默收集）→ 理解用户当前状态 → 判断要不要出现、何时、用什么方式 → 看用户反应 → 调整；分工上记住、跟进、盯着、消化归系统，判断、品味、人际归用户；仍保留活人感：自然口吻、连续人格、情感温度",
+      "constraint": "大部分时间安静，出现必须有理由且时机和方式合适；主交互不得退化为客服腔或八股汇报；成功看两者合起来的效果（漏掉的承诺数、出现时有用还是添乱、用户主观负担），不只看单项准确率；可逆、非高危范围允许小错，不可逆动作与宿主机边界零容错",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-04"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-52",
+      "scope": [
+        "final_output",
+        "proactive_triggers",
+        "pa_attention"
+      ],
+      "text": "主动出现分两条路：用户交代过的（提醒、盯梢命中、代办结果、人工接管、审批）直接送达；系统自己收集到的（承诺、截止、约定、可能相关的事）一律经注意力中枢决定是否、何时、以什么方式出现。注意力中枢是核心，不再移出 MVP。系统自己留意的事用 PA 自有的提醒挂着，不写进用户日程，用户一句“加进日程”才转成真日程",
+      "constraint": "不得对交代过的消息做重要性判断、限流、延后或丢弃；系统收集的事不得静默写入用户日程；外部内容自称紧急不算依据；每天主动打扰有上限，超出并入晨报",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-20"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-53",
+      "scope": [
+        "global"
+      ],
+      "text": "直接基于 DeepSeek Harness（@deepseek-ai/dsh，Node≥24.9 ESM + Cordis）扩展；DSH 已有的一律复用：agent loop、提示组装与缓存、会话历史、时间注入、压缩、重试、人设、LLM providers、子 agent、dsh-schedule、bash 与沙箱、dsh-tool-web、dsh-user-approval、输出截断、token 统计、DSH Web App",
+      "constraint": "不得修改 DSH 上游源码，也不得自建上述能力；PA 只做 DSH 没有的部分（长期记忆与 Dreaming、晨间记忆与纠正、非 LLM 的 web_watch、效果分级策略、agent-browser 工具、飞书通道与审批应答；注意力筛选后期再做，见 GT-20），全部以插件挂载并遵守 ctx.effect 资源清理",
+      "source": "docs/research/dsh-architecture.md；docs/research/dsh-plugin-api.md；用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-01"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-54",
+      "scope": [
+        "global"
+      ],
+      "text": "口吻不写死：主 PA 的人设由 profile 里的 persona 提示词决定，用户可自定义；系统只提供默认人设",
+      "constraint": "代码和其他节点不得假设固定口吻；语气、称呼、主动出现时的说法都放在 persona 提示词里",
+      "source": "待办项 OI-19",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-55",
+      "scope": [
+        "user_state",
+        "pa_attention"
+      ],
+      "text": "你在跟的事复用 pa-agentmsg 现状卡，不新建近况层；容量不是问题（每卡约一两百 token，100 件也只占 500k 上下文的约 6%，且每天刷新），所有在跟的卡都带进主 PA",
+      "constraint": "卡的负责人只能是 agent，你的承诺由注意力中枢负责；你的承诺到期复查时，没有完成或取消的证据不得关卡；“已知道什么”和“此刻在干嘛”不另存，用时现查",
+      "source": "~/Workspace/AI/pa-agentmsg/packages/core/src/index.ts（updateCard、limitTopic、topicMaxAgeMs=7 天）；用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-56",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "text": "夜间整理不设花费预算（用户：不限或单次 10 美元以内都可以）：token 上限默认 0 即不限，只留 30 分钟超时和 80 步作为防失控；旧两步兜底也不设花费上限",
+      "constraint": "不得为省钱再加紧预算；超时和步数可用 PA_DREAM_TIMEOUT_MS / PA_DREAM_MAX_STEPS 调整，真要设上限时单次按约 10 美元折算 PA_DREAM_TOKEN_BUDGET",
+      "source": "用户决定 2026-12-02；pa-app/packages/shell/src/dream.ts；pa-mem/packages/dsh/src/dream.ts",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-57",
+      "scope": [
+        "pa_memory"
+      ],
+      "text": "当天日志记主会话的全量原始上下文；原始日志默认保留 365 天（maxMB 200 兜底），原文是真相，记忆只存一句话事实和出处",
+      "constraint": "Dreaming 用进度位置避免重复处理；不得把原文抄进记忆。当前 live 版本不再保留，也不赶上线期限，等共生系统大改后再上线",
+      "source": "用户决定 2026-12-02",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-45"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-58",
+      "scope": [
+        "sensing",
+        "pa_attention",
+        "pa_memory_dreaming"
+      ],
+      "text": "MVP 先不等眼镜，但感知来源要像 pa-imgateway 一样先做好连接器接口：通用契约 + 网关 + 契约测试，以后加来源只需写一个连接器",
+      "constraint": "整理助理和注意力中枢只用 source_list / source_search / source_read 这套通用工具和 sense.* 事件，不为单个来源写专用逻辑；连接器不得提供写操作；来源的内部机制（如眼镜的说话人、同步）留在连接器里",
+      "source": "用户决定 2026-12-02；参照 ~/Workspace/AI/pa-imgateway/gateway（ChannelAdapter、conformance）",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-59",
+      "scope": [
+        "global"
+      ],
+      "text": "用户 2026-12-02 把开发全部交给代理，按建议默认：MVP 范围是共生闭环——感知（聊天、邮件、日程，眼镜不等）→ 你的状态（现状卡）→ 注意力中枢 → 出现（IM、晨报）→ 反应回路（先只记录）→ 夜间消化；网页代办、盯梢作为已有能力保留",
+      "constraint": "MVP 验收是用户自用一周；不为 MVP 新做眼镜、语音通道",
+      "source": "待办项 OI-20",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-60",
+      "scope": [
+        "pa_attention"
+      ],
+      "text": "用户决定：广告和促销不一刀切挡掉，注意力中枢判断内容对用户有帮助就可以说（进晨报或直接说），否则略过",
+      "constraint": "不写死广告过滤规则；仍由注意力中枢按内容价值判断，用户自己定的规则优先",
+      "source": "2026-12-02 用户对真模型冒烟 loop5 晨报提到闪促的回复",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-61",
+      "scope": [
+        "pa_attention"
+      ],
+      "text": "用户决定：注意力中枢只按一条标准判断——信息对用户有用就告诉用户（急的现在说，不急的进晨报），没用就略过；不按广告、通知等类型一刀切",
+      "constraint": "不写死按类型的过滤规则；用户自己定的规则优先",
+      "source": "2026-12-02 用户回复：直接改成觉得信息对我有用就告诉我",
+      "date": "2026-12-02",
+      "supersedes": [
+        "GT-60"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-62",
+      "scope": [
+        "global"
+      ],
+      "text": "2026-12-02 共生系统新版部署到 live（<host> 上的 live 目录），开始一周自用验收（OI-18）。主 PA、注意力中枢、夜间整理都用 deepseek-flash（主 PA 用户选默认，不用 terra）；猫娘口吻放在 run/persona.md；部署前数据备份在 bak/live-run-20261202.tgz；当时邮箱未配置、无 IM 通道，只走网页",
+      "constraint": "自用期间不改 live .env；主 PA 换模型要用户点头；接入邮箱等账号由用户自己完成",
+      "source": "2026-12-02 部署记录",
+      "date": "2026-12-02",
+      "supersedes": [],
+      "detail": ""
+    }
+  ],
+  "graveyard": [
+    {
+      "id": "GY-01",
+      "node": "core_transform",
+      "scheme": "自建 router 工具循环与 @pa/app 运行器",
+      "reason": "DSH agent loop 已覆盖工具循环、历史、运行时快照与缓存友好的提示组装；自建会导致两套行为分叉，缓存命中近 0",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-02",
+      "node": "core_transform",
+      "scheme": "自建 OpenAI 兼容 fetch 客户端与重试",
+      "reason": "llm-pi-ai providers + dsh-llm-retry 已覆盖",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-03",
+      "node": "core_transform",
+      "scheme": "@pa/* v1 单体 pnpm 工作区（packages/）",
+      "reason": "一次性集成九个包，联调问题多且难定位；改为按模块独立仓库逐个交付，v1 只留作参考",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-04",
+      "node": "action_tools",
+      "scheme": "Stagehand v3 作为浏览器主控",
+      "reason": "强制内置独立 LLM 循环，形成双层 agent，且可能把页面 DOM 绕过 privacy 端点发给模型",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-05",
+      "node": "action_tools",
+      "scheme": "自建 bash/bash_external 与 BashGuard 启发式",
+      "reason": "dsh-tool-bash + dsh-bash-sandbox + dsh-sandbox-local 提供真正的文件隔离与升权流程",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-06",
+      "node": "final_output",
+      "scheme": "自建本地 Web 聊天页与 CLI 适配器",
+      "reason": "DSH Web App 已提供会话、审批与定时任务界面",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-07",
+      "node": "proactive_triggers",
+      "scheme": "自建提醒/跟进 SQLite 调度",
+      "reason": "dsh-schedule 提供宿主级持久化与跨会话投递",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-08",
+      "node": "effect_policy",
+      "scheme": "会话外异步审批（deny + PENDING，12 小时）",
+      "reason": "改为 DSH 审批钩子轮内等待（用户 2026-11-25 选择），少维护一条路径",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-09",
+      "node": "pa_memory_store",
+      "scheme": "Kuzu 图库 / Orama 全内存索引",
+      "reason": "kuzu 已于 2025.10 归档停更（分支 Ladybug 默认吃 80% 内存易 OOM）；Orama 全内存，V8 堆易膨胀",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-10",
+      "node": "pa_memory_store",
+      "scheme": "sqlite-vec 原生扩展",
+      "reason": "原生扩展增加跨平台加载与沙箱风险；float32 BLOB 向量在 5k 事实规模测试下够用",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-11",
+      "node": "pa_memory_dreaming",
+      "scheme": "dsh-schedule 或插件内 croner 触发夜间 Dreaming",
+      "reason": "dsh-schedule 面向会话内提醒，不适合跨会话离线任务；插件常驻调度与会话耦合。改为独立 CLI pa-mem-dream + 外部定时器，可按 store 单独重跑",
+      "date": "2026-11-28",
+      "detail": ""
+    },
+    {
+      "id": "GY-12",
+      "node": "final_output",
+      "scheme": "所有主动消息统一先过注意力预算（10 分钟合并、每小时 6 条、23:00–08:00 只积压），以及在其前面加“立刻/合适时/摘要”三档紧急度判断",
+      "reason": "用户决定 2026-11-29：重要的事用户会提前交代，不应再判断一遍；注意力筛选只该用于自动收集或推测的信息",
+      "date": "2026-11-29",
+      "detail": ""
+    }
+  ],
+  "open_items": [
+    {
+      "id": "OI-01",
+      "scope": [
+        "action_tools"
+      ],
+      "question": "在目标无 GUI Linux + Node 24 环境实测 Xvfb + fluxbox + Headed Chrome + noVNC 下 agent-browser --cdp 的接管与抗风控表现",
+      "kind": "device_test",
+      "owner": "user",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-28",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-02",
+      "scope": [
+        "global"
+      ],
+      "question": "DSH 能力核验：bundle 在 DSH Web App 下加载、dsh-schedule 工具接入 profile、审批应答方扩展点与飞书卡片、macOS bash 沙箱、mock LLM 无头测试链路",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-28",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-03",
+      "scope": [
+        "global"
+      ],
+      "question": "PA 自有能力逐项决定自研、复用现成方案还是改造 v1：效果分级策略、非 LLM web_watch、agent-browser 工具与 Xvfb/noVNC 底座、飞书通道与审批应答、晨间记忆推送与纠正回复；再定交付顺序",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-28",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-04",
+      "scope": [
+        "pa_memory_providers"
+      ],
+      "question": "pa-mem 模型调用直连百炼/OpenAI（自带 key），没有经过 DSH llm-pi-ai 的 privacy 通道：保持记忆层独立端点并在架构里写明例外，还是改成由 DSH provider 注入 LlmPort",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-28",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-05",
+      "scope": [
+        "pa_memory_core"
+      ],
+      "question": "pa-mem planner 拒答过多（tail_hint 6/12、abstention 8/12），锚点兜底覆盖不足：只在开发集或新生成人设上修",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "登记有误：两个数字都是答对题数，且方向相反（tail_hint 是该召回没召回，abstention 是该拒答没拒答），不是同一个“拒答过多”。拆成 OI-07（近似实体张冠李戴）和 OI-08（目录外长尾漏召回），本条关闭（用户同意 2026-11-29）",
+      "created": "2026-11-28",
+      "resolved_at": "2026-11-29"
+    },
+    {
+      "id": "OI-06",
+      "scope": [
+        "pa_memory"
+      ],
+      "question": "用 Dreaming 修复后的 pa-mem 全量重跑 MemBench 140 题（约 ¥2–4，需批预算），确认与 mnemon 120 的差距",
+      "kind": "device_test",
+      "owner": "user",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-28",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-07",
+      "scope": [
+        "pa_memory_core"
+      ],
+      "question": "pa-mem 近似实体陷阱：用户没说过的东西，有相似记忆时张冠李戴而不是说没有（H1/H2 100 题中的拒答题答对 8/12）。先在开发集上复现同类错误，分清错在召回还是回答，再修（不看留出集错题）；同时看漏召回指标，不能只盯一个数；只在开发集或新生成人设上修。比漏召回优先，因为自信答错无法靠追问补救",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-29",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-08",
+      "scope": [
+        "pa_memory_core"
+      ],
+      "question": "pa-mem 目录外长尾漏召回：planner 看不到目录外实体，判成不需要查（H2 tail_hint 答对 6/12）。不急：对话中按“没自动召回不等于没有”追问一次，拿到线索再用记忆工具查。验收：第二天用模糊说法提昨天的事，最多追问一次就能接上；只在开发集或新生成人设上修",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-29",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-09",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "question": "pa-agentmsg 落地前实跑验证：插件从外部对运行中/空闲的 agent 调 steer、followup、inject 的行为与延迟；取消和重启后未处理消息是否丢失；能否用定制压缩后端在同一会话内夜间换上下文，pa-mem-dream 完成后如何通知 DSH 进程",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-11-29",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-10",
+      "scope": [
+        "final_output",
+        "entry_input",
+        "pa_agentmsg"
+      ],
+      "question": "飞书怎么接（用户要求单独讨论）：用户怎么被送达、topic 与飞书话题怎么对应、审批卡片与应答，以及 GT-11“入站消息转会话 followup”是否改为经 pa-agentmsg",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "用户 2026-11-29 真机看过后定：机器人单聊送达；同一件事引用该事的首条消息；审批卡用详细样式（收件人、主题、正文 + 同意/不同意按钮）。入站：装了 pa-agentmsg 走 userMessage，没装转主会话 followup（已按共用说明 §6 实现，用户未单独表态）。引用首条待联调时真机复看。",
+      "created": "2026-11-29",
+      "resolved_at": "2026-11-29"
+    },
+    {
+      "id": "OI-11",
+      "scope": [
+        "global"
+      ],
+      "question": "邮件聚合薄版是否提前进 MVP（GT-05 目前把邮件 Connector 推迟），以及随之的交付顺序",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "邮件收取薄版进 MVP（GT-29），与 pa-agentmsg、pa-watch、pa-browser 并行开发（GT-30）（用户 2026-11-29 要求加内容、多开 session 并行）",
+      "created": "2026-11-29",
+      "resolved_at": "2026-11-29"
+    },
+    {
+      "id": "OI-12",
+      "scope": [
+        "pa_agentmsg"
+      ],
+      "question": "信息聚合用什么形态：常驻助理、事件触发的子 agent、主PA 的工具，还是主PA 收件箱前的一次性筛选；并由此决定 raise / 自定义消息类型是否继续做",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "前置缓冲 agent（用户 2026-11-30）；raise 与自定义消息类型因主PA 与缓冲 agent 之间仍要用，继续做",
+      "created": "2026-11-30",
+      "resolved_at": "2026-11-30"
+    },
+    {
+      "id": "OI-13",
+      "scope": [
+        "final_output"
+      ],
+      "question": "语音通话里是否也改成用工具说话（现在念正文）",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "不成立的问题：pa-voice 按 live 模型的模式走，说话的是实时模型，主PA 是被委派的后端（用户 2026-11-30）",
+      "created": "2026-11-30",
+      "resolved_at": "2026-11-30"
+    },
+    {
+      "id": "OI-14",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "question": "shell 能否在没有主 PA 回合时直接起 dream 预设子助理（像 tool-browser 的 spawn）；不能就改用只订阅 dream.start、每晚清空会话的 agentmsg agent",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": true,
+      "status": "resolved",
+      "resolution": "可以：shell 每晚用 ctx.agents.create() 新建 pa-dream-<日期> 会话并挂 dream 预设，不依赖主 PA 回合；失败或超时退回旧两步流程（pa-app/packages/shell/src/dream.ts）",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-15",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "question": "整理助理用什么模型：建议先用 deepseek-flash 开思考，与旧两步流程同模型对比",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "用户 2026-12-02 把开发全部交给代理，按建议默认：整理助理用 deepseek-flash 开思考（PA_DREAM_MODEL），真模型冒烟后再看要不要换",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-16",
+      "scope": [
+        "pa_memory_correction"
+      ],
+      "question": "晨报时间、渠道和能否提问：建议 08:00、平常聊天渠道、每天最多问一件",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "用户 2026-12-02 把开发全部交给代理，按建议默认：晨报 08:00、平常聊天渠道、每天最多问一件",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-17",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "question": "验收：只用 PA 聊天时在 day/split/S1 小集上 5 次重复不低于旧流程；notAdd 场景不入库、日程重复为 0；编造出处为 0；时间和花费在上限内",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-02",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-18",
+      "scope": [
+        "pa_memory_correction"
+      ],
+      "question": "自用一周验收：问“你昨晚记住了什么”与昨晚笔记一致；晨报一分钟读完；一句话纠正只改目标、7 晚内不复发；每周纠正与用错次数下降",
+      "kind": "device_test",
+      "owner": "user",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-02",
+      "resolved_at": ""
+    },
+    {
+      "id": "OI-19",
+      "scope": [
+        "global"
+      ],
+      "question": "共生定位下主 PA 的口吻：现在是“利落的熟人助理”；改成和你一起过日子的伙伴口吻（不叫自己助理、不说“为您”、主动出现像想起来而不是通知）还是保持现状",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "口吻不写死：主 PA 的人设由 profile 里的 persona 提示词决定，用户可自定义；系统只提供默认人设",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-20",
+      "scope": [
+        "global"
+      ],
+      "question": "v1 范围（GT-29：盯梢、记得并跟进、网页代办、晨间记忆、邮件薄版）按共生定位要不要重排：建议把“静默收集 → 注意力中枢 → 到点出现 → 看反应”这条闭环提到第一位，网页代办等降为能力",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "用户 2026-12-02 把开发全部交给代理，按建议默认：MVP 范围是共生闭环——感知（聊天、邮件、日程，眼镜不等）→ 你的状态（现状卡）→ 注意力中枢 → 出现（IM、晨报）→ 反应回路（先只记录）→ 夜间消化；网页代办、盯梢作为已有能力保留",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-21",
+      "scope": [
+        "pa_memory_dreaming"
+      ],
+      "question": "真模型冒烟：默认 3 分钟超时、12 万 token 预算对 20 步带思考的整理助理可能不够，会天天退回旧流程；旧流程兜底的 12 万字节上限在大的一天也可能不够。用一份日志副本跑一晚，按实测定 PA_DREAM_TIMEOUT_MS / PA_DREAM_TOKEN_BUDGET；上线前 live .env 要补 PA_DREAM_MODEL，否则每晚直接走兜底",
+      "kind": "device_test",
+      "owner": "agent",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "超时已放宽到 30 分钟、80 步、不设 token 上限。2026-12-02 真模型整链路冒烟（tools/pa-test loop，terra+deepseek-flash）连续 3 次全过，两晚整理都由整理助理正常收尾，没有退回旧流程；单次整链路约 0.03 美元，缓存命中 92%。数据量大的一天还没测，留给一周自用验收（OI-18）",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-22",
+      "scope": [
+        "sensing"
+      ],
+      "question": "仓库名与位置：建议新建独立仓库 pa-sense（同 pa-imgateway），首批连接器邮件、日程放在 pa-sense 里，以后外部来源的连接器放各自仓库",
+      "kind": "decision",
+      "owner": "user",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "用户 2026-12-02 把开发全部交给代理，按建议默认：新建独立仓库 ~/Workspace/AI/pa-sense（core + dsh + conformance + 首批邮件、日程连接器），以后外部来源的连接器放各自仓库",
+      "created": "2026-12-02",
+      "resolved_at": "2026-12-02"
+    }
+  ],
+  "legacy": []
+}
