@@ -6,7 +6,8 @@ Start with the repository overview, agent instructions, and installation guide. 
 
 ## Docs
 
-- [Project overview](README.md): User-facing introduction and repository map.
+- [Project overview](README.md): User-facing introduction and repository map (Simplified Chinese).
+- [Project overview (English)](README.en.md): English overview and repository map.
 - [Agent instructions](AGENTS.md): Read order, ownership, installation, and human-only steps.
 - [Installation](docs/install.md): Requirements, checkout layout, first run, commands, and updates.
 - [Configuration](docs/config.md): UI preferences, model roles, notifications, approvals, digest, and channels.
@@ -54,7 +55,7 @@ Start with the repository overview, agent instructions, and installation guide. 
 - [pa-mem-bench README](https://github.com/Tobi1chi/pa-mem-bench/blob/main/README.md): Benchmark runs and datasets.
 - [pa-policy README](https://github.com/Tobi1chi/pa-policy/blob/main/README.md): Ingest presets and audit behavior.
 - [pa-policy-eval README](https://github.com/Tobi1chi/pa-policy-eval/blob/main/README.md): Dataset generation and splits.
-- [pa-sense README](https://github.com/Tobi1chi/pa-sense/blob/main/README.md): Sensing tools and connectors. Repository pending publication.
+- [pa-sense README](https://github.com/Tobi1chi/pa-sense/blob/main/README.md): Sensing tools and connectors.
 - [pa-voice README](https://github.com/Tobi1chi/pa-voice/blob/main/README.md): Voice demo and validation status.
 - [pa-imgateway README](https://github.com/Tobi1chi/pa-imgateway/blob/main/README.md): Shared channel gateway.
 - [pa-imgateway-feishu README](https://github.com/Tobi1chi/pa-imgateway-feishu/blob/main/README.md): Feishu and Lark setup.
