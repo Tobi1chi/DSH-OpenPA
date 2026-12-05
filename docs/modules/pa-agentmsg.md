@@ -39,7 +39,7 @@ flowchart LR
 - `paAgentmsg.setUserRecipient(r: UserRecipient): () => void` 注册送达方；`imSend(m: ImSendArgs & { session: string })` 返回稳定 key、按钮与话题，或错误。
 - `openCards(): OpenCard[]`、`closedCards(limit?)`、`cardDetail(id): CardDetail | null`、`reminders()`、`activityCounts(range)`、`recentActivity(options?)`、`pendingDigest()`、`surfacingForCall(callId)`、`attentionRules()`、`modelRoles()`、`onChange(cb)` 供网页与其他模块读取。
 - 工具 `send({ topic, body, type?, to?, refs?, reply_to?, ... })`、`raise({ reason, request?, refs?, ... })`、`open_topic({ goal, owner?, ... })`、`read_topic({ topic?, after?, limit? })`、`update_card({ topic, version, ... })`、`watch({ at?, event?, topic?, note?, cancel?, cause? })`。
-- 发行订阅：注意力中枢订阅 `sense.*`、`mail.*`、`dream.followups`，主 PA 订阅 `digest.morning`。夜间整理会话经 `mountDreamSurfacing(scope, date)` 获得 `surfacing_yesterday`、`surfacing_mark`，由 shell 挂载；注意力中枢用 `surfacing_recent` 查近期反应。
+- 发行订阅：注意力中枢订阅 `sense.*`、`mail.*`、`dream.followups`，主 PA 订阅 `digest.morning`。夜间整理会话经 `mountDreamSurfacing(scope, date)` 获得 `surfacing_yesterday`、`surfacing_mark`，经 `mountDreamCards(scope)` 获得 `cards_review`、`card_close`、`card_retitle`，都由 shell 挂载。夜间整理可以给办完、过时或被取代的现状卡结案，也可以改写截断的目标；它不处理长期清单（`待看`、`attention-rules`），也不给用户承诺结案。注意力中枢用 `surfacing_recent` 查近期反应。
 
 ## 配置
 

@@ -30,7 +30,7 @@ pa-mem 给主 PA 提供可追溯、可纠正的长期记忆。白天保留用户
 
 ### 整理与恢复
 
-1. shell 调用 `paMemoryDream.run`，记忆模块恢复上次检查点；shell 开出整理会话后调用 `bind` 绑定。整理通过 `daylog_read` 续读原始记录，可查历史日志、已有事实、「别记」条目，也可用 pa-sense 的 `source_search`、`source_read` 查外部来源。
+1. shell 调用 `paMemoryDream.run`，记忆模块恢复上次检查点；shell 开出整理会话后调用 `bind` 绑定。整理先用 `daylog_overview` 按轮看原始日志目录（列过的轮次计入进度），再用 `daylog_turn` 展开一轮、`daylog_result` 读一条记录的全文，可查历史日志、已有事实、「别记」条目，也可用 pa-sense 的 `source_search`、`source_read` 查外部来源。
 2. `memory_propose` 提交一条操作（`add`、`supersede`、`merge`、`invalidate`）及其引用和原话。引用和原话必须出现在本轮工具真正返回过的结果里；再对照目标、来源时间和可信等级决定是否接受，每晚新增和改动各有上限。可信等级低的来源不能改动等级更高的旧事实；日程或待办已有的时间和标题不重复记，截止、约定和承诺写进跟进线索。
 3. 先 `dream_note` 再 `dream_finish` 结束本轮。接受的操作、整理记录和日志检查点在同一事务提交，日志游标按已提交的检查点恢复，未读部分下次继续。整理会话出错、超时或没有正常结束时，退回旧的两步整理流程；两条路径都把结果返回给 shell。
 
@@ -39,7 +39,7 @@ pa-mem 给主 PA 提供可追溯、可纠正的长期记忆。白天保留用户
 - Core：`PaMemory.recall(query, opts?): Promise<RecallHit[]>`、`deepSearch(opts): Promise<RecallHit[]>`、`addStagingNote(input): StagingNote | null`。
 - Cordis：`paMemoryDream.run(date: string, drive: (run: DreamAgentRun) => Promise<void>)`，返回本轮结果（完成时带整理记录）。`DreamAgentRun` 提供 `bind(sessionId)`、`finished`、`usedTokens`、`remainingMs` 和取消信号 `signal`。只在配置了 `dayLogDir` 时提供。
 - 对话工具：`memory_deep_search({ query, subQueries?, includeHistory?, limit? })`、`memory_feedback({ action, factId?, targetQuery?, text?, doNotRecord?, replaceFrom? })`，`action` 为 `invalidate`、`amend` 或 `add`。列在 `recentDialogueReaders` 里的会话调用 `memory_deep_search` 时，结果还附带近七天匹配的对话原话；pa-app 默认把注意力中枢（`pa-info`）列入。
-- 整理工具：`daylog_read`、`history_search`、`memory_search`、`memory_history`、`negatives`、`memory_propose({ op, evidence, ... })`、`dream_note({ questions?, followups? })`、`dream_finish({})`。
+- 整理工具：`daylog_overview({ date?, from? })`、`daylog_turn({ ref })`、`daylog_result({ ref, part?, query? })`、`history_search`、`memory_search`、`memory_history`、`negatives`、`memory_propose({ op, evidence, ... })`、`dream_note({ questions?, followups? })`、`dream_finish({})`。
 
 ## 配置
 
