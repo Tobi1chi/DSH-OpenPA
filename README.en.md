@@ -13,7 +13,7 @@
 ![Modules](https://img.shields.io/badge/Modules-17-5B6EE1?style=flat-square)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-[Symbiosis](#symbiosis) · [UI Preview](#ui-preview) · [Capabilities](#what-it-does-today) · [Quick Start](#installation) · [Modules](#modules) · [Docs](#documentation)
+[Symbiosis](#symbiosis) · [Architecture Map](https://raw.githack.com/Tobi1chi/DSH-OpenPA/main/.arch/dashboard.html) · [UI Preview](#ui-preview) · [Capabilities](#what-it-does-today) · [Quick Start](#installation) · [Modules](#modules) · [Docs](#documentation)
 
 </div>
 

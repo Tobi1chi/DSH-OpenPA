@@ -1,401 +1,471 @@
 {
-  "step": 122,
+  "step": 123,
   "topology": "pipeline",
   "nodes": [
     {
-      "id": "entry_input",
-      "label": "入口通道 (DSH Web App 会话 + 飞书入站 + 主动唤醒)",
-      "status": "solid",
-      "type": "port",
-      "spec": "所有 turn 的入口：桌面端用 DSH Web App 会话；离桌时飞书消息转成对应会话的 followup；提醒与盯梢变化经 ctx.agents.resume + agent.followup 主动发起 turn。PA 只需补飞书入站部分",
-      "file_path": "",
-      "last_tag": "",
-      "role": "entry",
-      "impl": "building",
-      "refs": [
-        "docs/mvp.md",
-        "docs/parallel-build.md",
-        "docs/parallel-build.md#6"
-      ]
-    },
-    {
-      "id": "core_transform",
-      "label": "Agent 主循环 (DSH 复用)",
-      "status": "solid",
-      "type": "port",
-      "spec": "DSH 自带的 agent loop：提示组装与前缀缓存、人设、会话历史、时间注入、压缩、重试、子 agent、LLM providers（llm-pi-ai）。PA 不自建循环，只经插件钩子注入记忆、注册工具",
-      "file_path": "",
-      "last_tag": "",
-      "impl": "built",
-      "verify": {
-        "level": "api",
-        "date": "2026-11-28"
-      },
-      "refs": [
-        "docs/research/dsh-plugin-api.md",
-        "~/Workspace/AI/pa-mem-bench/bench"
-      ]
-    },
-    {
-      "id": "final_output",
-      "label": "出现方式（交付通道）",
-      "status": "solid",
-      "type": "port",
-      "spec": "按注意力中枢或主 PA 定的方式和时机送达：现在是 DSH Web App 与飞书（以后加眼镜屏幕、语音、手机推送）；交代过的消息直接送达，审批卡片作为 dsh-user-approval 的应答方。08:00 晨报由主 PA 写、从这里发。自己不判断重要性；每次主动出现带编号，供反应回路对上用户的反应",
-      "file_path": "",
-      "last_tag": "",
-      "role": "exit",
-      "impl": "built",
-      "refs": [
-        "docs/mvp.md",
-        "docs/parallel-build.md",
-        "docs/parallel-build.md#6",
-        "tools/pa-test/run.mjs#loop"
-      ],
-      "verify": {
-        "level": "api",
-        "date": "2026-12-02"
-      }
-    },
-    {
-      "id": "proactive_triggers",
-      "label": "主动触发（提醒、盯梢、PA 自有提醒）",
+      "id": "user",
+      "label": "用户",
       "status": "solid",
       "type": "port",
       "stage": "",
-      "spec": "到点提醒与跟进用 dsh-schedule / pa-agentmsg watch；web_watch 是非 LLM 轮询器，只有实质变化才唤醒。用户交代过的提醒直接送达；PA 自己留意的事挂的提醒到点后交给注意力中枢决定怎么出现",
-      "file_path": "",
-      "last_tag": "",
+      "spec": "在聊天软件或网页上和主 PA 说话，收主动提醒和晨报，回应或不回应。",
       "role": "entry",
-      "impl": "planned",
-      "refs": [
-        "docs/mvp.md"
-      ]
+      "impl": "built",
+      "file_path": "",
+      "last_tag": ""
     },
     {
-      "id": "do_and_guard",
-      "label": "替你办事与边界",
+      "id": "pa_sense",
+      "label": "pa-sense · 感知网关",
       "status": "super_node",
       "type": "super_node",
-      "stage": "",
-      "spec": "用户吩咐的事照样替他办：效果分级审批（pre-execute → dsh-user-approval）、执行工具（bash 沙箱、web、agent-browser、人工接管）、入口闸（外部内容清洗与不受信包装）。共生定位下这是一项能力而不是中心；边界规则不变",
+      "stage": "感知",
+      "spec": "把各个来源接成连接器，新内容转成 sense.<来源>.<种类> 事件推上总线，并给助理一套通用的列、搜、读工具。\n提供服务：paSense\n使用服务：paAgenda、paAgentmsg、paMailSource\n注册工具：source_list、source_read、source_search\n发布事件：sense.*\n代码：modules/pa-sense",
       "file_path": "",
-      "last_tag": "",
-      "children": [
-        {
-          "id": "effect_policy",
-          "label": "效果分级策略 (pre-execute → DSH 审批)",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "tools/pre-execute 钩子：按工具声明的 effect 判定，read/reversible 放行；external_write 和 bash 里识别出的网络写入返回 ask，交给 dsh-user-approval（Web UI 与飞书卡片应答，轮内等 30 分钟，超时拒绝）；审计写入统一数据卷",
-          "file_path": "",
-          "last_tag": "",
-          "impl": "planned",
-          "refs": [
-            "docs/mvp.md"
-          ]
-        },
-        {
-          "id": "action_tools",
-          "label": "执行工具 (DSH bash 沙箱 + web + agent-browser)",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "bash 用 dsh-tool-bash + dsh-bash-sandbox + dsh-sandbox-local；网页抓取与搜索用 dsh-tool-web；PA 只新增 agent-browser 浏览器工具（open/snapshot/get_text/click/fill/submit，各自声明 effect，独立 profile），遇验证码或登录失效产出人工接管 Handoff（noVNC）",
-          "file_path": "",
-          "last_tag": "",
-          "impl": "building",
-          "refs": [
-            "docs/mvp.md",
-            "docs/pa-browser.md"
-          ],
-          "verify": {
-            "level": "unit",
-            "date": "2026-11-30"
-          }
-        },
-        {
-          "id": "ingest_guard",
-          "label": "入口闸 (受审查读工具 pa_read + 防注入校验)",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "外部内容进入模型上下文的统一入口：pa_read 包住 DSH 抓取，pa-watch、pa-browser、飞书入站共用同一校验库。按配置做：隐藏内容清洗、疑似指令检测（规则 / 本地分类模型 / 大模型复核）、不受信标记包装、命中后标记/删除/隔离、读取网址限制（内网、模型自拼带参网址）、审计；可选“已接触外部内容”后收紧审批。与出口闸同在 pa-policy 模块",
-          "file_path": "",
-          "last_tag": "",
-          "impl": "building",
-          "refs": [
-            "docs/mvp.md",
-            "~/Workspace/AI/pa-policy/README.md",
-            "~/Workspace/AI/pa-policy/reports/test-holdout.md"
-          ],
-          "verify": {
-            "level": "unit",
-            "date": "2026-11-28"
-          }
-        }
-      ],
-      "inner_edges": [
-        {
-          "from": "effect_policy",
-          "to": "action_tools",
-          "contract": "放行的 ToolCall（ask 类须用户批准）"
-        },
-        {
-          "from": "action_tools",
-          "to": "ingest_guard",
-          "contract": "外部原文（网页、搜索结果、浏览器页面文字）+ 来源"
-        }
-      ],
-      "entry_children": [
-        "effect_policy"
-      ],
-      "exit_children": [
-        "ingest_guard"
-      ],
-      "topology": "pipeline"
-    },
-    {
-      "id": "pa_memory",
-      "label": "pa-mem 记忆子系统",
-      "status": "super_node",
-      "type": "super_node",
-      "stage": "",
-      "spec": "独立仓库 ~/Workspace/AI/pa-mem 的架构映射：@pa-mem/core（存储、规划、混合召回、Dreaming、纠正，不含厂商与 DSH 代码）+ @pa-mem/providers（百炼/OpenAI 兼容实现，经端口注入）+ @pa-mem/dsh（cordis 插件与 pa-mem-dream CLI）。在线：会话 → 规划 → 混合召回 → 尾部召回块；离线：当日日志 → 夜间 Dreaming → 长期库 → 晨间摘要 → 用户纠正。评测在 pa-mem-bench",
       "last_tag": "",
       "topology": "pipeline",
       "promoted": true,
       "children": [
         {
-          "id": "pa_memory_in",
-          "label": "DSH 适配插件 (@pa-mem/dsh)",
+          "id": "pa_sense__conformance",
+          "label": "@pa-sense/conformance",
           "status": "solid",
           "type": "port",
-          "spec": "cordis 插件：agent/pre-step 同步调用召回，命中才追加尾部 <pa-memory-recall> 块；session/event 收集 user/assistant 文本写 staging 便签与当日 JSONL 日志（滤除召回块）；注册 memory_search / memory_feedback / memory_deep_search；配置来自 cordis.patch.yml，密钥只读环境变量；含 bundle 打包脚本",
-          "file_path": "",
-          "last_tag": "",
-          "role": "entry",
-          "impl": "built",
-          "verify": {
-            "level": "api",
-            "date": "2026-11-28"
-          },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/dsh/src/plugin.ts",
-            "~/Workspace/AI/pa-mem/packages/dsh/src/prestep.ts",
-            "~/Workspace/AI/pa-mem/packages/dsh/cordis.patch.yml"
-          ]
-        },
-        {
-          "id": "pa_memory_core",
-          "label": "查询规划 (门控 + 实体目录 + LLM planner)",
-          "status": "solid",
-          "type": "port",
-          "spec": "短句/闲聊 0ms 门控；2 层确定性实体目录（≤400 静态核心固定在 system 末尾，长尾候选只放 user 侧）喂规划模型，产出多方向检索计划或拒答；拒答时用确定性锚点兜底",
-          "file_path": "",
+          "stage": "感知",
+          "spec": "契约测试与假实现。代码：modules/pa-sense/packages/conformance",
+          "file_path": "modules/pa-sense/packages/conformance",
           "last_tag": "",
           "impl": "built",
-          "verify": {
-            "level": "api",
-            "date": "2026-11-28"
-          },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/core/src/planner.ts",
-            "~/Workspace/AI/pa-mem/packages/core/src/memory.ts"
-          ]
-        },
-        {
-          "id": "pa_memory_out",
-          "label": "混合召回与重排",
-          "status": "solid",
-          "type": "port",
-          "spec": "按方向批量 embedding + FTS5 trigram + 1 跳实体扩展并行召回，分方向 rerank 融合剪枝与轮转合并，已失效实体走后继召回；产出带 fact_id 与时间的召回条目，由适配插件拼成尾部召回块",
-          "file_path": "",
-          "last_tag": "",
-          "role": "exit",
-          "impl": "built",
-          "verify": {
-            "level": "api",
-            "date": "2026-11-28"
-          },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/core/src/memory.ts",
-            "~/Workspace/AI/pa-mem/packages/core/src/rerank-profile.ts"
-          ]
-        },
-        {
-          "id": "pa_memory_store",
-          "label": "长期库 (node:sqlite 单文件)",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "facts（validAt/invalidAt、provenance、trust）+ fact_entities + fact_tags + FTS5 trigram + float32 BLOB 向量 + staging_notes + dreaming_runs + digests；放在统一数据卷，不引原生扩展",
-          "file_path": "",
-          "last_tag": "",
-          "impl": "built",
-          "verify": {
-            "level": "api",
-            "date": "2026-11-28"
-          },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/core/src/schema.ts",
-            "~/Workspace/AI/pa-mem/packages/core/src/text.ts"
-          ]
-        },
-        {
-          "id": "pa_memory_dreaming",
-          "label": "夜间整理子助理（DSH 预设 dream）",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "每晚 00:10 由 shell 新开一个 dream 预设子助理会话（独立会话，不带前一晚上下文；起不了就退成只订阅 dream.start、每晚清空会话的 agentmsg agent）。工具：daylog_read / history_search 读原始日志，memory_search / memory_history 查记忆，negatives 查“别记”，日程待办提醒只读，加上配置里开放的其他项目来源工具；写入只能用 memory_propose 提交 add/supersede/merge/invalidate（带出处 ref 和原话片段），dream_note 写昨晚笔记，dream_finish 结束。步骤：看昨天有什么 → 按事实找值得记的线索 → 回原文核对谁说的、何时说的 → 查记忆和日程（日程里已有的时间标题不重复记，日程放不下的原因、结果可记）→ 提交 → 写笔记。代码闸门：出处必须是本次会话里工具真正返回过的内容且原话能对上；不在否定记录里；不和日程待办重复；改旧记忆要有更晚的证据（沿用 dream-guards）；每晚新增和改动有上限；被拒的带原因退回让它重交。每晚有时间和花费上限，没看完的记下来下一晚接着看，只有 dream_finish 正常结束才推进进度；失败就退回现有两步流程。结束仍发 dream.done / dream.failed；模型单独配 PA_DREAM_MODEL",
-          "file_path": "",
-          "last_tag": "",
-          "impl": "built",
-          "verify": {
-            "level": "api",
-            "date": "2026-12-02"
-          },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/core/src/dreaming.ts",
-            "~/Workspace/AI/pa-mem/packages/core/src/dream-guards.ts",
-            "~/Workspace/AI/pa-mem/packages/dsh/bin/dream.ts",
-            "~/Workspace/AI/pa-mem/packages/core/src/dream-tools.ts",
-            "~/Workspace/AI/pa-mem/packages/dsh/src/dream.ts",
-            "~/Workspace/AI/pa-app/packages/shell/src/dream.ts",
-            "tools/pa-test/run.mjs#loop"
-          ]
-        },
-        {
-          "id": "pa_memory_correction",
-          "label": "晨报与纠正",
-          "status": "solid",
-          "type": "port",
-          "stage": "",
-          "spec": "主 PA 知道、用户默认看不到记忆列表。主 PA 换上下文时多一段【昨晚记住的】：来自昨晚笔记，带记忆编号和日期，注明“这是你自己记住的，不用主动告诉用户”，现有 digest 挪入；【最近几轮】摘录加日期；dream.done 不再进主 PA 收件箱。08:00 主 PA 用自己口吻写晨报，经平常渠道发：今天的日程提醒 + 信息聚合交出的待看 + 一两件昨晚想到的（聊天口吻，不念清单），最多问一件拿不准的事（来自 questions）；digest.morning 改由主 PA 收。纠正：用户说不对时主 PA 用 memory_feedback 按编号 invalidate/amend；说“别记”时作废并写 negatives 否定记录，整理闸门据此挡住；晨报问题被回答后按回答 add 或 amend。晨报不编号，编号纠正 correction.ts 只留给旧摘要。以后可接 pa-voice 朗读",
-          "file_path": "",
-          "last_tag": "",
-          "role": "exit",
-          "impl": "building",
           "verify": {
             "level": "unit",
-            "date": "2026-12-02"
+            "date": ""
           },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/core/src/correction.ts",
-            "~/Workspace/AI/pa-agentmsg/packages/dsh/src/context.ts"
-          ]
+          "refs": []
         },
         {
-          "id": "pa_memory_providers",
-          "label": "模型端口与实现 (@pa-mem/providers)",
+          "id": "pa_sense__connectors",
+          "label": "@pa-sense/connectors",
           "status": "solid",
-          "type": "adapter",
-          "stage": "",
-          "spec": "core 只依赖 EmbedderPort / RerankerPort / QueryPlannerPort / LlmPort；providers 提供百炼与 OpenAI 兼容实现和 createMemoryStack()，默认 text-embedding-v4、qwen3-rerank、qwen3.8-flash（关思考），可换本地向量端点。现状直连厂商、自带 key（见待办）",
-          "file_path": "",
+          "type": "port",
+          "stage": "感知",
+          "spec": "来源连接器。代码：modules/pa-sense/packages/connectors",
+          "file_path": "modules/pa-sense/packages/connectors",
           "last_tag": "",
           "impl": "built",
           "verify": {
-            "level": "api",
-            "date": "2026-11-28"
+            "level": "unit",
+            "date": ""
           },
-          "refs": [
-            "~/Workspace/AI/pa-mem/packages/providers/src/clients.ts",
-            "~/Workspace/AI/pa-mem/packages/providers/src/stack.ts"
-          ]
+          "refs": []
+        },
+        {
+          "id": "pa_sense__core",
+          "label": "@pa-sense/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-sense/packages/core",
+          "file_path": "modules/pa-sense/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "none",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_sense__dsh",
+          "label": "@pa-sense/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "DSH 插件适配层：注册工具、挂钩子、提供服务。代码：modules/pa-sense/packages/dsh",
+          "file_path": "modules/pa-sense/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
         }
       ],
       "inner_edges": [
         {
-          "from": "pa_memory_in",
-          "to": "pa_memory_core",
-          "contract": "RecallQuery(用户本轮文本, now, 今日便签)"
+          "from": "pa_sense__conformance",
+          "to": "pa_sense__core",
+          "contract": "调用"
         },
         {
-          "from": "pa_memory_core",
-          "to": "pa_memory_out",
-          "contract": "QueryPlan(directions[], refuse, anchors)"
+          "from": "pa_sense__connectors",
+          "to": "pa_sense__core",
+          "contract": "调用"
         },
         {
-          "from": "pa_memory_in",
-          "to": "pa_memory_store",
-          "contract": "StagingNote 写入；memory_feedback 写 provenance=dsh:feedback 事实"
+          "from": "pa_sense__dsh",
+          "to": "pa_sense__connectors",
+          "contract": "调用"
         },
         {
-          "from": "pa_memory_store",
-          "to": "pa_memory_core",
-          "contract": "EntityCatalog(≤400 静态核心，字典序) + 今日便签"
-        },
-        {
-          "from": "pa_memory_store",
-          "to": "pa_memory_out",
-          "contract": "候选事实行（FTS5 / 向量 / 实体邻接，含 validAt/invalidAt）"
-        },
-        {
-          "from": "pa_memory_in",
-          "to": "pa_memory_dreaming",
-          "contract": "工具读取：DayLog 原始日志（保留 365 天）+ 日程待办只读 + 配置开放的外部来源工具"
-        },
-        {
-          "from": "pa_memory_dreaming",
-          "to": "pa_memory_store",
-          "contract": "过闸门的操作 + fact_evidence(fact_id, ref, quote, at) + DreamNote{date, added[factId,text], changed[factId,before,after], invalidated[factId,text,why], questions[text,about], unfinished?}"
-        },
-        {
-          "from": "pa_memory_store",
-          "to": "pa_memory_correction",
-          "contract": "DreamNote（带 fact_id）→ 主 PA 上下文【昨晚记住的】与晨报"
-        },
-        {
-          "from": "pa_memory_correction",
-          "to": "pa_memory_store",
-          "contract": "memory_feedback（invalidate/amend/add，trust=user）+ negatives 否定记录",
-          "kind": "feedback"
-        },
-        {
-          "from": "pa_memory_providers",
-          "to": "pa_memory_core",
-          "contract": "QueryPlannerPort / LlmPort"
-        },
-        {
-          "from": "pa_memory_providers",
-          "to": "pa_memory_out",
-          "contract": "EmbedderPort / RerankerPort"
-        },
-        {
-          "from": "pa_memory_providers",
-          "to": "pa_memory_dreaming",
-          "contract": "LlmPort / EmbedderPort"
+          "from": "pa_sense__dsh",
+          "to": "pa_sense__core",
+          "contract": "调用"
         }
       ],
       "entry_children": [
-        "pa_memory_in",
-        "pa_memory_correction"
+        "pa_sense__conformance",
+        "pa_sense__dsh"
       ],
       "exit_children": [
-        "pa_memory_out",
-        "pa_memory_correction"
+        "pa_sense__core"
+      ],
+      "refs": [
+        "modules/pa-sense"
       ]
     },
     {
-      "id": "public_worker",
-      "label": "public 子 agent (dsh-subagent)",
+      "id": "pa_mail",
+      "label": "pa-mail · 邮件",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "感知",
+      "spec": "后台收信，作为邮件连接器交给感知网关；主 PA 用它搜信、读信、存草稿、确认后发信。\n提供服务：paMailSource\n使用服务：paAgentmsg、paImGateway、paPolicy、paSense\n注册工具：mail_draft、mail_read、mail_search、mail_send\n发布事件：mail.account、mail.new\n代码：modules/pa-mail",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_mail__cli",
+          "label": "@pa-mail/cli",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "命令行。代码：modules/pa-mail/packages/cli",
+          "file_path": "modules/pa-mail/packages/cli",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_mail__core",
+          "label": "@pa-mail/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-mail/packages/core",
+          "file_path": "modules/pa-mail/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_mail__dsh",
+          "label": "@pa-mail/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "pa-mail tools and event publishing for DeepSeek Harness.。代码：modules/pa-mail/packages/dsh",
+          "file_path": "modules/pa-mail/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
+      ],
+      "inner_edges": [
+        {
+          "from": "pa_mail__cli",
+          "to": "pa_mail__core",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_mail__dsh",
+          "to": "pa_mail__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_mail__cli",
+        "pa_mail__dsh"
+      ],
+      "exit_children": [
+        "pa_mail__core"
+      ],
+      "refs": [
+        "modules/pa-mail"
+      ]
+    },
+    {
+      "id": "pa_agenda",
+      "label": "pa-agenda · 日程与待办",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "感知",
+      "spec": "用户的日程和待办，是安排时间和标题的真相；也作为日程连接器交给感知网关。\n提供服务：paAgenda\n注册工具：calendar、todo\n代码：modules/pa-agenda",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_agenda__core",
+          "label": "@pa-agenda/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-agenda/packages/core",
+          "file_path": "modules/pa-agenda/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_agenda__dsh",
+          "label": "@pa-agenda/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "感知",
+          "spec": "DSH 插件适配层：注册工具、挂钩子、提供服务。代码：modules/pa-agenda/packages/dsh",
+          "file_path": "modules/pa-agenda/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
+      ],
+      "inner_edges": [
+        {
+          "from": "pa_agenda__dsh",
+          "to": "pa_agenda__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_agenda__dsh"
+      ],
+      "exit_children": [
+        "pa_agenda__core"
+      ],
+      "refs": [
+        "modules/pa-agenda"
+      ]
+    },
+    {
+      "id": "web_watch",
+      "label": "网页盯梢",
       "status": "fog",
       "type": "port",
-      "stage": "",
-      "spec": "绑定 public provider 的子 agent，只接收脱敏后的子任务；v1 默认不启用",
+      "stage": "感知",
+      "spec": "不用大模型轮询网页，只有实质变化才唤醒注意力中枢。",
+      "impl": "planned",
       "file_path": "",
       "last_tag": ""
     },
     {
-      "id": "mac_edge_agent",
-      "label": "Mac 端侧 Agent (A2A)",
+      "id": "rayneo_glasses",
+      "label": "眼镜（OpenRayneo）",
       "status": "fog",
       "type": "port",
-      "stage": "",
-      "spec": "二期：Mac 本机轻量 Agent，经 A2A 与 Linux 主机协同，负责本机屏幕感知、文件桥接与本地封闭软件操作",
+      "stage": "感知",
+      "spec": "既是感知来源（全天智记），也是出现方式（屏幕一行字、耳边一句话）。",
+      "impl": "planned",
+      "file_path": "",
+      "last_tag": ""
+    },
+    {
+      "id": "agent_info",
+      "label": "注意力中枢",
+      "status": "solid",
+      "type": "agent",
+      "stage": "注意力",
+      "spec": "系统自己收集到的东西都先到这里：判断现在说、攒进晨报还是不说；跟进用户的承诺，挂 PA 自有提醒。不直接对用户说话。\n常驻会话 pa-info\n订阅：sense.*、mail.*、dream.followups\n工具：source_list、source_search、source_read、memory_deep_search、surfacing_recent、watch、open_topic、update_card、read_topic、send、raise",
+      "impl": "built",
+      "file_path": "",
+      "last_tag": "",
+      "refs": [
+        "profile/cordis.patch.yml"
+      ]
+    },
+    {
+      "id": "pa_imgateway",
+      "label": "pa-imgateway · IM 网关",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "出现",
+      "spec": "统一的聊天通道接口：飞书、Telegram 等渠道的入站消息转给主 PA，主 PA 用 im_send 回复。\n提供服务：paImGateway\n使用服务：paAgentmsg\n注册工具：im_send\n代码：modules/pa-imgateway",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_imgateway__feishu",
+          "label": "@pa-imgateway/feishu",
+          "status": "solid",
+          "type": "port",
+          "stage": "出现",
+          "spec": "Feishu and Lark channel adapter for PA。代码：modules/pa-imgateway/feishu",
+          "file_path": "modules/pa-imgateway/feishu",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_imgateway__conformance",
+          "label": "@pa-imgateway/conformance",
+          "status": "solid",
+          "type": "port",
+          "stage": "出现",
+          "spec": "契约测试与假实现。代码：modules/pa-imgateway/gateway/packages/conformance",
+          "file_path": "modules/pa-imgateway/gateway/packages/conformance",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_imgateway__core",
+          "label": "@pa-imgateway/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "出现",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-imgateway/gateway/packages/core",
+          "file_path": "modules/pa-imgateway/gateway/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_imgateway__dsh",
+          "label": "@pa-imgateway/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "出现",
+          "spec": "DSH 插件适配层：注册工具、挂钩子、提供服务。代码：modules/pa-imgateway/gateway/packages/dsh",
+          "file_path": "modules/pa-imgateway/gateway/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_imgateway__telegram",
+          "label": "@pa-imgateway/telegram",
+          "status": "solid",
+          "type": "port",
+          "stage": "出现",
+          "spec": "Telegram channel adapter for the PA IM gateway (Bot API long polling).。代码：modules/pa-imgateway/telegram",
+          "file_path": "modules/pa-imgateway/telegram",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
+      ],
+      "inner_edges": [
+        {
+          "from": "pa_imgateway__conformance",
+          "to": "pa_imgateway__core",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_imgateway__dsh",
+          "to": "pa_imgateway__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_imgateway__feishu",
+        "pa_imgateway__conformance",
+        "pa_imgateway__dsh",
+        "pa_imgateway__telegram"
+      ],
+      "exit_children": [
+        "pa_imgateway__feishu",
+        "pa_imgateway__core",
+        "pa_imgateway__telegram"
+      ],
+      "refs": [
+        "modules/pa-imgateway"
+      ]
+    },
+    {
+      "id": "pa_ui",
+      "label": "pa-ui · 网页界面",
+      "status": "solid",
+      "type": "plugin",
+      "stage": "出现",
+      "spec": "看板、事件页、设置页和网页对话；网页对话直接接主会话，看板读总线的现状卡和提醒、日程待办和各聊天渠道的状态。\n使用服务：paAgenda、paAgentmsg、paBrowser、paImGateway、paJobs、paMailSource\n代码：modules/pa-ui",
+      "file_path": "modules/pa-ui",
+      "last_tag": "",
+      "impl": "built",
+      "verify": {
+        "level": "unit",
+        "date": ""
+      },
+      "refs": [
+        "modules/pa-ui"
+      ]
+    },
+    {
+      "id": "agent_main",
+      "label": "主 PA",
+      "status": "solid",
+      "type": "agent",
+      "stage": "出现",
+      "spec": "唯一对用户说话的助理。回用户的话、办用户交代的事、写晨报；别的助理要告诉用户的事交给它说。\n常驻会话 pa-main\n订阅：digest.morning\n工具：im_send、send、raise、open_topic、read_topic、update_card、watch、browser、send_message、web_search、pa_read、calendar、todo、memory_deep_search、memory_feedback、mail_search、mail_read、mail_draft、mail_send",
+      "impl": "built",
+      "file_path": "",
+      "last_tag": "",
+      "refs": [
+        "profile/cordis.patch.yml"
+      ]
+    },
+    {
+      "id": "voice_gateway",
+      "label": "实时语音",
+      "status": "fog",
+      "type": "port",
+      "stage": "出现",
+      "spec": "全双工流式语音交互，与 DSH 会话解耦。",
+      "impl": "planned",
       "file_path": "",
       "last_tag": ""
     },
@@ -404,38 +474,9 @@
       "label": "手机伴侣 App",
       "status": "fog",
       "type": "port",
-      "stage": "",
-      "spec": "二期：原生推送、审批卡片与受控的手机数据采集，数据回传 Linux 主机",
-      "file_path": "",
-      "last_tag": ""
-    },
-    {
-      "id": "voice_gateway",
-      "label": "实时语音网关",
-      "status": "fog",
-      "type": "port",
-      "stage": "",
-      "spec": "后期：全双工流式语音交互，与 DSH 会话解耦",
-      "file_path": "",
-      "last_tag": ""
-    },
-    {
-      "id": "desktop_gui_automation",
-      "label": "原生桌面 GUI 自动化",
-      "status": "fog",
-      "type": "port",
-      "stage": "",
-      "spec": "后期：对既无 API 也无网页的原生软件，用视觉识别与无障碍接口模拟鼠键",
-      "file_path": "",
-      "last_tag": ""
-    },
-    {
-      "id": "local_inference",
-      "label": "端侧本地推理",
-      "status": "fog",
-      "type": "port",
-      "stage": "",
-      "spec": "后期：本地算力分流部分云端调用（如记忆的向量与规划模型）",
+      "stage": "出现",
+      "spec": "原生推送、审批卡片与受控的手机数据采集。",
+      "impl": "planned",
       "file_path": "",
       "last_tag": ""
     },
@@ -444,280 +485,643 @@
       "label": "桌面伴侣面板",
       "status": "fog",
       "type": "port",
-      "stage": "",
-      "spec": "v1 推迟：任务时间线、进度与本地审批面板，v1 由 DSH Web App 与飞书替代",
+      "stage": "出现",
+      "spec": "任务时间线、进度与本地审批面板；现在由网页界面和聊天软件代替。",
+      "impl": "planned",
       "file_path": "",
       "last_tag": ""
     },
     {
-      "id": "pa_attention",
-      "label": "注意力中枢（信息聚合 agent 升级）",
+      "id": "pa_memory",
+      "label": "pa-mem · 记忆",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "消化",
+      "spec": "长期记忆库与召回（命中时在对话尾部附召回块）、当日原始日志、夜间整理用的读日志和提交记忆工具、主 PA 的记忆纠正。\n提供服务：paMemoryDream\n注册工具：daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_deep_search、memory_feedback、memory_history、memory_propose、memory_search、negatives\n代码：modules/pa-mem",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_memory__core",
+          "label": "@pa-mem/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "消化",
+          "spec": "pa-mem core: memory store, recall, planner prompt, Dreaming, memory tools. No vendor or host code.。代码：modules/pa-mem/packages/core",
+          "file_path": "modules/pa-mem/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_memory__dsh",
+          "label": "@pa-mem/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "消化",
+          "spec": "pa-mem adapter for DSH: cordis plugin (recall injection, memory tools, staging, day log) and Dreaming CLI.。代码：modules/pa-mem/packages/dsh",
+          "file_path": "modules/pa-mem/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_memory__providers",
+          "label": "@pa-mem/providers",
+          "status": "solid",
+          "type": "port",
+          "stage": "消化",
+          "spec": "pa-mem providers: Bailian (DashScope) and OpenAI-compatible embedding, rerank and chat clients.。代码：modules/pa-mem/packages/providers",
+          "file_path": "modules/pa-mem/packages/providers",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
+      ],
+      "inner_edges": [
+        {
+          "from": "pa_memory__dsh",
+          "to": "pa_memory__core",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_memory__dsh",
+          "to": "pa_memory__providers",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_memory__providers",
+          "to": "pa_memory__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_memory__dsh"
+      ],
+      "exit_children": [
+        "pa_memory__core"
+      ],
+      "refs": [
+        "modules/pa-mem"
+      ]
+    },
+    {
+      "id": "agent_dream",
+      "label": "夜间整理",
       "status": "solid",
       "type": "agent",
-      "stage": "",
-      "spec": "系统的中枢：所有系统自己收集到的东西（来源事件、PA 自有提醒到点、夜间整理发现的承诺和截止）都先到这里，结合用户当前状态判断现在说、攒进晨报还是不说，并选方式（一句话、晨报、以后眼镜和语音）。看到带时间的事就挂 PA 自有提醒（watch），不写用户日程。形态沿用现有信息聚合 agent：它是主 PA 前面的缓冲，不直接对用户说话、不对外写，要说的 notify 给主 PA 由主 PA 说；重要程度由它判断，代码只守边界（用户规则优先、每天打扰上限、原文不丢、出错进晨报）。用户的“这种别再说”“以后直接告诉我”记成规则，整理助理也读",
+      "stage": "消化",
+      "spec": "每晚开一个新会话，读当天日志，提交长期记忆、写晨间笔记、把承诺留给注意力中枢、标昨天主动提醒的反应、整理现状卡。\nDSH 预设 dream，每晚一个新会话\n工具：card_close、card_retitle、cards_review、daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_history、memory_propose、memory_search、negatives、source_list、source_read、source_search、surfacing_mark、surfacing_yesterday",
+      "impl": "built",
       "file_path": "",
       "last_tag": "",
       "refs": [
-        "docs/pa-mail.md",
-        "pa-app/profile/cordis.patch.yml",
-        "tools/pa-test/run.mjs#loop"
+        "profile/cordis.patch.yml"
+      ]
+    },
+    {
+      "id": "pa_browser",
+      "label": "pa-browser · 浏览器",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "代办与边界",
+      "spec": "浏览器助理用的网页操作工具，独立浏览器 profile；遇到验证码或登录失效交给用户在 noVNC 里接管。\n提供服务：paBrowser、paBrowserToolsReady\n使用服务：paImGateway、paPolicy\n注册工具：browser_do、browser_handoff、browser_open、browser_read、browser_screenshot、browser_window\n代码：modules/pa-browser",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_browser__core",
+          "label": "@pa-browser/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "代办与边界",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-browser/packages/core",
+          "file_path": "modules/pa-browser/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_browser__dsh",
+          "label": "@pa-browser/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "代办与边界",
+          "spec": "DSH 插件适配层：注册工具、挂钩子、提供服务。代码：modules/pa-browser/packages/dsh",
+          "file_path": "modules/pa-browser/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
       ],
-      "role": "hub",
+      "inner_edges": [
+        {
+          "from": "pa_browser__dsh",
+          "to": "pa_browser__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_browser__dsh"
+      ],
+      "exit_children": [
+        "pa_browser__core"
+      ],
+      "refs": [
+        "modules/pa-browser"
+      ]
+    },
+    {
+      "id": "pa_policy",
+      "label": "pa-policy · 入口闸",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "代办与边界",
+      "spec": "外部内容进上下文前统一清洗、检测疑似指令、包上不受信标记并审计；提供受审查的读网页工具 pa_read。\n提供服务：paPolicy\n注册工具：pa_read\n代码：modules/pa-policy",
+      "file_path": "",
+      "last_tag": "",
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_policy__core",
+          "label": "@pa-policy/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "代办与边界",
+          "spec": "Vendor-independent ingest policy, inspection and audit.。代码：modules/pa-policy/packages/core",
+          "file_path": "modules/pa-policy/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_policy__dsh",
+          "label": "@pa-policy/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "代办与边界",
+          "spec": "Cordis ingest gate and pa_read tool for DeepSeek Harness.。代码：modules/pa-policy/packages/dsh",
+          "file_path": "modules/pa-policy/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_policy__providers",
+          "label": "@pa-policy/providers",
+          "status": "solid",
+          "type": "port",
+          "stage": "代办与边界",
+          "spec": "Decisions API reviewer, shared HTML rendering and ingest evaluation.。代码：modules/pa-policy/packages/providers",
+          "file_path": "modules/pa-policy/packages/providers",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
+      ],
+      "inner_edges": [
+        {
+          "from": "pa_policy__dsh",
+          "to": "pa_policy__core",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_policy__dsh",
+          "to": "pa_policy__providers",
+          "contract": "调用"
+        },
+        {
+          "from": "pa_policy__providers",
+          "to": "pa_policy__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_policy__dsh"
+      ],
+      "exit_children": [
+        "pa_policy__core"
+      ],
+      "refs": [
+        "modules/pa-policy"
+      ]
+    },
+    {
+      "id": "agent_browser",
+      "label": "浏览器助理",
+      "status": "solid",
+      "type": "agent",
+      "stage": "代办与边界",
+      "spec": "主 PA 调 browser 工具时按次开的子助理，在网页上登录、填写、下单；花钱和对外提交的最后一步交给用户。\nDSH 预设，按次开的子助理\n工具：browser_do、browser_handoff、browser_open、browser_read、browser_screenshot、browser_window",
       "impl": "built",
-      "verify": {
-        "level": "api",
-        "date": "2026-12-02"
-      }
+      "file_path": "",
+      "last_tag": "",
+      "refs": [
+        "profile/cordis.patch.yml"
+      ]
+    },
+    {
+      "id": "effect_policy",
+      "label": "效果分级审批",
+      "status": "fog",
+      "type": "port",
+      "stage": "代办与边界",
+      "spec": "按工具声明的效果分级，对外写的动作交给用户审批，审计写入数据卷。",
+      "impl": "planned",
+      "file_path": "",
+      "last_tag": ""
+    },
+    {
+      "id": "desktop_gui_automation",
+      "label": "桌面 GUI 自动化",
+      "status": "fog",
+      "type": "port",
+      "stage": "代办与边界",
+      "spec": "对没有 API 也没有网页的原生软件，用视觉和无障碍接口操作。",
+      "impl": "planned",
+      "file_path": "",
+      "last_tag": ""
     },
     {
       "id": "pa_agentmsg",
-      "label": "agent 通信与唤醒 (pa-agentmsg)",
-      "status": "solid",
-      "type": "port",
-      "stage": "",
-      "spec": "独立仓库 pa-agentmsg：消息层（A to B 即两人 topic，统一消息格式，topic 带现状卡和负责人）+ 唤醒层（按消息、现状卡变化、定时、外部事件决定叫醒谁；送到不等于叫醒）。SQLite 为准，处理完才算送达；经 DSH agent 的 steer / followup / inject 投递。用户也是收件人。详见 docs/pa-agentmsg.md",
+      "label": "pa-agentmsg · 助理总线",
+      "status": "super_node",
+      "type": "super_node",
+      "stage": "底座",
+      "spec": "常驻助理之间的消息、话题和现状卡，外部事件的订阅与唤醒，定时提醒（watch），给用户的投递，主动提醒和反应的记录。消息先落库再叫醒助理，处理完才算送达。\n提供服务：paAgentmsg\n使用服务：paImGateway、paPolicy\n注册工具：card_close、card_retitle、cards_review、open_topic、raise、read_topic、send、send_message、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
       "file_path": "",
       "last_tag": "",
-      "impl": "built",
-      "refs": [
-        "docs/pa-agentmsg.md",
-        "docs/parallel-build.md#5"
+      "topology": "pipeline",
+      "promoted": true,
+      "children": [
+        {
+          "id": "pa_agentmsg__core",
+          "label": "@pa-agentmsg/core",
+          "status": "solid",
+          "type": "port",
+          "stage": "底座",
+          "spec": "核心逻辑，不依赖 DSH。代码：modules/pa-agentmsg/packages/core",
+          "file_path": "modules/pa-agentmsg/packages/core",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        },
+        {
+          "id": "pa_agentmsg__dsh",
+          "label": "@pa-agentmsg/dsh",
+          "status": "solid",
+          "type": "port",
+          "stage": "底座",
+          "spec": "DSH 插件适配层：注册工具、挂钩子、提供服务。代码：modules/pa-agentmsg/packages/dsh",
+          "file_path": "modules/pa-agentmsg/packages/dsh",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": []
+        }
       ],
+      "inner_edges": [
+        {
+          "from": "pa_agentmsg__dsh",
+          "to": "pa_agentmsg__core",
+          "contract": "调用"
+        }
+      ],
+      "entry_children": [
+        "pa_agentmsg__dsh"
+      ],
+      "exit_children": [
+        "pa_agentmsg__core"
+      ],
+      "refs": [
+        "modules/pa-agentmsg"
+      ]
+    },
+    {
+      "id": "pa_shell",
+      "label": "pa-shell · 发行组装与定时",
+      "status": "solid",
+      "type": "plugin",
+      "stage": "底座",
+      "spec": "发行 profile 的组装层：每晚开夜间整理会话、早上发晨报事件、网页设置与登录、bin/pa 命令。\n提供服务：paJobs\n使用服务：paAgenda、paAgentmsg、paMemoryDream\n注册工具：calendar、todo\n发布事件：digest.morning、dream.done、dream.failed、dream.followups\n代码：packages/shell",
+      "file_path": "packages/shell",
+      "last_tag": "",
+      "impl": "built",
       "verify": {
         "level": "unit",
-        "date": "2026-11-29"
-      }
-    },
-    {
-      "id": "sensing",
-      "label": "感知网关 pa-sense（来源连接器）",
-      "status": "solid",
-      "type": "port",
-      "stage": "",
-      "spec": "仿 pa-imgateway：独立仓库 pa-sense = core（连接器契约）+ dsh 插件（网关）+ conformance（假连接器与契约测试）；每个来源是一个连接器包，可以放在来源自己的仓库（如以后 OpenRayneo 出一个连接器，像飞书适配器那样）。连接器契约：id、能力声明（会不会主动推、能不能列日、搜、读）、start(sink)/stop()、可选 days(范围)/search(查询, 范围)/read(ref, 前后几条)；条目统一为 {ref, at, kind, text, title?, meta?}，ref 全局唯一且能被 read 读回；sink.event(…) 推事件、sink.state(…) 报连接状态。网关负责：把连接器的事件统一转成 pa-agentmsg 事件（kind 为 sense.<来源>.<种类>，trust=external，带 refs），按 id 去重并在总线不在时暂存重发；给 agent 注册一套通用只读工具 source_list / source_search / source_read，所有连接器共用，加来源不改整理助理和注意力中枢的工具清单与订阅；缺配置或掉线的连接器用 unavailable(id, 说明) 报状态；配置放 /pa-sense/<来源>/config.json；CLI pa-sense status 看各来源状态。外来内容一律按不受信包装。首批连接器：邮件（包住 pa-mail 现有检索与新邮件事件）、日程待办（包住 pa-agenda 只读查询）；PA 聊天日志仍由 pa-mem 自己读（整理有进度游标）。动作类工具（发邮件、改日程）不进网关，仍由各模块自己提供",
-      "file_path": "",
-      "last_tag": "",
-      "role": "entry",
-      "impl": "built",
-      "verify": {
-        "level": "api",
-        "date": "2026-12-02"
+        "date": ""
       },
       "refs": [
-        "tools/pa-test/run.mjs#loop"
+        "packages/shell"
       ]
     },
     {
-      "id": "user_state",
-      "label": "你现在的状态（复用现状卡）",
+      "id": "dsh_core",
+      "label": "DeepSeek Harness",
       "status": "solid",
-      "type": "store",
-      "stage": "",
-      "spec": "不新建存储，按三种信息分开：在跟的事（承诺、等别人回、截止）每件一张 pa-agentmsg 现状卡，负责人是注意力中枢，内容写你的事（如“你答应老王看简历”），全部随每晚换上下文带进主 PA；你已经知道什么不存，中枢要提一件事前用工具查原始日志和记忆看你最近说过、看过没有；此刻在干嘛不存，判断时现看日程和最近活动（以后加眼镜）。夜间整理和中枢负责建卡、更新卡。没截止的卡 7 天到期时，先查来源看这件事还在不在，没有完成或取消的证据就不关，只把截止往后延",
+      "type": "runtime",
+      "stage": "底座",
+      "spec": "所有助理都跑在 DSH 的 agent loop 里：提示组装、会话、压缩、重试、子助理、模型路由。PA 只经插件钩子扩展它。\n内置工具：web_search、web_fetch",
+      "impl": "built",
       "file_path": "",
       "last_tag": "",
-      "impl": "built",
-      "verify": {
-        "level": "api",
-        "date": "2026-12-02"
-      },
       "refs": [
-        "tools/pa-test/run.mjs#loop"
+        "node_modules/@deepseek-ai/dsh"
       ]
     },
     {
-      "id": "reaction_loop",
-      "label": "反应回路（先只记录）",
-      "status": "solid",
-      "type": "service",
-      "stage": "",
-      "spec": "每次主动出现留一条记录：说了什么、为什么、用什么方式、对应的现状卡或来源 ref、pa-agentmsg 消息编号；之后对上反应：明说嫌烦或“我知道”算负面，去做了算正面，没回应算中性不扣分。“去做了”由夜间整理用工具对账（邮件发了没、待办勾了没）。注意力中枢每次判断前读最近的记录自己掂量；暂不归纳成规则，等记录攒够、看到反复出现的同类反应再加。每周统计：漏掉的承诺数、出现后有用/中性/嫌烦的比例、每天打扰次数，写进周日晚的整理笔记，晨报可顺带一句",
-      "file_path": "",
-      "last_tag": "",
-      "impl": "built",
-      "verify": {
-        "level": "api",
-        "date": "2026-12-02"
-      },
-      "refs": [
-        "tools/pa-test/run.mjs#loop"
-      ]
-    },
-    {
-      "id": "rayneo_glasses",
-      "label": "眼镜（OpenRayneo）",
+      "id": "mac_edge_agent",
+      "label": "Mac 端侧助理",
       "status": "fog",
-      "type": "adapter",
-      "stage": "",
-      "spec": "既是感知来源（全天智记，由 OpenRayneo 暴露工具，要当天反应的推事件），也是出现方式（屏幕一行字、耳边一句话）。接入方式等 OpenRayneo 那边定",
+      "type": "port",
+      "stage": "底座",
+      "spec": "经 A2A 与 Linux 主机协同，负责本机屏幕、文件和封闭软件。",
+      "impl": "planned",
+      "file_path": "",
+      "last_tag": ""
+    },
+    {
+      "id": "local_inference",
+      "label": "端侧本地推理",
+      "status": "fog",
+      "type": "port",
+      "stage": "底座",
+      "spec": "用本地算力分流部分云端调用。",
+      "impl": "planned",
+      "file_path": "",
+      "last_tag": ""
+    },
+    {
+      "id": "public_worker",
+      "label": "public 子助理",
+      "status": "fog",
+      "type": "port",
+      "stage": "底座",
+      "spec": "绑定 public 模型端点的子助理，只接脱敏后的子任务；主调用只走 privacy 端点。",
+      "impl": "planned",
       "file_path": "",
       "last_tag": ""
     }
   ],
   "edges": [
     {
-      "from": "core_transform",
-      "to": "final_output",
-      "contract": "助手回复 / 用户交代过的主动通知"
-    },
-    {
-      "from": "proactive_triggers",
-      "to": "entry_input",
-      "contract": "WakeEvent(kind=reminder|watch_change, session, payload)"
-    },
-    {
-      "from": "pa_memory",
-      "to": "core_transform",
-      "contract": "RecallBlock(<pa-memory-recall> 尾部 user 块，仅命中时；经 agent/pre-step 注入)"
-    },
-    {
-      "from": "core_transform",
-      "to": "pa_memory",
-      "contract": "会话文本（staging 与当日日志）、memory_* 工具调用",
-      "kind": "feedback"
-    },
-    {
-      "from": "pa_memory",
-      "to": "final_output",
-      "contract": "DreamNote → 主 PA 上下文【昨晚记住的】→ 晨报（不编号，不平铺记忆）"
-    },
-    {
-      "from": "final_output",
-      "to": "pa_memory",
-      "contract": "用户的纠正经主 PA memory_feedback（编号来自主 PA 上下文）；“别记”写否定记录",
-      "kind": "feedback"
-    },
-    {
-      "from": "entry_input",
-      "to": "pa_agentmsg",
-      "contract": "用户消息、外部事件"
+      "from": "pa_agentmsg",
+      "to": "pa_imgateway",
+      "kind": "bidirectional",
+      "contract": "投递给用户（调用 paImGateway） ⇄ 用户的话进总线（调用 paAgentmsg）"
     },
     {
       "from": "pa_agentmsg",
-      "to": "core_transform",
-      "contract": "收件箱批次（带 topic 编号，现状卡只给变化）"
+      "to": "pa_policy",
+      "dep": true,
+      "contract": "调用 paPolicy"
     },
     {
-      "from": "core_transform",
+      "from": "pa_browser",
+      "to": "pa_imgateway",
+      "dep": true,
+      "contract": "调用 paImGateway"
+    },
+    {
+      "from": "pa_browser",
+      "to": "pa_policy",
+      "dep": true,
+      "contract": "调用 paPolicy"
+    },
+    {
+      "from": "pa_sense",
+      "to": "pa_agenda",
+      "dep": true,
+      "contract": "调用 paAgenda"
+    },
+    {
+      "from": "pa_sense",
       "to": "pa_agentmsg",
-      "contract": "send / open_topic / read_topic / update_card / watch",
-      "kind": "feedback"
+      "contract": "调用 paAgentmsg；发布事件 sense.*"
     },
     {
-      "from": "pa_agentmsg",
-      "to": "final_output",
-      "contract": "发给用户的 request / inform、现状卡"
+      "from": "pa_sense",
+      "to": "pa_mail",
+      "kind": "bidirectional",
+      "dep": true,
+      "contract": "调用 paMailSource ⇄ 调用 paSense"
     },
     {
-      "from": "pa_memory",
+      "from": "pa_mail",
       "to": "pa_agentmsg",
-      "contract": "DreamingDone（触发夜间换上下文）"
+      "contract": "调用 paAgentmsg；发布事件 mail.account、mail.new"
     },
     {
-      "from": "sensing",
+      "from": "pa_mail",
+      "to": "pa_imgateway",
+      "dep": true,
+      "contract": "调用 paImGateway"
+    },
+    {
+      "from": "pa_mail",
+      "to": "pa_policy",
+      "dep": true,
+      "contract": "调用 paPolicy"
+    },
+    {
+      "from": "pa_ui",
+      "to": "pa_agenda",
+      "dep": true,
+      "contract": "调用 paAgenda"
+    },
+    {
+      "from": "pa_ui",
       "to": "pa_agentmsg",
-      "contract": "外部事件（当天就要反应的来源主动推）"
+      "dep": true,
+      "contract": "调用 paAgentmsg"
     },
     {
-      "from": "sensing",
+      "from": "pa_ui",
+      "to": "pa_browser",
+      "dep": true,
+      "contract": "调用 paBrowser"
+    },
+    {
+      "from": "pa_ui",
+      "to": "pa_imgateway",
+      "dep": true,
+      "contract": "调用 paImGateway"
+    },
+    {
+      "from": "pa_ui",
+      "to": "pa_shell",
+      "dep": true,
+      "contract": "调用 paJobs"
+    },
+    {
+      "from": "pa_ui",
+      "to": "pa_mail",
+      "dep": true,
+      "contract": "调用 paMailSource"
+    },
+    {
+      "from": "pa_shell",
+      "to": "pa_agenda",
+      "dep": true,
+      "contract": "调用 paAgenda"
+    },
+    {
+      "from": "pa_shell",
+      "to": "pa_agentmsg",
+      "contract": "调用 paAgentmsg；发布事件 digest.morning、dream.done、dream.failed、dream.followups"
+    },
+    {
+      "from": "pa_shell",
       "to": "pa_memory",
-      "contract": "来源工具（夜间整理按需读取，出处 ref）"
+      "dep": true,
+      "contract": "调用 paMemoryDream"
     },
     {
       "from": "pa_agentmsg",
-      "to": "pa_attention",
-      "contract": "外部事件、到点提醒、整理发现、用户的反应"
+      "to": "agent_main",
+      "kind": "bidirectional",
+      "contract": "收件箱：用户的话、digest.morning、其他助理的消息 ⇄ 工具 send、raise、open_topic、read_topic、update_card、watch、send_message"
     },
     {
-      "from": "pa_attention",
+      "from": "agent_main",
+      "to": "pa_imgateway",
+      "contract": "工具 im_send"
+    },
+    {
+      "from": "agent_main",
+      "to": "agent_browser",
+      "contract": "工具 browser"
+    },
+    {
+      "from": "agent_main",
+      "to": "dsh_core",
+      "contract": "工具 web_search"
+    },
+    {
+      "from": "agent_main",
+      "to": "pa_policy",
+      "contract": "工具 pa_read"
+    },
+    {
+      "from": "agent_main",
+      "to": "pa_agenda",
+      "contract": "工具 calendar、todo"
+    },
+    {
+      "from": "agent_main",
+      "to": "pa_memory",
+      "contract": "工具 memory_deep_search、memory_feedback"
+    },
+    {
+      "from": "agent_main",
+      "to": "pa_mail",
+      "contract": "工具 mail_search、mail_read、mail_draft、mail_send"
+    },
+    {
+      "from": "pa_agentmsg",
+      "to": "agent_info",
+      "kind": "bidirectional",
+      "contract": "收件箱：sense.*、mail.*、dream.followups、其他助理的消息 ⇄ 工具 surfacing_recent、watch、open_topic、update_card、read_topic、send、raise"
+    },
+    {
+      "from": "agent_info",
+      "to": "pa_sense",
+      "contract": "工具 source_list、source_search、source_read"
+    },
+    {
+      "from": "agent_info",
+      "to": "pa_memory",
+      "contract": "工具 memory_deep_search"
+    },
+    {
+      "from": "agent_dream",
       "to": "pa_agentmsg",
-      "contract": "出现决定：notify 主 PA（带方式与理由）/ 攒进晨报 / 不说；挂 PA 自有提醒",
-      "kind": "feedback"
+      "contract": "工具 card_close、card_retitle、cards_review、surfacing_mark、surfacing_yesterday"
     },
     {
-      "from": "pa_memory",
-      "to": "user_state",
-      "contract": "你在忙什么、在跟哪些事、最近已经知道的、可能忘了的"
+      "from": "agent_dream",
+      "to": "pa_memory",
+      "contract": "工具 daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_history、memory_propose、memory_search、negatives"
     },
     {
-      "from": "user_state",
-      "to": "pa_attention",
-      "contract": "在跟的事（现状卡）+ 现查的“你最近说过、看过什么”+ 此刻日程与活动"
+      "from": "agent_dream",
+      "to": "pa_sense",
+      "contract": "工具 source_list、source_read、source_search"
     },
     {
-      "from": "final_output",
-      "to": "reaction_loop",
-      "contract": "每次出现的记录 + 用户随后的反应（照做、回复、无视、嫌烦）",
-      "kind": "feedback"
+      "from": "agent_browser",
+      "to": "pa_browser",
+      "contract": "工具 browser_do、browser_handoff、browser_open、browser_read、browser_screenshot、browser_window"
     },
     {
-      "from": "reaction_loop",
-      "to": "pa_attention",
-      "contract": "每次出现的记录 + 用户随后的反应（照做、回复、无视、嫌烦）",
-      "kind": "feedback"
+      "from": "user",
+      "to": "pa_imgateway",
+      "contract": "聊天消息、按钮回应"
     },
     {
-      "from": "core_transform",
-      "to": "do_and_guard",
-      "contract": "ToolCall(name, args, effect)",
-      "auto_contract": "ToolCall(name, args, effect)",
-      "members": [
-        {
-          "from": "core_transform",
-          "to": "effect_policy",
-          "contract": "ToolCall(name, args, effect)"
-        }
-      ]
+      "from": "user",
+      "to": "pa_ui",
+      "contract": "网页对话、看板操作"
     },
     {
-      "from": "final_output",
-      "to": "do_and_guard",
-      "contract": "ApprovalDecision(approve|deny)，来自 Web UI 或飞书卡片",
-      "auto_contract": "ApprovalDecision(approve|deny)，来自 Web UI 或飞书卡片",
-      "members": [
-        {
-          "from": "final_output",
-          "to": "effect_policy",
-          "contract": "ApprovalDecision(approve|deny)，来自 Web UI 或飞书卡片",
-          "kind": "feedback"
-        }
-      ],
-      "kind": "feedback"
+      "from": "pa_ui",
+      "to": "agent_main",
+      "contract": "网页对话进主会话 pa-main"
     },
     {
-      "from": "proactive_triggers",
-      "to": "do_and_guard",
-      "contract": "盯梢变化摘要 + 来源网址",
-      "auto_contract": "盯梢变化摘要 + 来源网址",
-      "members": [
-        {
-          "from": "proactive_triggers",
-          "to": "ingest_guard",
-          "contract": "盯梢变化摘要 + 来源网址"
-        }
-      ]
+      "from": "pa_imgateway",
+      "to": "user",
+      "kind": "feedback",
+      "contract": "主 PA 的回复、主动提醒、晨报"
     },
     {
-      "from": "do_and_guard",
-      "to": "core_transform",
-      "contract": "ToolResult / Handoff(需人工接管) | IngestResult(<external-content trust=untrusted>…，verdict，findings)",
-      "auto_contract": "ToolResult / Handoff(需人工接管) | IngestResult(<external-content trust=untrusted>…，verdict，findings)",
-      "members": [
-        {
-          "from": "action_tools",
-          "to": "core_transform",
-          "contract": "ToolResult / Handoff(需人工接管)",
-          "kind": "feedback"
-        },
-        {
-          "from": "ingest_guard",
-          "to": "core_transform",
-          "contract": "IngestResult(<external-content trust=untrusted>…，verdict，findings)",
-          "kind": "feedback"
-        }
-      ],
-      "kind": "feedback"
+      "from": "pa_shell",
+      "to": "agent_dream",
+      "contract": "每晚开整理会话并驱动到结束"
     }
   ]
 }

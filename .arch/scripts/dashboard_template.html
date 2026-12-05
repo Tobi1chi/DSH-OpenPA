@@ -165,6 +165,7 @@
   .edge.pending { stroke: var(--amber-line); stroke-dasharray: 6 5; stroke-width: 2.2; }
   .edge.foglink { stroke: var(--fog-line); stroke-dasharray: 5 5; stroke-width: 2; }
   .edge.boundarylink { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1.8; }
+  .edge.dep { stroke: var(--muted); stroke-dasharray: 3 4; stroke-width: 1.4; opacity: .45; }
   .edge.hot { stroke: var(--accent); stroke-width: 3.1; stroke-dasharray: none; }
   .edge.dim, .edot.dim { opacity: .2; }
   .edot { fill: var(--coral); stroke: var(--line); stroke-width: 1.5; }
@@ -605,7 +606,7 @@
     var pPred = new Map(), pSucc = new Map();
     active.forEach(function (n) { pPred.set(n.id, []); pSucc.set(n.id, []); });
     aEdges.forEach(function (e) {
-      if (e.kind === 'feedback' || e.from === e.to) return;
+      if (e.kind === 'feedback' || e.dep || e.from === e.to) return;
       pSucc.get(e.from).push(e.to);
       pPred.get(e.to).push(e.from);
     });
@@ -629,6 +630,32 @@
       });
       rank.set(id, r); dist.set(id, d); prevL.set(id, p);
     });
+
+    // When the nodes carry stages, each stage owns a run of adjacent columns, in
+    // the order the stages first appear, so every stage box stays in one piece.
+    // Inside a stage, columns follow the edges between that stage's nodes.
+    // Nodes without a stage come first. The main path is then the longest chain
+    // that only moves rightwards.
+    var stageSeq = [''];
+    nodes.forEach(function (n) { var st = String(n.stage || '').trim(); if (st && stageSeq.indexOf(st) < 0) stageSeq.push(st); });
+    function stageOf(id) { return String(byId.get(id).stage || '').trim(); }
+    var stagedCount = active.filter(function (n) { return stageOf(n.id); }).length;
+    if (stageSeq.length > 2 && stagedCount * 2 >= active.length) {
+      var local = new Map(), span = new Map();
+      order.forEach(function (id) {
+        var st = stageOf(id), r = 1;
+        pPred.get(id).forEach(function (pv) { if (local.has(pv) && stageOf(pv) === st) r = Math.max(r, local.get(pv) + 1); });
+        local.set(id, r); span.set(st, Math.max(span.get(st) || 0, r));
+      });
+      var base = new Map(), acc = 0;
+      stageSeq.forEach(function (st) { base.set(st, acc); acc += span.get(st) || 0; });
+      order.forEach(function (id) { rank.set(id, base.get(stageOf(id)) + local.get(id)); });
+      order.slice().sort(function (a, b) { return rank.get(a) - rank.get(b); }).forEach(function (id) {
+        var d = 1, p = null;
+        pPred.get(id).forEach(function (pv) { if (rank.get(pv) < rank.get(id) && dist.get(pv) + 1 > d) { d = dist.get(pv) + 1; p = pv; } });
+        dist.set(id, d); prevL.set(id, p);
+      });
+    }
 
     mainPath = [];
     if (order.length) {
@@ -674,7 +701,7 @@
     }
     var routeOf = new Map();
     aEdges.forEach(function (e) {
-      if (e.kind === 'feedback' || e.from === e.to) return;
+      if (e.kind === 'feedback' || e.dep || e.from === e.to) return;
       var cu = rank.get(e.from), cv = rank.get(e.to);
       if (cv - cu > 1) {
         var prev = e.from, chain = [];
@@ -1129,7 +1156,7 @@
     var rawEdges = (curContainer.inner_edges || curContainer.edges || []);
     edges = rawEdges.filter(function (e) { return e && byId.has(String(e.from)) && byId.has(String(e.to)); })
       .map(function (e) {
-        return { from: String(e.from), to: String(e.to), contract: e.contract == null ? '' : String(e.contract), kind: e.kind || 'primary' };
+        return { from: String(e.from), to: String(e.to), contract: e.contract == null ? '' : String(e.contract), kind: e.kind || 'primary', dep: !!e.dep };
       });
 
     active = nodes.filter(function (n) { return !isFog(n); });
@@ -1438,7 +1465,7 @@
       }
       svg.appendChild(p);
       var rec = { el: p, cls: cls, marker: marker, bidir: isBidir, feedback: isFeedback, dots: [], meta: meta, gap: path.gap, fog: isFogLink };
-      if (!isFogLink && cls.indexOf('boundarylink') < 0) {
+      if (!isFogLink && cls.indexOf('boundarylink') < 0 && !/\bdep\b/.test(cls)) {
         var len = p.getTotalLength();
         [Math.min(11, len * 0.2), Math.max(len - 20, len * 0.7)].forEach(function (at) {
           var pt = p.getPointAtLength(at);
@@ -1500,6 +1527,7 @@
       else if (skelEdges.has(key)) clsList.push('skeleton');
       if (e.kind === 'feedback') clsList.push('feedback');
       if (e.kind === 'bidirectional') clsList.push('bidir');
+      if (e.dep) clsList.push('dep');
       var hasReverse = pairSet.has(e.to + '\u0000' + e.from);
       var laneY = bandBottom + dy + 56 + (fbIdx * 36);
       if (e.kind === 'feedback') fbIdx++;

@@ -13,7 +13,7 @@
 ![Modules](https://img.shields.io/badge/Modules-17-5B6EE1?style=flat-square)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-[共生系统](#共生系统) · [界面预览](#界面预览) · [核心能力](#现在能做什么) · [快速上手](#安装) · [模块生态](#模块) · [文档地图](#文档)
+[共生系统](#共生系统) · [架构图](https://raw.githack.com/Tobi1chi/DSH-OpenPA/main/.arch/dashboard.html) · [界面预览](#界面预览) · [核心能力](#现在能做什么) · [快速上手](#安装) · [模块生态](#模块) · [文档地图](#文档)
 
 </div>
 

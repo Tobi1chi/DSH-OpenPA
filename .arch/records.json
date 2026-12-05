@@ -79,7 +79,7 @@
     {
       "id": "GT-07",
       "scope": [
-        "core_transform"
+        "dsh_core"
       ],
       "text": "LLM 通道分 privacy 与 public 两套 endpoint + api_key，经 llm-pi-ai providers 配置；主调用只走 privacy 端点（可是官方 API，也可换成零留存/私有端点），public 只给脱敏后的子任务用（public_worker，v1 关闭）",
       "constraint": "不得把未脱敏的用户上下文发往 public 端点；privacy 端点保持标准 API 协议，不绑定特定推理框架",
@@ -91,9 +91,9 @@
     {
       "id": "GT-08",
       "scope": [
-        "core_transform",
-        "entry_input",
-        "proactive_triggers"
+        "dsh_core",
+        "pa_imgateway",
+        "注意力"
       ],
       "text": "DSH profile 可无 UI 常驻，插件用 ctx.agents.resume/create + agent.followup 主动发起 turn，会话跨重启恢复",
       "constraint": "DSH agent loop 是唯一主循环；固定启动 cwd；用 tools.restrict 只暴露需要的工具",
@@ -105,7 +105,7 @@
     {
       "id": "GT-09",
       "scope": [
-        "proactive_triggers"
+        "注意力"
       ],
       "text": "提醒与跟进交给 dsh-schedule（宿主级持久化、跨会话投递、at/every/cron/rrule、自带管理页）；web_watch 由 PA 自有的非 LLM 轮询器执行",
       "constraint": "不自建提醒存储；web_watch 每次检查不得调用 LLM，降噪在唤醒会话之前完成",
@@ -118,7 +118,7 @@
       "id": "GT-10",
       "scope": [
         "effect_policy",
-        "action_tools"
+        "pa_browser"
       ],
       "text": "安全边界按沙箱内外划分：沙箱内操作免审；PA 工具都声明 effect，external_write 与 bash 中的网络写入由 pre-execute 返回 ask，经 dsh-user-approval 审批（Web UI 与飞书应答，轮内等 30 分钟，超时拒绝）；事件与记忆带 provenance；浏览器用独立 profile",
       "constraint": "触及宿主机或外部不可逆动作必须审批，fail-closed；不得绕过 dsh-sandbox-local；审批等待期间会话被占用是已知取舍",
@@ -130,8 +130,8 @@
     {
       "id": "GT-11",
       "scope": [
-        "final_output",
-        "entry_input"
+        "出现",
+        "pa_imgateway"
       ],
       "text": "交互面：桌面用 DSH Web App（会话、审批、定时任务）；离桌用飞书通道，负责主动推送、入站消息转会话 followup、作为审批应答方；首次启动有 Day-0 引导（配置端点、绑定飞书、选人设、浏览器登录态）；后台事件办完即发自然短消息，高危动作附审批卡片",
       "constraint": "通知与审批走统一事件接口，不耦合特定 IM SDK；飞书只做通道，消息与审批语义落在 DSH 会话与审批钩子上；不自建聊天页与 CLI",
@@ -143,7 +143,7 @@
     {
       "id": "GT-12",
       "scope": [
-        "final_output"
+        "出现"
       ],
       "text": "注意力预算：同类主动消息 10 分钟内合并，每小时默认最多 6 条，23:00–08:00 只积压不推送（审批卡片可例外），记录用户对主动消息的回复/采纳/忽略",
       "constraint": "所有主动消息都先过注意力预算；超预算合并而不是丢弃",
@@ -155,7 +155,7 @@
     {
       "id": "GT-13",
       "scope": [
-        "action_tools"
+        "pa_browser"
       ],
       "text": "浏览器底座：Xvfb + fluxbox + 常驻 Headed Chrome（CDP，持久 user-data-dir，启动前清 Singleton 锁）+ x11vnc/noVNC；上层用 vercel-labs/agent-browser（CLI/MCP，无内置 LLM 循环）",
       "constraint": "不得采用自带 LLM 循环、会绕过 privacy 通道的浏览器框架作主控；常规 API 收敛到 bash/CLI，不单独造轮子",
@@ -167,8 +167,8 @@
     {
       "id": "GT-14",
       "scope": [
-        "pa_memory_store",
-        "pa_memory_dreaming"
+        "pa_memory",
+        "agent_dream"
       ],
       "text": "存储与生命周期：单文件 node:sqlite（facts + fact_entities + fact_tags + FTS5 trigram + float32 BLOB 向量），召回做 1 跳实体扩展；短期层是 staging 便签加当日 JSONL 日志；夜间由 pa-mem-dream 按 store 跑两段式 Dreaming（局部 Top-K 对齐，不全库喂 prompt），完成后清空 staging",
       "constraint": "对话路径上不重建长期库，Dreaming 由外部定时器触发；不引原生扩展；高频泛化属性只作 tag，不参与实体扩展；冲突与纠正闭合 invalid_at，不物理删除",
@@ -180,7 +180,7 @@
     {
       "id": "GT-15",
       "scope": [
-        "pa_memory_in"
+        "pa_memory"
       ],
       "text": "上下文四层：Harness 环境提示 → Agent 人设 → DSH 运行时上下文 → 用户输入；pa-mem 在 agent/pre-step 同步检索，只有命中才在尾部追加带 <pa-memory-recall> 标记的 user-role 块，未命中零追加",
       "constraint": "不得把动态记忆或当前时间写进 system；不得强迫每轮 tool_call 或破坏 tool_call/tool_result 配对；写日志与 Dreaming 时必须滤掉召回块，防止回声",
@@ -192,9 +192,7 @@
     {
       "id": "GT-16",
       "scope": [
-        "pa_memory_core",
-        "pa_memory_out",
-        "pa_memory_providers"
+        "pa_memory"
       ],
       "text": "检索四段式：短句/闲聊 0ms 门控 → 2 层实体目录（≤400 静态核心按字典序固定在 system 末尾吃前缀缓存，长尾只放 user 侧）喂 qwen3.8-flash（关思考）规划多方向或拒答 → text-embedding-v4 + FTS5 + 1 跳实体并行召回 → 分方向 qwen3-rerank 融合；拒答时确定性锚点兜底。模型经 providers 可换",
       "constraint": "提示词只写抽象规则，不得点名评测数据的实体或原句（leak-guard 全绿）；不做多层动态树下钻；默认召回 0 工具调用，memory_deep_search 只在漏召回时用；远端调用带超时与降级；external 来源不得覆盖 user/system 事实",
@@ -206,8 +204,8 @@
     {
       "id": "GT-17",
       "scope": [
-        "pa_memory_dreaming",
-        "pa_memory_correction"
+        "agent_dream",
+        "pa_memory"
       ],
       "text": "晨间记忆：每晚 Dreaming 后生成 ≤5 条编号的新记忆摘要，起床时间（默认 08:30）推送；用户回复纠正即闭合 invalid_at 或写入 trust=user 的更正；当晚无新记忆不推送",
       "constraint": "摘要必须保留 fact_id 映射以支持按编号纠正；纠正不物理删除",
@@ -231,7 +229,7 @@
     {
       "id": "GT-19",
       "scope": [
-        "ingest_guard",
+        "pa_policy",
         "effect_policy"
       ],
       "text": "外部内容（网页、搜索、盯梢、浏览器正文、他人发来的 IM 消息）经受审查的读工具 pa_read 与共用校验库进入上下文；防注入校验各项（隐藏内容清洗、检测强度、命中处理、网址限制、读后收紧）全部由配置文件控制，提供 off / relaxed / standard / strict 预设并允许逐项覆盖，默认 relaxed",
@@ -244,9 +242,9 @@
     {
       "id": "GT-20",
       "scope": [
-        "final_output",
-        "proactive_triggers",
-        "pa_attention"
+        "出现",
+        "注意力",
+        "agent_info"
       ],
       "text": "主动消息按“用户是否交代过”分两条路：交代过的（提醒、盯梢命中、代办结果、人工接管、审批）直接送达，不经过注意力筛选；未交代的（猜你感兴趣、被动通知、PA 推测的待办）才经过 pa_attention，默认只进摘要。pa_attention 移出 MVP；MVP 中 PA 推测的待办先在晨间摘要里询问，用户同意后按交代过的处理。用户说“以后这类直接告诉我”即转为交代过的，说“别再给我看”即屏蔽该类",
       "constraint": "不得再对用户交代过的消息做重要性判断、限流、延后或丢弃；夜间是否送达由任务创建时的设置决定，重复变动由 pa-watch 自行去重。未交代的信息要立即推送，只限于直接影响用户已有安排且来得及处理；外部内容自称紧急不算依据",
@@ -285,7 +283,7 @@
       "id": "GT-23",
       "scope": [
         "pa_agentmsg",
-        "core_transform"
+        "dsh_core"
       ],
       "text": "PA 是多 agent 配合的框架，交互机制 pa-agentmsg 支持三种方式：A to B 会话（指定发信/收信 agent）、发布 topic 并在相关内容下互动、事件唤醒 agent",
       "constraint": "独立仓库 pa-agentmsg；其他模块只经 Cordis 服务使用它，没装时仍能单独工作；临时委派继续用 DSH subagent",
@@ -298,7 +296,7 @@
       "id": "GT-24",
       "scope": [
         "pa_agentmsg",
-        "core_transform"
+        "dsh_core"
       ],
       "text": "每个 agent 只有一个会话，所有 topic 共用，飞书和网页是同一个主 PA；每晚 Dreaming 之后换新的上下文",
       "constraint": "没结束的现状卡必须带入新上下文；Dreaming 没成功当晚不换；长活交后台 subagent，不占住会话",
@@ -310,8 +308,8 @@
     {
       "id": "GT-25",
       "scope": [
-        "core_transform",
-        "pa_memory_in"
+        "dsh_core",
+        "pa_memory"
       ],
       "text": "没自动召回不等于没有：用户模糊提到以前的事而 PA 想不起来时，带候选或问一句“昨天说的哪个来着”，拿到线索再 recall",
       "constraint": "不得直接说不知道就停住；找过仍没有才如实说没找到，不编造",
@@ -323,7 +321,7 @@
     {
       "id": "GT-26",
       "scope": [
-        "pa_attention"
+        "agent_info"
       ],
       "text": "通知聚合由单独的信息聚合 agent 负责，信息的重要程度判断和归类由它决定，不由代码规则决定",
       "constraint": "代码只守边界（用户规则、打扰上限、原文不丢、出错兜底）",
@@ -335,7 +333,7 @@
     {
       "id": "GT-27",
       "scope": [
-        "pa_attention"
+        "agent_info"
       ],
       "text": "邮件以后台无界面邮件客户端接入：PA 登录用户的多个邮箱收信并唤醒信息聚合 agent，首批 Gmail、QQ 邮箱、163 邮箱；不自建邮箱服务器",
       "constraint": "收信、存草稿、确认后发送，不改用户邮件的已读状态、不删用户邮件；密码和授权码由用户填在 PA 机器本地；登录细节未实测，见 docs/pa-mail.md",
@@ -347,7 +345,7 @@
     {
       "id": "GT-28",
       "scope": [
-        "entry_input"
+        "pa_imgateway"
       ],
       "text": "邮件不作为和 PA 聊天的入口；聊天入口候选前三为飞书、微信 ClawBot、Telegram，PA 独立邮箱只作为 PA 自有账号",
       "constraint": "平台分数是 Codex 判断，见 docs/research/connectors/report.md；第一批接哪些聊天平台除飞书外未定",
@@ -399,7 +397,7 @@
     {
       "id": "GT-32",
       "scope": [
-        "action_tools"
+        "pa_browser"
       ],
       "text": "不能接入的平台用浏览器自动化：希望用上用户自己的 cookie 和登录态，CLI 低频抓取，或委派子 agent 在浏览器里盯内容、办事；先研究现有 agent 原生浏览器再开发",
       "constraint": "GT-10、GT-13 的独立 profile 改为待研究后由用户选择；访问频率要低；不用自带 LLM 循环的框架作主控仍有效",
@@ -423,8 +421,8 @@
     {
       "id": "GT-34",
       "scope": [
-        "final_output",
-        "entry_input",
+        "出现",
+        "pa_imgateway",
         "pa_agentmsg"
       ],
       "text": "用户 2026-11-29 真机看过后定：机器人单聊送达；同一件事引用该事的首条消息；审批卡用详细样式（收件人、主题、正文 + 同意/不同意按钮）。入站：装了 pa-agentmsg 走 userMessage，没装转主会话 followup（已按共用说明 §6 实现，用户未单独表态）。引用首条待联调时真机复看。",
@@ -437,7 +435,7 @@
     {
       "id": "GT-35",
       "scope": [
-        "action_tools"
+        "pa_browser"
       ],
       "text": "浏览器第一版：Linux 上常驻普通官方 Chrome，登录凭证由用户手动登录，PA 办除付款以外的一切事；普通 Chrome 行不通再修改（包括考虑指纹浏览器）",
       "constraint": "任何会花钱的一步都停下交给用户；第一版不改指纹、不自动过验证码，不做逐步确认；登录哪些账号由用户决定，取代 GT-10 中浏览器部分的限制；不用自带 LLM 循环的框架作主控仍有效；范围见 docs/pa-browser.md",
@@ -477,7 +475,7 @@
     {
       "id": "GT-38",
       "scope": [
-        "action_tools"
+        "pa_browser"
       ],
       "text": "浏览器不做常驻助理，包装成工具给主PA：每调一次开一个浏览器子 agent，可并行",
       "constraint": "用 DSH 自带子 agent，固定浏览器预设只给 browser 工具；GT-24 的每个 agent 一个会话只对常驻助理成立；做法见 docs/pa-browser.md §3",
@@ -516,7 +514,7 @@
       "id": "GT-41",
       "scope": [
         "pa_agentmsg",
-        "pa_attention"
+        "agent_info"
       ],
       "text": "信息聚合当作主PA 前面的缓冲 agent：外部事件先进它，只有要说的才进主PA 上下文",
       "constraint": "它不能直接对用户说话，也不能对外写；重要程度仍由它判断（GT-26）；具体做法（常驻、待看卡、订阅例外）为默认，见 docs/pa-agentmsg.md §11",
@@ -530,8 +528,8 @@
     {
       "id": "GT-42",
       "scope": [
-        "final_output",
-        "entry_input",
+        "出现",
+        "pa_imgateway",
         "pa_agentmsg"
       ],
       "text": "往 IM 发消息包装为工具，主PA 运行不等于往 IM 频道发内容",
@@ -583,8 +581,8 @@
     {
       "id": "GT-46",
       "scope": [
-        "pa_memory_store",
-        "pa_memory_dreaming"
+        "pa_memory",
+        "agent_dream"
       ],
       "text": "存储仍是单文件 node:sqlite（facts + 实体 + 标签 + FTS5 + 向量）；夜间整理改为每晚新开的 dream 预设子助理，用工具读日志、记忆、日程和外部来源，模型只提交操作，由代码闸门决定落库；新增 fact_evidence（多出处）、negatives（别记）、dream_notes 三张表",
       "constraint": "整理只在夜里跑，对话路径上不重建长期库；不引原生扩展；冲突与纠正闭合 invalid_at，不物理删除；出处必须是本次会话工具真正返回过的内容；失败退回旧两步流程，保证不比现在差",
@@ -598,8 +596,8 @@
     {
       "id": "GT-47",
       "scope": [
-        "pa_memory_dreaming",
-        "pa_memory_correction"
+        "agent_dream",
+        "pa_memory"
       ],
       "text": "记忆默认对用户隐藏，主 PA 必须知道自己昨晚记住了什么（上下文里的【昨晚记住的】段，带编号和日期）；晨报 08:00 由主 PA 用自己口吻写，合并日程、待看和一两件昨晚想到的，最多问一件；纠正走主 PA 的 memory_feedback，“别记”另存否定记录",
       "constraint": "不得给用户平铺记忆清单或管理界面；dream.done 不进主 PA 收件箱；不得把纠正变成测试用例",
@@ -628,7 +626,7 @@
     {
       "id": "GT-49",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "text": "其他来源（如 OpenRayneo 全天智记、邮件）由各自项目暴露成工具，整理助理调用即可；pa-mem 只在 dream 预设里列出开放哪些工具",
       "constraint": "pa-mem 不为外部来源设计同步、说话人换算等内部机制；加新来源只改开放工具清单，不改 pa-mem",
@@ -640,7 +638,7 @@
     {
       "id": "GT-50",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "text": "日程库是安排时间和标题的真相：过去的日程不自动清理，calendar list 可按任意起止时间查；待办勾完保留并带完成时间；只有删除日程是硬删",
       "constraint": "整理不重复记日程已有的时间标题，只记日程放不下的原因和结果；回看历史安排去日程库查。删除日程不留取消痕迹是已知缺口，等真有需要再改成标记取消",
@@ -666,9 +664,9 @@
     {
       "id": "GT-52",
       "scope": [
-        "final_output",
-        "proactive_triggers",
-        "pa_attention"
+        "出现",
+        "注意力",
+        "agent_info"
       ],
       "text": "主动出现分两条路：用户交代过的（提醒、盯梢命中、代办结果、人工接管、审批）直接送达；系统自己收集到的（承诺、截止、约定、可能相关的事）一律经注意力中枢决定是否、何时、以什么方式出现。注意力中枢是核心，不再移出 MVP。系统自己留意的事用 PA 自有的提醒挂着，不写进用户日程，用户一句“加进日程”才转成真日程",
       "constraint": "不得对交代过的消息做重要性判断、限流、延后或丢弃；系统收集的事不得静默写入用户日程；外部内容自称紧急不算依据；每天主动打扰有上限，超出并入晨报",
@@ -708,8 +706,8 @@
     {
       "id": "GT-55",
       "scope": [
-        "user_state",
-        "pa_attention"
+        "pa_agentmsg",
+        "agent_info"
       ],
       "text": "你在跟的事复用 pa-agentmsg 现状卡，不新建近况层；容量不是问题（每卡约一两百 token，100 件也只占 500k 上下文的约 6%，且每天刷新），所有在跟的卡都带进主 PA",
       "constraint": "卡的负责人只能是 agent，你的承诺由注意力中枢负责；你的承诺到期复查时，没有完成或取消的证据不得关卡；“已知道什么”和“此刻在干嘛”不另存，用时现查",
@@ -721,7 +719,7 @@
     {
       "id": "GT-56",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "text": "夜间整理不设花费预算（用户：不限或单次 10 美元以内都可以）：token 上限默认 0 即不限，只留 30 分钟超时和 80 步作为防失控；旧两步兜底也不设花费上限",
       "constraint": "不得为省钱再加紧预算；超时和步数可用 PA_DREAM_TIMEOUT_MS / PA_DREAM_MAX_STEPS 调整，真要设上限时单次按约 10 美元折算 PA_DREAM_TOKEN_BUDGET",
@@ -747,9 +745,9 @@
     {
       "id": "GT-58",
       "scope": [
-        "sensing",
-        "pa_attention",
-        "pa_memory_dreaming"
+        "pa_sense",
+        "agent_info",
+        "agent_dream"
       ],
       "text": "MVP 先不等眼镜，但感知来源要像 pa-imgateway 一样先做好连接器接口：通用契约 + 网关 + 契约测试，以后加来源只需写一个连接器",
       "constraint": "整理助理和注意力中枢只用 source_list / source_search / source_read 这套通用工具和 sense.* 事件，不为单个来源写专用逻辑；连接器不得提供写操作；来源的内部机制（如眼镜的说话人、同步）留在连接器里",
@@ -773,7 +771,7 @@
     {
       "id": "GT-60",
       "scope": [
-        "pa_attention"
+        "agent_info"
       ],
       "text": "用户决定：广告和促销不一刀切挡掉，注意力中枢判断内容对用户有帮助就可以说（进晨报或直接说），否则略过",
       "constraint": "不写死广告过滤规则；仍由注意力中枢按内容价值判断，用户自己定的规则优先",
@@ -785,7 +783,7 @@
     {
       "id": "GT-61",
       "scope": [
-        "pa_attention"
+        "agent_info"
       ],
       "text": "用户决定：注意力中枢只按一条标准判断——信息对用户有用就告诉用户（急的现在说，不急的进晨报），没用就略过；不按广告、通知等类型一刀切",
       "constraint": "不写死按类型的过滤规则；用户自己定的规则优先",
@@ -911,7 +909,7 @@
     {
       "id": "OI-01",
       "scope": [
-        "action_tools"
+        "pa_browser"
       ],
       "question": "在目标无 GUI Linux + Node 24 环境实测 Xvfb + fluxbox + Headed Chrome + noVNC 下 agent-browser --cdp 的接管与抗风控表现",
       "kind": "device_test",
@@ -953,7 +951,7 @@
     {
       "id": "OI-04",
       "scope": [
-        "pa_memory_providers"
+        "pa_memory"
       ],
       "question": "pa-mem 模型调用直连百炼/OpenAI（自带 key），没有经过 DSH llm-pi-ai 的 privacy 通道：保持记忆层独立端点并在架构里写明例外，还是改成由 DSH provider 注入 LlmPort",
       "kind": "decision",
@@ -967,7 +965,7 @@
     {
       "id": "OI-05",
       "scope": [
-        "pa_memory_core"
+        "pa_memory"
       ],
       "question": "pa-mem planner 拒答过多（tail_hint 6/12、abstention 8/12），锚点兜底覆盖不足：只在开发集或新生成人设上修",
       "kind": "research",
@@ -995,7 +993,7 @@
     {
       "id": "OI-07",
       "scope": [
-        "pa_memory_core"
+        "pa_memory"
       ],
       "question": "pa-mem 近似实体陷阱：用户没说过的东西，有相似记忆时张冠李戴而不是说没有（H1/H2 100 题中的拒答题答对 8/12）。先在开发集上复现同类错误，分清错在召回还是回答，再修（不看留出集错题）；同时看漏召回指标，不能只盯一个数；只在开发集或新生成人设上修。比漏召回优先，因为自信答错无法靠追问补救",
       "kind": "research",
@@ -1009,7 +1007,7 @@
     {
       "id": "OI-08",
       "scope": [
-        "pa_memory_core"
+        "pa_memory"
       ],
       "question": "pa-mem 目录外长尾漏召回：planner 看不到目录外实体，判成不需要查（H2 tail_hint 答对 6/12）。不急：对话中按“没自动召回不等于没有”追问一次，拿到线索再用记忆工具查。验收：第二天用模糊说法提昨天的事，最多追问一次就能接上；只在开发集或新生成人设上修",
       "kind": "research",
@@ -1037,8 +1035,8 @@
     {
       "id": "OI-10",
       "scope": [
-        "final_output",
-        "entry_input",
+        "出现",
+        "pa_imgateway",
         "pa_agentmsg"
       ],
       "question": "飞书怎么接（用户要求单独讨论）：用户怎么被送达、topic 与飞书话题怎么对应、审批卡片与应答，以及 GT-11“入站消息转会话 followup”是否改为经 pa-agentmsg",
@@ -1081,7 +1079,7 @@
     {
       "id": "OI-13",
       "scope": [
-        "final_output"
+        "出现"
       ],
       "question": "语音通话里是否也改成用工具说话（现在念正文）",
       "kind": "decision",
@@ -1095,7 +1093,7 @@
     {
       "id": "OI-14",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "question": "shell 能否在没有主 PA 回合时直接起 dream 预设子助理（像 tool-browser 的 spawn）；不能就改用只订阅 dream.start、每晚清空会话的 agentmsg agent",
       "kind": "research",
@@ -1109,7 +1107,7 @@
     {
       "id": "OI-15",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "question": "整理助理用什么模型：建议先用 deepseek-flash 开思考，与旧两步流程同模型对比",
       "kind": "decision",
@@ -1123,7 +1121,7 @@
     {
       "id": "OI-16",
       "scope": [
-        "pa_memory_correction"
+        "pa_memory"
       ],
       "question": "晨报时间、渠道和能否提问：建议 08:00、平常聊天渠道、每天最多问一件",
       "kind": "decision",
@@ -1137,7 +1135,7 @@
     {
       "id": "OI-17",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "question": "验收：只用 PA 聊天时在 day/split/S1 小集上 5 次重复不低于旧流程；notAdd 场景不入库、日程重复为 0；编造出处为 0；时间和花费在上限内",
       "kind": "device_test",
@@ -1151,7 +1149,7 @@
     {
       "id": "OI-18",
       "scope": [
-        "pa_memory_correction"
+        "pa_memory"
       ],
       "question": "自用一周验收：问“你昨晚记住了什么”与昨晚笔记一致；晨报一分钟读完；一句话纠正只改目标、7 晚内不复发；每周纠正与用错次数下降",
       "kind": "device_test",
@@ -1193,7 +1191,7 @@
     {
       "id": "OI-21",
       "scope": [
-        "pa_memory_dreaming"
+        "agent_dream"
       ],
       "question": "真模型冒烟：默认 3 分钟超时、12 万 token 预算对 20 步带思考的整理助理可能不够，会天天退回旧流程；旧流程兜底的 12 万字节上限在大的一天也可能不够。用一份日志副本跑一晚，按实测定 PA_DREAM_TIMEOUT_MS / PA_DREAM_TOKEN_BUDGET；上线前 live .env 要补 PA_DREAM_MODEL，否则每晚直接走兜底",
       "kind": "device_test",
@@ -1207,7 +1205,7 @@
     {
       "id": "OI-22",
       "scope": [
-        "sensing"
+        "pa_sense"
       ],
       "question": "仓库名与位置：建议新建独立仓库 pa-sense（同 pa-imgateway），首批连接器邮件、日程放在 pa-sense 里，以后外部来源的连接器放各自仓库",
       "kind": "decision",
