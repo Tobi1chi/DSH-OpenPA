@@ -30,9 +30,10 @@ export function registerSend(ctx: Context, access: MailAccess): () => void {
     if (exec.signal.aborted) return { kind: "cancel" };
     const mail = access();
     if (typeof mail === "string") return { kind: "deny", reason: mail };
-    const gateway = ctx.get("paImGateway" as never) as { requiresApproval?(action: "externalMail"): boolean } | undefined;
+    // 要不要问由 pa-policy 的审批开关决定；没有 pa-policy 时一律先问。
+    const policy = ctx.get("paPolicy") as { needsApproval?(action: "externalMail"): boolean } | undefined;
     const args = exec.arguments as { draft_id: string; revision?: number; resend_unknown?: boolean };
-    const ask = args.resend_unknown || gateway?.requiresApproval?.("externalMail") !== false;
+    const ask = args.resend_unknown || policy?.needsApproval?.("externalMail") !== false;
     if (!exec.agent || (ask && !ctx.get("approval"))) return { kind: "deny", reason: "当前会话没有可用的审批渠道，请在支持审批的会话里确认发送。" };
     const key = callKey(exec);
     if (seen.has(key)) return { kind: "deny", reason: "这个发送调用编号已经使用过，请发起新的确认。" };
