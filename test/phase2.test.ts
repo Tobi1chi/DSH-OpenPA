@@ -3,7 +3,7 @@ import test from 'node:test'
 import { chatFacts, foldTags, PROACTIVE } from '../src/client/chat/filter.ts'
 import { inboxEntries, nextInboxReply } from '../src/client/chat/inbox.ts'
 import { cardPrompt, groupCards } from '../src/client/events/cards.ts'
-import { sourceName } from '../src/client/ui/sources.ts'
+import { clearSourceLabels, setSourceLabels, sourceName } from '../src/client/ui/sources.ts'
 
 test('筛选折叠时保留三项，已选的隐藏标签占第三项', () => {
   const tags = ['飞书', '网页', '主动找的', '邮件', '浏览器', '微信']
@@ -15,6 +15,7 @@ test('筛选折叠时保留三项，已选的隐藏标签占第三项', () => {
 })
 
 test('来源显示本地化，自定义助手名生效，未知来源照写', () => {
+  clearSourceLabels()
   assert.equal(sourceName('calendar', '狸猫'), '日程')
   assert.equal(sourceName('pa', '狸猫'), '狸猫')
   assert.equal(sourceName('主 PA', '狸猫'), '狸猫')
@@ -22,6 +23,15 @@ test('来源显示本地化，自定义助手名生效，未知来源照写', ()
   assert.equal(sourceName('mail:305', '狸猫'), '邮件')
   assert.equal(sourceName('Lark/account', '狸猫'), '飞书')
   assert.equal(sourceName('Third-Party:custom', '狸猫'), 'Third-Party:custom')
+  assert.equal(sourceName('pa-sense:mail', '狸猫'), '邮件')
+  assert.equal(sourceName('pa-sense:unknown', '狸猫'), '信息')
+  setSourceLabels({ github: 'GitHub', glasses: '眼镜智记' })
+  try {
+    assert.equal(sourceName('github:pr-42', '狸猫'), 'GitHub')
+    assert.equal(sourceName('pa-sense:glasses', '狸猫'), '眼镜智记')
+  } finally {
+    clearSourceLabels()
+  }
 })
 
 test('事件按实际关闭状态分组并优先展示最新项', () => {

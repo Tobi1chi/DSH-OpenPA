@@ -1,6 +1,6 @@
 import { addDays, dateOf, dayRange, weekStart } from '../shared/time.ts'
-import type { Action, ActivityItem, AgendaDay, AgendaEvent, Card, ChannelStatus, DaySnapshot, DigestItem, PaAgenda, Reminder, SurfacingCause, Todo } from '../shared/types.ts'
-import { resolveCardRefs, type MailSource } from './cardReferences.ts'
+import type { Action, ActivityItem, AgendaDay, AgendaEvent, Card, ChannelStatus, DaySnapshot, DigestItem, PaAgenda, Reminder, SenseSourceInfo, SurfacingCause, Todo } from '../shared/types.ts'
+import { resolveCardRefs, type MailSource, type SenseSource } from './cardReferences.ts'
 
 export interface Services {
   agenda(): PaAgenda | undefined
@@ -16,6 +16,7 @@ export interface Services {
   nextDigestAt?(): string | undefined
   gateway(): { status?(): ChannelStatus[]; onChange?(cb: () => void): () => void } | undefined
   mail?(): MailSource | undefined
+  sense?(): SenseSource | undefined
 }
 
 /** 某个服务出错时只丢那一块，不让整页打不开。 */
@@ -23,7 +24,7 @@ function part<T>(read: () => T | undefined): T | null {
   try { return read() ?? null } catch (error) { console.warn('[pa-ui]', error); return null }
 }
 
-export function readDay(services: Services, date: string, timeZone: string, now = Date.now()): DaySnapshot {
+export function readDay(services: Services, date: string, timeZone: string, now = Date.now(), sources?: SenseSourceInfo[] | null): DaySnapshot {
   const { from, to } = dayRange(date, timeZone)
   const today = dateOf(now, timeZone)
   const bus = services.bus()
@@ -44,6 +45,7 @@ export function readDay(services: Services, date: string, timeZone: string, now 
       ...(since === undefined ? {} : { since }), ...(lastInboundAt === undefined ? {} : { lastInboundAt }),
       ...(lastOutboundAt === undefined ? {} : { lastOutboundAt }),
     }))),
+    ...(sources !== undefined ? { sources } : {}),
     ...(services.mail?.() ? { mailReadable: true } : {}),
   }
 }

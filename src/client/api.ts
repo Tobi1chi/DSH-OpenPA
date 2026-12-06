@@ -1,4 +1,4 @@
-import type { Action, AgendaDay, Bootstrap, BrowserAction, BrowserStatus, Card, CardMail, DaySnapshot, SurfacingCause } from '../shared/types.ts'
+import type { Action, AgendaDay, Bootstrap, BrowserAction, BrowserStatus, Card, CardMail, CardSourceItem, DaySnapshot, SurfacingCause } from '../shared/types.ts'
 import type { AvatarSlot, Identity } from '../shared/identity.ts'
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -17,6 +17,8 @@ export const readAgenda = (from: string, to: string): Promise<AgendaDay[]> => ca
 export const readCard = (id: string, signal?: AbortSignal): Promise<Card> => call('/pa-ui/card?' + new URLSearchParams({ id }), { signal })
 export const readCardMail = (card: string, ref: string, offset = 0, signal?: AbortSignal, message?: string): Promise<CardMail[]> =>
   call('/pa-ui/card-mail?' + new URLSearchParams({ card, ref, offset: String(offset), ...(message ? { message } : {}) }), { signal })
+export const readCardSource = (card: string, ref: string, signal?: AbortSignal): Promise<CardSourceItem[]> =>
+  call('/pa-ui/card-source?' + new URLSearchParams({ card, ref }), { signal })
 export const readSurfacing = (callId: string, signal?: AbortSignal): Promise<SurfacingCause | null> =>
   call('/pa-ui/surfacing?' + new URLSearchParams({ call: callId }), { signal })
 export const browserStatus = (signal?: AbortSignal): Promise<BrowserStatus> => call('/pa-ui/browser/status', { signal })

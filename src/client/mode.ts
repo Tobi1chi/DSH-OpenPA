@@ -8,6 +8,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import { DEFAULT_IDENTITY, type Identity } from '../shared/identity.ts'
 import { bootstrap, watchIdentity } from './api.ts'
+import { setSourceLabels } from './ui/sources.ts'
 
 export type Mode = 'pa' | 'coding'
 export type View = 'chat' | 'board' | 'events'
@@ -211,6 +212,7 @@ export class PaController {
     try {
       const [home] = await Promise.all([bootstrap(), this.listReady()])
       if (attempt !== this.attempt) return
+      setSourceLabels(home.sourceLabels)
       if (!this.hasIdentityEvent) this.setIdentity(home.identity)
       const id = home.sessionId as SessionId
       save(KEY.main, id)

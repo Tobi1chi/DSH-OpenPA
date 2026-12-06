@@ -15,7 +15,7 @@ import { applyAction, readAgendaDays, readDay, type Services } from './day.ts'
 import { installIdentity, preferenceFields, readPreferences } from './identity.ts'
 import { installExtensionSkill } from './skill.ts'
 import { installBrowser, type BrowserService } from './browser.ts'
-import { readCardMail, resolveCardRefs, type MailSource } from './cardReferences.ts'
+import { readCardMail, readCardSource, readSenseSources, resolveCardRefs, sourceLabelMap, type MailSource, type SenseSource } from './cardReferences.ts'
 
 export const name = 'pa-ui'
 export const inject = ['webServer', 'connection']
@@ -63,6 +63,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     bus: () => ctx.get('paAgentmsg') as never,
     gateway: () => ctx.get('paImGateway') as never,
     mail: () => ctx.get('paMailSource') as MailSource | undefined,
+    sense: () => ctx.get('paSense') as SenseSource | undefined,
     nextDigestAt: () => jobs()?.nextDigestAt?.(),
   }
   const timeZone = () => services.agenda()?.timeZone ?? config.timeZone ?? process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -101,15 +102,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   route('/pa-ui/bootstrap', 'GET', async (_req, res) => {
     await mkdir(cwd, { recursive: true })
-    json(res, 200, { sessionId, cwd, timeZone: timeZone(), identity: identity() } satisfies Bootstrap)
+    const sourceLabels = sourceLabelMap(await readSenseSources(services.sense?.()))
+    json(res, 200, { sessionId, cwd, timeZone: timeZone(), identity: identity(), sourceLabels } satisfies Bootstrap)
   })
 
   route('/pa-ui/avatar', 'GET, POST, DELETE', (req, res) => avatar.handle(req, res, notifyIdentity))
 
-  route('/pa-ui/day', 'GET', (req, res) => {
+  route('/pa-ui/day', 'GET', async (req, res) => {
     const date = new URL(req.url ?? '/', 'http://x').searchParams.get('date') ?? ''
     const zone = timeZone()
-    json(res, 200, readDay(services, isDate(date) ? date : dateOf(Date.now(), zone), zone))
+    const sources = await readSenseSources(services.sense?.())
+    json(res, 200, readDay(services, isDate(date) ? date : dateOf(Date.now(), zone), zone, Date.now(), sources))
   })
 
   route('/pa-ui/action', 'POST', async (req, res) => {
@@ -152,6 +155,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     try { contents = mail && readCardMail(mail, card, params.get('ref') ?? '', offset, params.get('message') ?? undefined) }
     catch { /* The source may have removed the archived message. */ }
     if (!contents?.length) return json(res, 404, { error: '没有找到这封邮件' })
+    json(res, 200, contents)
+  })
+
+  route('/pa-ui/card-source', 'GET', async (req, res) => {
+    const params = new URL(req.url ?? '/', 'http://x').searchParams
+    const sense = services.sense?.()
+    const card = readCard(params.get('card') ?? '')
+    let contents: Awaited<ReturnType<typeof readCardSource>> = undefined
+    try { contents = sense && await readCardSource(sense, card, params.get('ref') ?? '') }
+    catch { /* The source may be unavailable or the item removed. */ }
+    if (!contents?.length) return json(res, 404, { error: '没有找到这条来源记录' })
     json(res, 200, contents)
   })
 
@@ -202,6 +216,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
   ctx.on('internal/service', (key: string) => {
     if (key === 'paAgenda' || key === 'paAgentmsg' || key === 'paImGateway' || key === 'paJobs') watch(key)
+    else if (key === 'paSense') notify()
   })
   for (const key of Object.keys(watchers) as (keyof typeof watchers)[]) watch(key)
   ctx.effect(() => () => {
