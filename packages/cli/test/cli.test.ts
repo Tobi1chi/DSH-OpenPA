@@ -27,16 +27,19 @@ function capture(child: ChildProcessWithoutNullStreams) {
   return { child, done, output: () => stdout };
 }
 
-const hasPty = ["linux", "darwin"].includes(process.platform) &&
-  spawnSync("sh", ["-c", "command -v script"], { stdio: "ignore" }).status === 0;
+// macOS 的 script 要对 stdin 调 tcgetattr，而 Node 的 pipe 在 macOS 上是 socket，会直接报错退出；
+// 换成真管道后它又要等 stdin 结束才退出。所以 macOS 用 Python 的 pty.spawn，Linux 用 script。
+const ptyCommand = process.platform === "darwin" ? "python3" : process.platform === "linux" ? "script" : undefined;
+const hasPty = !!ptyCommand && spawnSync("sh", ["-c", "command -v " + ptyCommand], { stdio: "ignore" }).status === 0;
+const pythonPty = "import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))";
 const ptyTest = { skip: !hasPty, timeout: 15_000 };
 const prompt = "请输入「发送」确认：";
 const secondPrompt = "请再输入「发送」：";
 function terminal(t: TestContext, dir: string, ...steps: string[]) {
   const args = [process.execPath, executable, "--data-dir", dir, ...steps];
   const quoted = args.map(arg => "'" + arg.replaceAll("'", "'\\''") + "'").join(" ");
-  const scriptArgs = process.platform === "darwin" ? ["-q", "/dev/null", ...args] : ["-qefc", "exec " + quoted, "/dev/null"];
-  const child = spawn("script", scriptArgs, { stdio: "pipe", env: { ...process.env, TERM: "dumb" } });
+  const ptyArgs = ptyCommand === "python3" ? ["-c", pythonPty, ...args] : ["-qefc", "exec " + quoted, "/dev/null"];
+  const child = spawn(ptyCommand!, ptyArgs, { stdio: "pipe", env: { ...process.env, TERM: "dumb" } });
   const result = capture(child);
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill();
