@@ -1,13 +1,16 @@
 {
   "name": "@pa-policy/dsh",
   "version": "0.1.0",
-  "description": "Cordis ingest gate and pa_read tool for DeepSeek Harness.",
+  "description": "Cordis ingest gate, pa_read tool and approval rules for DeepSeek Harness.",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=24.9.0", "dsh": ">=0.2.2-rc.5 <0.3.0" },
   "main": "./src/plugin.ts",
-  "exports": { ".": "./src/plugin.ts" },
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "exports": { ".": "./src/plugin.ts", "./client": "./client.js", "./package.json": "./package.json" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": ["@pa-ui/dsh", "@deepseek-ai/dsh-client-ui-settings"] }
+  },
   "dependencies": {
     "@pa-policy/core": "0.1.0",
     "@pa-policy/providers": "0.1.0"

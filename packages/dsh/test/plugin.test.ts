@@ -8,7 +8,7 @@ import { agentEvents, type Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, ToolsService, type ToolBatchInput } from "@deepseek-ai/dsh-tools";
 import { executeToolBatch, ToolExecutionPipeline } from "@deepseek-ai/dsh-tools/pipeline";
 import type { WebFetchResult } from "@deepseek-ai/dsh-web";
-import { apply, Config, createInspector } from "../src/plugin.ts";
+import { apply, Config, createInspector, removesFiles } from "../src/plugin.ts";
 
 type Level = NonNullable<Config["level"]>;
 const signal = new AbortController().signal;
@@ -18,7 +18,7 @@ function fixtureAgent(id: string): Agent {
   return { session: { id } } as unknown as Agent;
 }
 
-async function harness(level: Level, fetch?: (url: string) => WebFetchResult) {
+async function harness(level: Level, fetch?: (url: string) => WebFetchResult, extra: Partial<Config> = {}) {
   const auditDir = await mkdtemp(join(tmpdir(), "pa-policy-dsh-"));
   const ctx = new Context();
   const requests: string[] = [];
@@ -42,7 +42,7 @@ async function harness(level: Level, fetch?: (url: string) => WebFetchResult) {
       return reply;
     },
   });
-  apply(ctx, Config({ auditDir, level }));
+  apply(ctx, Config({ ...extra, auditDir, level }));
   const pipeline = new ToolExecutionPipeline(ctx);
   const agent = fixtureAgent("session-a");
   let callIndex = 0;
@@ -209,4 +209,29 @@ test("DSH uses the configured reviewer for standard and keeps relaxed local", as
   assert.equal(standard.verdict, "redacted");
   assert.equal(fetch.mock.callCount(), 1);
   assert.equal(String(fetch.mock.calls[0].arguments[0]), "https://decisions.example/v1/decisions");
+});
+
+test("approval rules: payment always asks, the rest follow the owner's switches", async () => {
+  const defaults = await harness("relaxed");
+  for (const action of ["payment", "externalMail", "submitForm", "browserLogin"] as const) assert.equal(defaults.ctx.paPolicy.needsApproval(action), true);
+  assert.equal(defaults.ctx.paPolicy.needsApproval("deleteFile"), false);
+  defaults.ctx.tools.register(plainTool("bash", "ok"));
+  assert.equal((await defaults.call("bash", { command: "rm draft.txt" })).isError, false);
+  assert.equal(defaults.approvals.length, 0);
+
+  const owner = await harness("relaxed", undefined, { approval: { externalMail: false, deleteFile: true } });
+  assert.equal(owner.ctx.paPolicy.needsApproval("externalMail"), false);
+  assert.equal(owner.ctx.paPolicy.needsApproval("submitForm"), true);
+  owner.ctx.tools.register(plainTool("bash", "ok"));
+  assert.equal((await owner.call("bash", { command: "cd work && trash draft.txt" })).isError, false);
+  assert.equal((await owner.call("bash", { command: "echo 'trash draft.txt'" })).isError, false);
+  assert.deepEqual(owner.approvals.map(a => a.reason), ["允许执行这条删除文件的命令？"]);
+});
+
+test("removesFiles recognises common shell deletions", () => {
+  assert.equal(removesFiles("bash", { command: "cd work && trash draft.txt" }), true);
+  assert.equal(removesFiles("bash", { command: "find workspace -name '*.bak' -delete" }), true);
+  assert.equal(removesFiles("pwsh", { command: "Remove-Item old.txt" }), true);
+  assert.equal(removesFiles("bash", { command: "echo 'trash draft.txt'" }), false);
+  assert.equal(removesFiles("mail_send", { command: "trash draft.txt" }), false);
 });

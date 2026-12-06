@@ -17,6 +17,12 @@ Set `level` or `PA_POLICY_LEVEL` to select a preset. Explicit fields override it
 
 DSH routes `ask` through its approval service. A profile that uses approval prompts needs an active approval answerer. Session taint is a heuristic for common network commands.
 
+## Approval rules
+
+`approval` holds the owner's switches for actions that need a yes first: `externalMail`, `submitForm` and `browserLogin` default to on, `deleteFile` to off. Payment always asks. The switches are volatile, so the settings page changes them without a restart.
+
+`ctx.paPolicy.needsApproval(action)` answers whether an action needs approval. The module that performs the action decides when to ask and what to show, then asks through DSH's `approval` service: pa-mail binds the approval to a draft revision before `mail_send` runs, pa-browser asks mid-step before it submits or logs in. pa-policy itself turns direct `bash`/`pwsh` deletions into an `ask` when `deleteFile` is on.
+
 ## Other sources
 
 In a Cordis plugin, inject `paPolicy` and use its configured inspector before handing external text to the model.

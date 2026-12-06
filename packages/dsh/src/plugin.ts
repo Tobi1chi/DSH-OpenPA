@@ -11,6 +11,9 @@ import {
 } from "@pa-policy/core";
 import { createOpenAiDecisionsReviewer } from "@pa-policy/providers";
 import { renderHtml } from "@pa-policy/providers/html";
+import { ApprovalRules, approvalCheck, installDeleteApproval, type ApprovalAction, type ApprovalConfig } from "./approval.ts";
+
+export { defaultApprovalRules, removesFiles, type ApprovalAction, type ApprovalRules } from "./approval.ts";
 
 export const name = "pa-policy";
 export const inject = ["tools", "web"];
@@ -19,6 +22,7 @@ export type Config = Omit<PolicyConfig, "sources" | "trustedDomains" | "llmRevie
   sources?: Source[];
   trustedDomains?: string[];
   llmReviewSources?: Source[];
+  approval?: ApprovalConfig;
 };
 
 export const Config: Schema<Config> = Schema.object({
@@ -41,7 +45,9 @@ export const Config: Schema<Config> = Schema.object({
   trustedDomains: Schema.array(Schema.string()),
   audit: Schema.const(true).default(true),
   auditDir: Schema.string(),
-});
+  // 用户在设置页改的开关，改了立即生效。
+  approval: ApprovalRules,
+}) as Schema<Config>;
 
 interface SessionState {
   knownUrls: Set<string>;
@@ -50,6 +56,8 @@ interface SessionState {
 
 export interface PaPolicyService {
   inspect: IngestGate["inspect"];
+  /** 这个动作执行前要不要先问用户。何时问、问什么由发起动作的插件决定，问用 DSH 的 approval 服务。 */
+  needsApproval(action: ApprovalAction): boolean;
 }
 
 declare module "@deepseek-ai/cordis" {
@@ -63,13 +71,13 @@ function auditDirectory(configured?: string): string {
     || join(process.env.PA_DATA_DIR || process.env.DSH_HOME || join(homedir(), ".dsh"), "pa-policy");
 }
 
-function configuredGate(config: Config, options: Omit<IngestOptions, "renderHtml"> = {}) {
+function configuredGate({ approval: _, ...config }: Config, options: Omit<IngestOptions, "renderHtml"> = {}) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   const llm = options.llm ?? (apiKey ? createOpenAiDecisionsReviewer({ apiKey, baseUrl: process.env.PA_OPENAI_BASE_URL || undefined }) : undefined);
   return createIngestGate({ ...config, auditDir: auditDirectory(config.auditDir) }, { ...options, llm, renderHtml });
 }
 
-export function createInspector(config: Config = {}, options: Omit<IngestOptions, "renderHtml"> = {}): PaPolicyService {
+export function createInspector(config: Config = {}, options: Omit<IngestOptions, "renderHtml"> = {}): Pick<PaPolicyService, "inspect"> {
   return configuredGate(config, options);
 }
 
@@ -106,7 +114,9 @@ export function apply(ctx: Context, config: Config = {}): void {
     }
     return result;
   };
-  ctx.provide("paPolicy", { inspect: inspectForSession });
+  const needsApproval = approvalCheck(config.approval);
+  ctx.provide("paPolicy", { inspect: inspectForSession, needsApproval });
+  installDeleteApproval(ctx, needsApproval);
 
   const tracksProvenance = policy.urlProvenance !== "off" && policy.sources.includes("web");
   if (tracksProvenance) {
