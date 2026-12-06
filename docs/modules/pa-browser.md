@@ -19,7 +19,7 @@ pa-browser 给主 PA 增加可以并行的网页事务。每次 `browser` 调用
 
 1. 主 PA 用 DSH 的 spawn 工具启动 `browser` 预设。子助理得到显式任务描述，然后用 `browser_open` 和 `browser_read` 识别目标。阅读以可访问树、页面内容和稳定程度有限的控件引用为主，可按关键词或偏移读取。
 2. `browser_do` 接受一组 `Step`，按序操作并对当前窗口、页面和控件做检查。检测到支付操作或需要凭证等情况时停止相关步骤。已经写出且结果不明的操作应先回站点查结果。
-3. 识别出登录或表单提交，且通道网关的 `browserLogin` 或 `submitForm` 规则启用时，插件通过 DSH 请求批准；没有加载网关时不询问。等待时释放步骤执行占用，之后重新进入执行。拒绝或等待期间发生接管时停止原步骤；发生接管时工具会要求先重读页面。
+3. 识别出登录或表单提交，且 pa-policy 的 `browserLogin` 或 `submitForm` 开关启用时，插件通过 DSH 请求批准；没有加载 pa-policy 时一律询问。等待时释放步骤执行占用，之后重新进入执行。拒绝或等待期间发生接管时停止原步骤；发生接管时工具会要求先重读页面。
 4. `browser_handoff` 返回任务卡点及查看入口。主 PA 请求用户在网页或 noVNC 接手。pa-ui 的网页代理默认只读；接管时等当前步骤到达边界、释放租约后才放行用户输入。交还后主 PA 可用 `send_message` 叫回原来的子助理，先重读当前页面再决定下一步。
 5. 子助理通过 DSH 回主 PA。用户登录资料由 Chrome 维持，空闲任务窗口按配置回收。在同一账号上并行执行多个写操作可能互相干扰，应按任务拆分读与写。
 
@@ -30,7 +30,7 @@ pa-browser 给主 PA 增加可以并行的网页事务。每次 `browser` 调用
 - `paBrowser.status(): Promise<BrowserStatus>` 给网页查询是否在运行、当前网址和标题、步数、是否等待、暂停或接管；查看地址由 `paBrowser.viewUrl: string` 提供。
 - `paBrowser.control(action: "pause" | "resume" | "takeOver" | "handBack")` 返回暂停和接管结果。
 - `browser_open({ url, newWindow? })`、`browser_read({ find?, limit?, from? })`、`browser_do({ steps })`、`browser_window({ action, id? })`、`browser_handoff({ reason })`、`browser_screenshot({})`。
-- 工具返回的网页文字在 `paPolicy` 存在时经 `paPolicy.inspect` 检查，来源标签为 `im-inbound`。表单和登录分别问 `paImGateway.requiresApproval`，审批本身调用 DSH `approval.request`。[工具实现](https://github.com/Tobi1chi/pa-browser/blob/main/packages/dsh/src/plugin.ts)
+- 工具返回的网页文字在 `paPolicy` 存在时经 `paPolicy.inspect` 检查，来源标签为 `im-inbound`。表单和登录前问 `paPolicy.needsApproval` 要不要审批，审批本身调用 DSH `approval.request`。[工具实现](https://github.com/Tobi1chi/pa-browser/blob/main/packages/dsh/src/plugin.ts)
 
 ## 配置
 

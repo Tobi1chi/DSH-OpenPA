@@ -45,7 +45,7 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 
 ## 配置
 
-插件 `dataDir`（默认 `$PA_DATA_DIR/pa-mail`，pa-app 用 `PA_MAIL_DIR` 指定）、`timing`、`enabled`（默认 true）选择路径、重连与轮询间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由通道网关的 `approval.rules.externalMail` 管理，模块独立运行仍默认确认。[配置与协议](https://github.com/Tobi1chi/pa-mail/blob/main/docs/contract.md)
+插件 `dataDir`（默认 `$PA_DATA_DIR/pa-mail`，pa-app 用 `PA_MAIL_DIR` 指定）、`timing`、`enabled`（默认 true）选择路径、重连与轮询间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由 pa-policy 的 `approval.externalMail` 管理，没有 pa-policy 时默认确认。[配置与协议](https://github.com/Tobi1chi/pa-mail/blob/main/docs/contract.md)
 
 ## 数据与持久化
 

@@ -18,7 +18,7 @@ Follow the [checkout layout](docs/install.md#安装) and the [pa-app README](htt
 | Change | Repository |
 | --- | --- |
 | Public navigation, installation notes, architecture and extension guides | [DSH-OpenPA](README.md) |
-| Architecture graph (`.arch/graph.json`, `.arch/dashboard.html`): generated from code by `node scripts/arch/build.mjs`; edit stages, purposes and reserve items in `arch/manifest.yml` | [pa-app](https://github.com/Tobi1chi/pa-app) |
+| Architecture graph and event catalog (`.arch/graph.json`, `.arch/dashboard.html`, `.arch/events.md`): generated from code by `node scripts/arch/build.mjs`; edit stages, purposes, event origins and reserve items in `arch/manifest.yml` | [pa-app](https://github.com/Tobi1chi/pa-app) |
 | Bundle list, tool allowlists, default agent personas, install/startup, dream/digest scheduling | [pa-app](https://github.com/Tobi1chi/pa-app) |
 | Built-in board, events, chat, browser view, UI preferences and extension interfaces | [pa-ui](https://github.com/Tobi1chi/pa-ui) |
 | Agent routing, topics/cards, reminders, notification caps and feedback records | [pa-agentmsg](https://github.com/Tobi1chi/pa-agentmsg) |

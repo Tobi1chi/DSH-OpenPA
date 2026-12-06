@@ -46,10 +46,10 @@
 | --- | --- | --- |
 | 免打扰 | `pa-agentmsg.quietHours.enabled`、`start`、`end` | 关闭，预设区间 23:30–07:30，按总线时区 |
 | 主动找你 | `pa-agentmsg.limits.dailyNotifyCap` | 网页可选少、适中、多（2、5、10 次/天），默认 5。启动 `PA_DAILY_NOTIFY_CAP=0` 表示不限 |
-| 邮件外发 | `pa-imgateway.approval.rules.externalMail` | 开启，发送结果不明的重发始终确认 |
-| 提交网页表单 | `pa-imgateway.approval.rules.submitForm` | 开启 |
-| 浏览器登录 | `pa-imgateway.approval.rules.browserLogin` | 开启 |
-| 删除文件 | `pa-imgateway.approval.rules.deleteFile` | 关闭，开启后覆盖常用直接删除的 bash/pwsh 命令 |
+| 邮件外发 | `pa-policy.approval.externalMail` | 开启，发送结果不明的重发始终确认 |
+| 提交网页表单 | `pa-policy.approval.submitForm` | 开启 |
+| 浏览器登录 | `pa-policy.approval.browserLogin` | 开启 |
+| 删除文件 | `pa-policy.approval.deleteFile` | 关闭，开启后覆盖常用直接删除的 bash/pwsh 命令 |
 | 晨报 | `pa-shell.digestEnabled`、`digestAt` | 开启，08:00。启动时间可用 `PA_DIGEST_AT` 设置 |
 
 免打扰只拦普通主动通知，紧急通知不受免打扰限制，但计入日上限。用户已交代的提醒和任务结果不受这两项限制。对主 PA 说「这种别再说」或「以后直接告诉我」，注意力中枢会更新筛选规则卡。付款固定交给用户。审批超时、外观和参数展示见[通道网关](modules/pa-imgateway.md)。

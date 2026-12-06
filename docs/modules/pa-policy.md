@@ -2,7 +2,7 @@
 
 ## 定位
 
-pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判断和审计。它接管发行版的网页读取边界，并给邮件、消息和浏览器等生产者一个通用检查接口。真正写入、提交和外发的授权由各工具及 DSH 审批负责。
+pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判断和审计。它接管发行版的网页读取边界，并给邮件、消息和浏览器等生产者一个通用检查接口。它也保存哪些动作要先问用户的开关；何时问、问什么由发起动作的模块决定，问用 DSH 审批。
 
 ## 设计思路
 
@@ -18,6 +18,7 @@ pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判�
 | core 的 `url-policy.ts` | 判断 URL 语法、来源与私网等限制。 |
 | `packages/providers` | HTML 转换、可选 Decisions reviewer 和离线/模型评测入口。 |
 | `packages/dsh/src/plugin.ts` | 注册 `pa_read`、工具前/后处理、会话 URL 记录和 `paPolicy` 服务。 |
+| `packages/dsh/src/approval.ts`、`client.js` | 审批开关、删除命令识别和设置页「这些事先问你」。 |
 
 ## 关键流程
 
@@ -41,12 +42,13 @@ flowchart LR
 ## 对外接口
 
 - `ctx.paPolicy.inspect(content: string, meta: IngestMeta): Promise<IngestResult>`。结果含 `content`、`verdict`、`score`、`findings`、`sha256` 与 `untrustedReturned`。
+- `ctx.paPolicy.needsApproval(action)`：`externalMail`、`submitForm`、`browserLogin`、`deleteFile` 按开关，`payment` 固定为 true。pa-mail 在发信前、pa-browser 在提交和登录前调用。
 - Core：`createIngestGate({ auditDir, ...config }, { model?, llm?, renderHtml? })` 返回 `inspect`、`policy`、`recordOutcome`。`model` 实现 `detect(text, context)`，`llm` 实现 `review(text, context)`。
 - DSH：`pa_read({ url, purpose? })`，以及对 `web_search` 的后置检查。其他调用方显式调用 `inspect`，传入真实会话 ID 才能共享会话的受污染状态。[现行适配](https://github.com/Tobi1chi/pa-policy/blob/main/packages/dsh/src/plugin.ts)
 
 ## 配置
 
-`level` 或 `PA_POLICY_LEVEL` 选择 `off / relaxed / standard / strict`，默认 `relaxed`。可单独设 `sources`、`sanitizeHidden`、`wrapUntrusted`、`detector`、`combine`、`llmReview`、`llmReviewSources`、`llmThreshold`、`onFlag`、`quarantineScore`。网址与会话行为由 `blockPrivateNetwork`、`urlProvenance`、`urlParamThreshold`、`trustedDomains`、`taint` 控制。`sources` 默认启用 web、search、watch、browser、im-inbound 五类，但只有调用了检查的地方才生效：`pa_read` 用 web，`web_search` 用 search，pa-mail、pa-browser 和 pa-agentmsg 用 im-inbound。`llmThreshold` 默认 0.5，`quarantineScore` 默认 0.8，`urlParamThreshold` 默认 64 字符。环境里有 `OPENAI_API_KEY` 时启用 Decisions reviewer，standard 档随之改用 `rules+llm`；端点可用 `PA_OPENAI_BASE_URL` 指定。
+`level` 或 `PA_POLICY_LEVEL` 选择 `off / relaxed / standard / strict`，默认 `relaxed`。可单独设 `sources`、`sanitizeHidden`、`wrapUntrusted`、`detector`、`combine`、`llmReview`、`llmReviewSources`、`llmThreshold`、`onFlag`、`quarantineScore`。网址与会话行为由 `blockPrivateNetwork`、`urlProvenance`、`urlParamThreshold`、`trustedDomains`、`taint` 控制。`sources` 默认启用 web、search、watch、browser、im-inbound 五类，但只有调用了检查的地方才生效：`pa_read` 用 web，`web_search` 用 search，pa-mail、pa-browser 和 pa-agentmsg 用 im-inbound。`approval` 是审批开关，前三项默认开、`deleteFile` 默认关，设置页改了立即生效。`llmThreshold` 默认 0.5，`quarantineScore` 默认 0.8，`urlParamThreshold` 默认 64 字符。环境里有 `OPENAI_API_KEY` 时启用 Decisions reviewer，standard 档随之改用 `rules+llm`；端点可用 `PA_OPENAI_BASE_URL` 指定。
 
 ## 数据与持久化
 
@@ -54,7 +56,7 @@ flowchart LR
 
 ## 测试
 
-`npm test`、`npm run typecheck`。core 测清洗、规则、URL 配置、判定与审计；DSH 测钩子、搜索和审批；provider 测试评审结果。度量检测效果用 [pa-policy-eval](pa-policy-eval.md)：调参只看 dev，报告用 test。
+`npm test`、`npm run typecheck`。core 测清洗、规则、URL 配置、判定与审计；DSH 测钩子、搜索、审批和审批开关；provider 测试评审结果。度量检测效果用 [pa-policy-eval](pa-policy-eval.md)：调参只看 dev，报告用 test。
 
 ## 已知限制与计划
 

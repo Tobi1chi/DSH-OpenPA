@@ -11,7 +11,7 @@ pa-imgateway 是 DSH 与多个聊天平台之间的宿主。适配器负责平�
 ## 内部结构
 
 - `packages/core/src/host.ts` 组装 `ChannelHost`。同目录 `inbound.ts` 处理入站、配对和按钮路由，`outbound.ts` 处理发送、重试和换通道，`approval.ts` 管网关一侧的审批等待和审批消息，`store.ts` 管 SQLite。
-- `packages/dsh/src/plugin.ts` 提供 Cordis 服务 `paImGateway`，并在 `deleteFile` 规则开启时把 `bash`/`pwsh` 的直接删除命令改为询问。`im-send.ts` 注册主 PA 工具 `im_send`，`main.ts` 在没有 `paAgentmsg` 时唤醒 DSH 主会话，`approval.ts` 让网页和 IM 同时应答审批，`settings.ts` 是配置 schema。`bin/pa-imgateway.ts` 是 CLI。
+- `packages/dsh/src/plugin.ts` 提供 Cordis 服务 `paImGateway`。`im-send.ts` 注册主 PA 工具 `im_send`，`main.ts` 在没有 `paAgentmsg` 时唤醒 DSH 主会话，`approval.ts` 让网页和 IM 同时应答审批，`settings.ts` 是配置 schema。`bin/pa-imgateway.ts` 是 CLI。
 - `packages/conformance` 含内存假平台和一致性套件，检查新适配器的重投、确认、连接和回执行为。
 - 关键对象 `InboundMessage`、`InboundAction`、`OutboundMessage`、`SendResult` 都带通道和会话标识。出站以逻辑 `key` 关联重试，结果不明时沿用原发送计划。
 
@@ -40,7 +40,7 @@ flowchart LR
 | 接口 | 签名或契约 |
 | --- | --- |
 | 宿主 | `createChannelHost(opts: ChannelHostOptions): ChannelHost`，含 `requestApproval(r): Promise<ApprovalOutcome>`、`pairing`、`drain(options?)`、`stop()`。 |
-| Cordis | `paImGateway.register(a: ChannelAdapter): () => void`、`unavailable(id, detail)`、`status(): ChannelStatus[]`、`deliver(d: UserDelivery)`、`toContentParts(attachments)`、`requiresApproval?(action)`。 |
+| Cordis | `paImGateway.register(a: ChannelAdapter): () => void`、`unavailable(id, detail)`、`status(): ChannelStatus[]`、`deliver(d: UserDelivery)`、`toContentParts(attachments)`。 |
 | 平台适配器 | `id`、`capabilities`、`start(sink: ChannelSink)`、`stop()`、`send(message: OutboundMessage): Promise<SendResult>`，可选 `edit`、`typing`。 |
 | 主 PA 工具 | `im_send({ text, options?, files?, to?, topic? })`，只在主会话可用。 |
 | CLI | `pa-imgateway [--data-dir <目录>] status`、`pair <码>`、`pairs`、`bindings`、`unbind <通道> <账号> <发送者>`、`queue`、`retry <key>`。 |
@@ -57,7 +57,7 @@ flowchart LR
 
 ## 测试
 
-`npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`。覆盖配对、附件、重试与崩溃恢复、审批规则和真 DSH 下的 `im_send` 路由。集成测试使用假模型和假平台；沙盒禁止监听端口时可设 `PA_TEST_MODEL_TRANSPORT=ipc`。通用适配器测试见[一致性套件](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/conformance/README.md)。
+`npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`。覆盖配对、附件、重试与崩溃恢复、审批应答和真 DSH 下的 `im_send` 路由。集成测试使用假模型和假平台；沙盒禁止监听端口时可设 `PA_TEST_MODEL_TRANSPORT=ipc`。通用适配器测试见[一致性套件](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/conformance/README.md)。
 
 ## 已知限制与计划
 

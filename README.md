@@ -149,14 +149,14 @@ bin/pa start
 
 ## 模块
 
-### 核心发行底座（由 `pa-app` 默认组装）
+### 核心模块（由 `pa-app` 默认组装）
 
 | 仓库 | 职责 | 状态 | 本站文档 |
 | --- | --- | --- | --- |
 | [pa-app](https://github.com/Tobi1chi/pa-app) | 发行 profile、安装脚本、启动命令与每日任务 | `默认组装` | [组装](docs/modules/pa-app.md) |
 | [pa-ui](https://github.com/Tobi1chi/pa-ui) | 看板、事件、对话、设置与浏览器视图 | `默认组装` | [网页](docs/modules/pa-ui.md) |
 | [pa-agentmsg](https://github.com/Tobi1chi/pa-agentmsg) | 助理间消息、现状卡、提醒与主动通知预算 | `默认组装` | [消息总线](docs/modules/pa-agentmsg.md) |
-| [pa-sense](https://github.com/Tobi1chi/pa-sense) | 只读来源契约、感知网关与首批连接器 | `默认组装` | [感知](docs/modules/pa-sense.md) |
+| [pa-sense](https://github.com/Tobi1chi/pa-sense) | 只读来源契约、来源接入与首批连接器 | `默认组装` | [感知](docs/modules/pa-sense.md) |
 | [pa-mail](https://github.com/Tobi1chi/pa-mail) | IMAP 归档、搜索、草稿与经审批的 SMTP 发送 | `默认组装` | [邮件](docs/modules/pa-mail.md) |
 | [pa-agenda](https://github.com/Tobi1chi/pa-agenda) | 本地日程与待办 | `默认组装` | [日程](docs/modules/pa-agenda.md) |
 | [pa-mem](https://github.com/Tobi1chi/pa-mem) | 长期记忆、召回、夜间整理与纠正 | `默认组装` | [记忆](docs/modules/pa-mem.md) |

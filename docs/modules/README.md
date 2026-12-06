@@ -6,7 +6,7 @@
 | --- | --- |
 | [pa-app](pa-app.md) | 发行装配、启动和每日任务 |
 | [pa-ui](pa-ui.md) | 网页和扩展槽 |
-| [pa-agentmsg](pa-agentmsg.md) | 助理总线、现状卡与提醒 |
+| [pa-agentmsg](pa-agentmsg.md) | 消息总线、现状卡与提醒 |
 | [pa-sense](pa-sense.md) | 通用只读感知 |
 | [pa-mail](pa-mail.md) | 邮件收取、归档和按规则确认外发 |
 | [pa-agenda](pa-agenda.md) | 日程和待办 |

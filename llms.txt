@@ -19,7 +19,8 @@ Start with the repository overview, agent instructions, and installation guide. 
 - [Architecture decisions](.arch/ground_truth.md): Design decisions and verified constraints.
 - [Architecture open items](.arch/open_items.md): Open and completed items.
 - [Rejected approaches](.arch/graveyard.md): Alternatives considered and their trade-offs.
-- [Architecture dashboard](.arch/dashboard.html): Snapshot of the architecture record.
+- [Architecture dashboard](.arch/dashboard.html): Six stages at the top level; open a stage for its plugins and agents, open a plugin for its packages.
+- [Event catalog](.arch/events.md): Each bus event, its publisher, the agents it wakes and the stages it connects. Generated from code.
 - [Extension index](docs/extend/README.md): Supported extension interfaces.
 - [Board and chat slots](docs/extend/slots.md): Widget registration and desktop chat rail.
 - [Settings forms](docs/extend/settings.md): Live Cordis fields, config forms, and settings sections.

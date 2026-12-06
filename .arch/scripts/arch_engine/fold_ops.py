@@ -4,12 +4,12 @@ node top-down into an isolated sub-system with its own topology."""
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
-from .common import ArchEngineError, _load_config, _load_graph, _save_graph, _shadow_commit
+from .common import ArchEngineError
 from .graph import (
-    SOLID_STATUSES, _container_topology, _edge_from_members, _edge_kind, _edge_members,
-    _get_node, _is_feedback, _iter_all_nodes, _max_subtree_depth, _node_state, _resolve_container,
-    _sccs, _validate_topology,
+    SOLID_STATUSES, _container_topology, _edge_kind, _is_feedback, _max_subtree_depth,
+    _node_state, _sccs, _validate_topology,
 )
+from .kernel import GraphTx
 from .views import op_focus
 
 
@@ -39,17 +39,6 @@ def _infer_folded_topology(
     if inner and all(_edge_kind(e) == "bidirectional" for e in inner):
         return "star"
     return "pipeline"
-
-
-def _replace_container_lists(
-    container: Dict[str, Any], nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]],
-) -> None:
-    if "children" in container:
-        container["children"] = nodes
-        container["inner_edges"] = edges
-    else:
-        container["nodes"] = nodes
-        container["edges"] = edges
 
 
 def _starter_subsystem_skeleton(
@@ -129,17 +118,18 @@ def op_fold(
     same neighbour are merged (contracts joined with " | ") and keep the
     original edges as members, so arch_unfold can restore them exactly.
     """
-    graph = _load_graph()
-    cfg = _load_config()
-    container, c_nodes, c_edges, depth, _ = _resolve_container(graph, scope)
+    tx = GraphTx()
+    cfg = tx.cfg
+    c = tx.container(scope)
+    container, c_nodes, c_edges, depth = c.raw, c.nodes, c.edges, c.depth
 
     ids = list(dict.fromkeys(i.strip() for i in node_ids if i and i.strip()))
     if len(ids) < 2:
         raise ArchEngineError("折叠至少需要 2 个节点。")
-    if any(n["id"] == super_id for n in _iter_all_nodes(graph["nodes"])):
+    if super_id in tx.all_ids():
         raise ArchEngineError(f"节点 '{super_id}' 已存在，请换一个超级节点 ID。")
 
-    members = {nid: _get_node(container, nid) for nid in ids}
+    members = {nid: c.get(nid) for nid in ids}
     unsettled = [f"{nid}({n['status']})" for nid, n in members.items() if n["status"] not in SOLID_STATUSES]
     if unsettled:
         raise ArchEngineError(
@@ -159,9 +149,7 @@ def op_fold(
         )
 
     member_set = set(ids)
-    inner = [e for e in c_edges if e["from"] in member_set and e["to"] in member_set]
-    incoming = [e for e in c_edges if e["to"] in member_set and e["from"] not in member_set]
-    outgoing = [e for e in c_edges if e["from"] in member_set and e["to"] not in member_set]
+    inner, incoming, outgoing = c.partition(member_set)
 
     # Weak connectivity: the members must form one module.
     undirected: Dict[str, set] = {nid: set() for nid in ids}
@@ -223,13 +211,6 @@ def op_fold(
             nid for nid in ids if members[nid].get("role") in ("hub", "exit")
         ] or [ids[-1]]
 
-    grouped: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
-    for e in incoming:
-        grouped.setdefault((e["from"], super_id), []).extend(_edge_members(e))
-    for e in outgoing:
-        grouped.setdefault((super_id, e["to"]), []).extend(_edge_members(e))
-    folded_edges = [_edge_from_members(u, v, ms) for (u, v), ms in grouped.items()]
-
     sub_topo = _validate_topology(topology) if topology else _infer_folded_topology(members, inner)
     child_stages = {members[nid].get("stage", "") for nid in ids}
     super_node: Dict[str, Any] = {
@@ -241,39 +222,15 @@ def op_fold(
         "spec": spec,
         "file_path": "",
         "last_tag": "",
-        "children": [members[nid] for nid in ids],
-        "inner_edges": inner,
         "entry_children": entry_children,
         "exit_children": exit_children,
     }
     if sub_topo != "pipeline" or topology:
         super_node["topology"] = sub_topo
+    c.contract_into(super_node, ids)
 
-    # Put the super node where its first member was, so ordering stays stable.
-    insert_at = min(i for i, n in enumerate(c_nodes) if n["id"] in member_set)
-    remaining = [n for n in c_nodes if n["id"] not in member_set]
-    new_nodes = remaining[:insert_at] + [super_node] + remaining[insert_at:]
-    new_edges = [
-        e for e in c_edges if e["from"] not in member_set and e["to"] not in member_set
-    ] + folded_edges
-    _replace_container_lists(container, new_nodes, new_edges)
-    if "children" in container:
-        parent_ports: Dict[str, List[str]] = {}
-        for port_key in ("entry_children", "exit_children"):
-            ports = container.get(port_key) or []
-            matched = [cid for cid in ports if cid in member_set]
-            if matched:
-                parent_ports[port_key] = matched
-            container[port_key] = list(dict.fromkeys(
-                super_id if cid in member_set else cid for cid in ports
-            ))
-        if parent_ports:
-            super_node["parent_ports"] = parent_ports
-
-    graph["step"] += 1
-    tag = f"fold-{super_id}-s{graph['step']:02d}"
-    _save_graph(graph)
-    _shadow_commit(tag, f"fold {', '.join(ids)} -> {super_id}")
+    tag = f"fold-{super_id}-s{tx.bump():02d}"
+    tx.commit(tag, f"fold {', '.join(ids)} -> {super_id}")
     return (
         f"已将 {len(ids)} 个节点折叠为超级节点 '{super_id}' ({label} · topology={sub_topo})，快照 {tag}。\n"
         f"入口子节点：{', '.join(entry_children)}；出口子节点：{', '.join(exit_children)}。\n\n"
@@ -289,10 +246,11 @@ def op_promote(
     scope: str = "",
 ) -> str:
     """Promote an existing node top-down into a sub-system super_node with its own topology."""
-    graph = _load_graph()
-    cfg = _load_config()
-    container, c_nodes, c_edges, depth, _ = _resolve_container(graph, scope)
-    node = _get_node(container, node_id, allow_super=False)
+    tx = GraphTx()
+    cfg = tx.cfg
+    c = tx.container(scope)
+    depth = c.depth
+    node = c.get(node_id, allow_super=False)
     if node["status"] == "fog":
         raise ArchEngineError(
             f"节点 '{node_id}' 处于储备区 (fog)，请先 activate 激活后再升级为子系统。"
@@ -321,38 +279,27 @@ def op_promote(
         node_id, sub_topo, stage=node.get("stage", ""),
     )
 
-    existing_ids = {n["id"] for n in _iter_all_nodes(graph["nodes"])}
-    collisions = [c["id"] for c in children if c["id"] in existing_ids]
-    if collisions:
-        raise ArchEngineError(f"子系统初始子节点 ID 冲突：{', '.join(collisions)}。")
+    c.promote(node_id, children, inner_edges, entry_children, exit_children)
 
     clean_label = (label or node["label"]).lstrip("? ").strip() or node_id
     node["label"] = clean_label
     if spec:
         node["spec"] = spec
-    node["status"] = "super_node"
-    node["type"] = "super_node"
     node["topology"] = sub_topo
     node["promoted"] = True
-    node["children"] = children
-    node["inner_edges"] = inner_edges
-    node["entry_children"] = entry_children
-    node["exit_children"] = exit_children
     node["last_tag"] = ""
     # Files still bound to a planned node (e.g. kept by reset-node) move to the
     # core starter child, where status / export-task / drift checks see them.
     moved_files = state["files"]
     if moved_files:
         core_suffix = {"star": "_hub", "ring": "_decide"}.get(sub_topo, "_core")
-        core = next(c for c in children if c["id"] == f"{node_id}{core_suffix}")
+        core = next(ch for ch in children if ch["id"] == f"{node_id}{core_suffix}")
         core["file_path"] = node["file_path"]
     for key in ("file_path", "impl", "verify"):
         node.pop(key, None)
 
-    graph["step"] += 1
-    tag = f"promote-{node_id}-s{graph['step']:02d}"
-    _save_graph(graph)
-    _shadow_commit(tag, f"promote {node_id} -> {sub_topo} subsystem")
+    tag = f"promote-{node_id}-s{tx.bump():02d}"
+    tx.commit(tag, f"promote {node_id} -> {sub_topo} subsystem")
     return (
         f"已将节点 '{node_id}' 升级为 {sub_topo} 子系统超级节点（快照 {tag}），"
         f"内部生成 {len(children)} 个待定空洞，外层连线已保留为边界端口。\n"
@@ -371,88 +318,15 @@ def op_unfold(
     stands for (its members), regrouped by the child that now holds each
     endpoint. A contract edited while folded overrides the members' contracts.
     Edges attached after folding go to the unique entry / exit child, or to the
-    child named in `attach` (neighbour -> child).
+    child named in `attach` (neighbour -> child). Outer subsystems' provenance
+    that names this super node is re-pointed at its children the same way
+    (see `Container.expand`).
     """
-    attach = attach or {}
-    graph = _load_graph()
-    container, c_nodes, c_edges, _, _ = _resolve_container(graph, scope)
-    sn = _get_node(container, super_id)
-    if sn["status"] != "super_node":
-        raise ArchEngineError(f"节点 '{super_id}' 不是超级节点，无需展开。")
+    tx = GraphTx()
+    sn = tx.container(scope).expand(super_id, attach)
 
-    child_ids = {c["id"] for c in sn["children"]}
-    bad = {k: v for k, v in attach.items() if v not in child_ids}
-    if bad:
-        raise ArchEngineError(
-            f"attach 指定的子节点不在 '{super_id}' 内：{bad}。可选子节点：{', '.join(sorted(child_ids))}。"
-        )
-
-    # Which child of this super node holds a given node id (at any depth).
-    owner = {d["id"]: c["id"] for c in sn["children"] for d in _iter_all_nodes([c])}
-
-    grouped: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
-    unresolved: List[str] = []
-    for e in (e for e in c_edges if super_id in (e["from"], e["to"])):
-        inbound = e["to"] == super_id
-        neighbour = e["from"] if inbound else e["to"]
-        inner_end = "to" if inbound else "from"
-        for m in _edge_members(e):
-            child = owner.get(m[inner_end])
-            if child is None:
-                # Attached while folded: route it to the right child and record
-                # that child as the real endpoint for any later unfold.
-                candidates = sn["entry_children"] if inbound else sn["exit_children"]
-                child = attach.get(neighbour) or (candidates[0] if len(candidates) == 1 else "")
-                if not child:
-                    arrow = f"{neighbour} -> {super_id}" if inbound else f"{super_id} -> {neighbour}"
-                    item = f"{arrow}（可选：{', '.join(candidates or sorted(child_ids))}）"
-                    if item not in unresolved:
-                        unresolved.append(item)
-                    continue
-                m = {**m, inner_end: child}
-            key = (neighbour, child) if inbound else (child, neighbour)
-            grouped.setdefault(key, []).append(m)
-
-    restored: List[Dict[str, Any]] = [dict(e) for e in sn["inner_edges"]]
-    restored += [_edge_from_members(u, v, ms) for (u, v), ms in grouped.items()]
-
-    if unresolved:
-        raise ArchEngineError(
-            f"超级节点 '{super_id}' 折叠期间新增了无法自动归位的连线：\n  - "
-            + "\n  - ".join(unresolved)
-            + "\nJIT 指令：向用户确认每条连线应接到哪个子节点，然后带上 attach={外部节点ID: 子节点ID} 重新调用 arch_unfold。"
-        )
-
-    idx = next(i for i, n in enumerate(c_nodes) if n["id"] == super_id)
-    new_nodes = c_nodes[:idx] + sn["children"] + c_nodes[idx + 1:]
-    new_edges = [e for e in c_edges if super_id not in (e["from"], e["to"])] + restored
-    _replace_container_lists(container, new_nodes, new_edges)
-    if "children" in container:
-        saved_ports = sn.get("parent_ports") or {}
-
-        def current_children(port_ids: List[str]) -> List[str]:
-            # Saved ids may since have been folded deeper inside `sn` (or be
-            # stale); map each to the direct child of `sn` that holds it now.
-            return list(dict.fromkeys(owner[p] for p in port_ids if p in owner))
-
-        for port_key in ("entry_children", "exit_children"):
-            ports = container.get(port_key) or []
-            expanded: List[str] = []
-            for cid in ports:
-                if cid == super_id:
-                    expanded.extend(
-                        current_children(saved_ports.get(port_key) or [])
-                        or current_children(sn.get(port_key) or [])
-                        or [c["id"] for c in sn["children"]]
-                    )
-                else:
-                    expanded.append(cid)
-            container[port_key] = list(dict.fromkeys(expanded))
-
-    graph["step"] += 1
-    tag = f"unfold-{super_id}-s{graph['step']:02d}"
-    _save_graph(graph)
-    _shadow_commit(tag, f"unfold {super_id}")
+    tag = f"unfold-{super_id}-s{tx.bump():02d}"
+    tx.commit(tag, f"unfold {super_id}")
     return (
         f"已展开超级节点 '{super_id}'，恢复 {len(sn['children'])} 个子节点，快照 {tag}。\n\n"
         + op_focus(scope=scope)
