@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "containers": {
+    "": {
+      "topology": "pipeline",
+      "lanes": [
+        {
+          "id": "proactive",
+          "label": "日常感知与主动介入",
+          "nodes": ["stage_sense", "stage_attention", "stage_digest"]
+        },
+        {
+          "id": "delegated",
+          "label": "用户委托与交互执行",
+          "nodes": ["user", "stage_interaction", "stage_act"]
+        }
+      ],
+      "roles": {
+        "user": "entry",
+        "stage_sense": "entry",
+        "stage_act": "exit",
+        "stage_base": "infra"
+      },
+      "edge_labels": {
+        "user->stage_interaction": "聊天消息 · 看板操作 · 审批回应",
+        "stage_interaction->user": "回复 · 主动提醒 · 晨报",
+        "stage_sense->stage_attention": "邮件 / 日程 / RSS 新事件",
+        "stage_digest->stage_attention": "夜间整理待跟进事项",
+        "stage_attention->stage_interaction": "筛选后值得现在说的事",
+        "stage_interaction->stage_act": "网页代办 · 内容审查与审批",
+        "stage_interaction->stage_base": "消息总线 · 编程子助理委派",
+        "stage_base->stage_digest": "每晚定时启动夜间整理"
+      }
+    }
+  }
+}

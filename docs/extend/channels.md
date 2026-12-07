@@ -1,6 +1,6 @@
 # 增加通道
 
-通道只负责翻译平台消息、管理连接和维护平台侧的送达状态。网关负责配对、路由、审批、重试和 DSH 会话。实现 `ChannelAdapter` 的 `capabilities`、`start(sink)`、`stop()`、`send(message)`，平台支持时再实现 `edit` 和 `typing`。`id` 目前是固定的联合类型 `feishu`、`telegram`、`wecom`、`weixin`，新增平台要同时扩展 `@pa-imgateway/core` 的共享契约，并在 pa-ui `src/client/ui/sources.ts` 补上显示名。
+通道只负责翻译平台消息、管理连接和维护平台侧的送达状态。网关负责配对、路由、审批、重试和 DSH 会话。实现 `ChannelAdapter` 的 `capabilities`、`start(sink)`、`stop()`、`send(message)`，平台支持时再实现 `edit` 和 `typing`。`id` 使用小写字母、数字、`-` 或 `_`（正则 `/^[a-z0-9][a-z0-9_-]*$/`），新增平台可直接注册自定义 ID，无需修改 `@pa-imgateway/core`；如需自定义网页中文显示名，可在 pa-ui `src/client/ui/sources.ts` 补上映射。
 
 Node 插件声明依赖 `paImGateway`，注册和清理放在同一个 effect 里。下面摘自飞书插件，`dataDir`、`loaded.config` 和 `config.timeouts` 在 `apply` 开头读出。
 

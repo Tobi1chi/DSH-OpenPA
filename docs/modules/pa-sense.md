@@ -2,7 +2,7 @@
 
 ## 定位
 
-pa-sense 把多种信息源映射为统一的只读条目和可选推送事件。注意力中枢用它查证原文，夜间整理用它补出处。内置邮件与「日程和待办」两个来源，新来源沿用同一套查询与事件契约。
+pa-sense 把多种信息源映射为统一的只读条目和可选推送事件。主 PA、注意力中枢用它查证原文，夜间整理用它补出处。内置邮件、「日程和待办」与「RSS 订阅」三个来源，新来源沿用同一套查询与事件契约。
 
 ## 设计思路
 
@@ -13,7 +13,7 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 | 包 | 角色 |
 | --- | --- |
 | `packages/core/src/index.ts` | `SourceConnector`、`SourceRange`、`SourceItem`、`SourceEvent`、`SourceSink` 等契约。 |
-| `packages/connectors/src/mail.ts`、`calendar.ts` | 把 `paMailSource`、`paAgenda` 适配为统一读模型。邮件支持推送，日程/待办供查询。 |
+| `packages/connectors/src/mail.ts`、`calendar.ts`、`rss.ts`、`rss-parser.ts` | 把 `paMailSource`、`paAgenda` 和 RSS/Atom 订阅适配为统一读模型。邮件与 RSS 支持推送，日程/待办供查询。 |
 | `packages/dsh/src/gateway.ts` | 来源生命周期、查找、SQLite 待投递队列、投递与诊断。 |
 | dsh 包的 `plugin.ts`、`tools.ts`、`settings.ts` | 注册 Cordis 服务和三个读工具，按服务可用性挂内置来源，处理数据目录与停用开关。 |
 | `packages/conformance` | 提供假来源和可复用的连接器一致性测试。 |
@@ -29,15 +29,15 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 
 ## 对外接口
 
-- `paSense.register(connector: SourceConnector): () => Promise<void>`；`paSense.unavailable(id, detail, label?): () => Promise<void>`；`paSense.list(since?)`；`paSense.routesMail` 表示邮件是否经 pa-sense 投递。
+- `paSense.register(connector: SourceConnector): () => Promise<void>`；`paSense.unavailable(id, detail, label?): () => Promise<void>`；`paSense.list(since?)`；`paSense.read(ref, around?)`；`paSense.routesMail` 表示邮件是否经 pa-sense 投递。
 - `SourceConnector.start(sink)`、`stop()`，按声明实现 `days(range)`、`search(query, range, limit)`、`read(ref, around?)`；`sink.event(event): Promise<void>` 表明事件已进队列。
 - `source_list({ since? })`；`source_search({ query, source?, from?, to?, limit? })`；`source_read({ ref, around? })`。时间用带时区 ISO，起点包含，终点排除。搜索最多 50 项，邻近读取最多前后各 5 项。
-- 内置的 `sense.mail.new` 带新信引用；`sense.mail.account` 承载邮箱登录状态提醒。邮件引用形如 `mail:12`，日程和待办引用形如 `calendar:e3`、`calendar:t7`。
-- `bin/pa sense status` 查看各来源状态和总线拒绝的事件。[扩展示例](../extend/sources.md)
+- 内置的 `sense.mail.new` 带新信引用；`sense.mail.account` 承载邮箱登录状态提醒；`sense.rss.item` 承载新增 RSS/Atom 条目（首次抓取仅归档不推送）。邮件引用形如 `mail:12`，日程和待办引用形如 `calendar:e3`、`calendar:t7`，RSS 引用形如 `rss:<16位哈希>`。
+- `bin/pa sense status` 查看各来源状态和总线拒绝的事件；`bin/pa sense rss list|add|remove|enable|disable|test` 管理 RSS 订阅。[扩展示例](../extend/sources.md)
 
 ## 配置
 
-数据根目录依次取插件配置 `dataDir`、`PA_DATA_DIR`、DSH home 下的 `pa/`。在 `pa-sense/mail/config.json` 或 `pa-sense/calendar/config.json` 写 `"enabled": false` 可停用对应内置来源。邮箱凭据仍由 pa-mail 配置。查询日程时未给起点或终点的一侧，按前 30 天、后 90 天补齐。
+数据根目录依次取插件配置 `dataDir`、`PA_DATA_DIR`、DSH home 下的 `pa/`。在 `pa-sense/mail/config.json`、`pa-sense/calendar/config.json` 或 `pa-sense/rss/config.json` 写 `"enabled": false` 可停用对应内置来源。RSS 订阅列表与轮询间隔（默认 15 分钟）存在 `pa-sense/rss/config.json`，归档库在 `pa-sense/rss/rss.sqlite`。邮箱凭据仍由 pa-mail 配置。查询日程时未给起点或终点的一侧，按前 30 天、后 90 天补齐。
 
 ## 数据与持久化
 
@@ -49,4 +49,4 @@ pa-app 下为 `run/data/pa-sense/sense.sqlite`：`source_status` 保存来源状
 
 ## 已知限制与计划
 
-只有邮件有推送，日程和待办的变更不产生推送事件。按引用回读要求原模块仍保留该条目。眼镜等连接器仍在计划中。[仓库](https://github.com/Tobi1chi/pa-sense)
+邮件与 RSS 支持推送，日程和待办的变更不产生推送事件。按引用回读要求原模块仍保留该条目。眼镜等连接器仍在计划中。[仓库](https://github.com/Tobi1chi/pa-sense)

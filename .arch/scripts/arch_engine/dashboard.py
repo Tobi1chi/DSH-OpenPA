@@ -98,8 +98,11 @@ def op_export_ui(out_path: str = "") -> str:
         payload["ground_truth"] = _md_bullets(GROUND_TRUTH_FILE)
         payload["graveyard"] = _md_bullets(GRAVEYARD_FILE)
     note = ""
+    hints = _layout.read_hints()
+    if hints.get("containers"):
+        payload["layout_hints"] = hints
     if _layout.available():
-        payload["layouts"] = _layout.compute(graph)
+        payload["layouts"] = _layout.compute(graph, hints)
     else:
         note = "\n未安装 numpy / numba：看板沿用浏览器内的泳道布局。pip install numpy numba 后重新导出可得到全局优化布局。"
     data = (
