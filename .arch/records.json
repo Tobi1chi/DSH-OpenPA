@@ -915,10 +915,10 @@
       "kind": "device_test",
       "owner": "user",
       "blocking": false,
-      "status": "open",
-      "resolution": "",
+      "status": "resolved",
+      "resolution": "用户 2026-12-08 反馈：在目标 Linux 主机上日常实际使用浏览器代办与接管，未见问题，按真机验收关闭（风控表现未单独统计）",
       "created": "2026-11-28",
-      "resolved_at": ""
+      "resolved_at": "2026-12-08"
     },
     {
       "id": "OI-02",
@@ -1155,10 +1155,10 @@
       "kind": "device_test",
       "owner": "user",
       "blocking": false,
-      "status": "open",
-      "resolution": "",
+      "status": "resolved",
+      "resolution": "用户 2026-12-08 反馈：部署 live 后持续自用，昨晚记忆、晨报与一句话纠正均未见问题，按自用验收关闭（未逐项量化纠正与用错次数）",
       "created": "2026-12-02",
-      "resolved_at": ""
+      "resolved_at": "2026-12-08"
     },
     {
       "id": "OI-19",
