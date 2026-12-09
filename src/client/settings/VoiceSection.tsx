@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { readVoice, updateVoiceHotword, type VoiceSnapshot } from '../api.ts'
+import { launchVoice, readVoice, updateVoiceHotword, type VoiceSnapshot } from '../api.ts'
 import css from './settings.module.css'
 
 export function VoiceSection() {
@@ -8,6 +8,7 @@ export function VoiceSection() {
   const [error, setError] = useState('')
   const [word, setWord] = useState('')
   const [busy, setBusy] = useState(false)
+  const [opening, setOpening] = useState(false)
   const [hint, setHint] = useState('')
 
   const refresh = () => {
@@ -20,6 +21,26 @@ export function VoiceSection() {
   }
 
   useEffect(() => { refresh() }, [])
+
+  async function openVoice() {
+    const tab = window.open('about:blank', '_blank')
+    if (!tab) {
+      setError('浏览器拦截了语音页面，请允许打开新窗口')
+      return
+    }
+    tab.opener = null
+    setError('')
+    setOpening(true)
+    try {
+      const { url } = await launchVoice()
+      tab.location.replace(url)
+    } catch (reason) {
+      tab.close()
+      setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setOpening(false)
+    }
+  }
 
   const mutateWord = (action: 'add' | 'remove', target: string) => {
     const trimmed = target.trim()
@@ -54,15 +75,15 @@ export function VoiceSection() {
               <strong>网关状态</strong>
               <span className="pa-meta">
                 {snapshot.mounted
-                  ? (snapshot.active ? '通话进行中' : '已就绪，等待通话')
+                  ? (snapshot.active ? '通话进行中' : snapshot.canLaunch ? '已就绪，等待通话' : '语音通话暂不可用')
                   : '尚未加载 pa-voice 插件（仅可管理本地热词）'}
               </span>
             </div>
             <div>
-              {snapshot.url && (
-                <a className="pa-btn" data-primary="" style={{ textDecoration: 'none' }} href={snapshot.url} target="_blank" rel="noreferrer">
-                  打开语音通话页
-                </a>
+              {snapshot.canLaunch && (
+                <button type="button" className="pa-btn" data-primary="" disabled={opening || snapshot.active} onClick={() => { void openVoice() }}>
+                  {opening ? '打开中…' : '打开语音通话页'}
+                </button>
               )}
               <button type="button" className="pa-btn" disabled={busy} onClick={refresh}>刷新</button>
             </div>
@@ -92,7 +113,7 @@ export function VoiceSection() {
             <div>
               <strong>ASR 专有名词热词（hotwords.json）</strong>
               <span className="pa-meta">
-                {snapshot.funasrUrl ? `已绑定 FunASR：${snapshot.funasrUrl}` : '添加人名或专有名词以提高语音识别准确率'}
+                {snapshot.funasrConfigured ? '已配置 FunASR' : '添加人名或专有名词以提高语音识别准确率'}
               </span>
             </div>
             <div className={css.pins}>
@@ -109,7 +130,7 @@ export function VoiceSection() {
                 className="pa-field"
                 style={{ width: '220px' }}
                 aria-label="新增热词"
-                placeholder="例如：昔涟、流萤、7800XT"
+                placeholder="请输入人名或专有名词"
                 value={word}
                 disabled={busy}
                 onChange={event => { setWord(event.target.value) }}

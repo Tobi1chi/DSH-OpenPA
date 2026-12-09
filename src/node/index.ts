@@ -146,6 +146,18 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const voice = ctx.get('paVoice') as PaVoiceService | undefined
     json(res, 200, readVoiceSnapshot(voiceDataDir, voice))
   })
+  route('/pa-ui/voice/launch', 'POST', (req, res) => {
+    if (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') {
+      return json(res, 403, { error: '请从 PA 网页打开语音' })
+    }
+    if (!req.headers['content-type']?.startsWith('application/json')) {
+      return json(res, 415, { error: '需要 application/json' })
+    }
+    const voice = ctx.get('paVoice') as PaVoiceService | undefined
+    const url = voice?.startWebCall?.()
+    if (!url) return json(res, 409, { error: '语音服务暂不可用或已有通话，请稍后再试' })
+    json(res, 200, { url })
+  })
   route('/pa-ui/voice/hotwords', 'POST', async (req, res) => {
     if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
     const payload = await body(req) as { action?: unknown; word?: unknown }

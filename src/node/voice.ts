@@ -12,18 +12,19 @@ export interface VoiceToolSummary {
 export interface VoiceSnapshot {
   mounted: boolean
   active: boolean
-  url?: string
+  canLaunch: boolean
   providers: string[]
   configuredProviders: string[]
   hotwords: string[]
   tools: VoiceToolSummary[]
-  funasrUrl?: string
+  funasrConfigured: boolean
 }
 
 export interface PaVoiceService {
   readonly active?: boolean
-  readonly url?: string
+  readonly webCallAvailable?: boolean
   readonly providers?: { list(): string[] }
+  startWebCall?(): string | undefined
 }
 
 export function defaultVoiceDataDir(): string {
@@ -112,22 +113,15 @@ function readPublicVoiceConfig(voiceDir: string): { configuredProviders: string[
 
 export function readVoiceSnapshot(voiceDir: string, service?: PaVoiceService): VoiceSnapshot {
   const { configuredProviders, funasrUrl } = readPublicVoiceConfig(voiceDir)
-  let url = service?.url
-  try {
-    const fileUrl = readFileSync(join(voiceDir, 'url.txt'), 'utf8').trim()
-    if (fileUrl) url = fileUrl
-  } catch {
-    // Fallback to service.url when url.txt is absent.
-  }
   return {
     mounted: Boolean(service),
     active: Boolean(service?.active),
-    url,
+    canLaunch: service?.webCallAvailable === true,
     providers: service?.providers?.list() ?? [],
     configuredProviders,
     hotwords: readHotwords(voiceDir),
     tools: readVoiceToolsSummary(voiceDir),
-    funasrUrl,
+    funasrConfigured: Boolean(funasrUrl),
   }
 }
 

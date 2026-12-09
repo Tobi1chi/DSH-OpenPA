@@ -11,12 +11,12 @@ export interface VoiceToolSummary {
 export interface VoiceSnapshot {
   mounted: boolean
   active: boolean
-  url?: string
+  canLaunch: boolean
   providers: string[]
   configuredProviders: string[]
   hotwords: string[]
   tools: VoiceToolSummary[]
-  funasrUrl?: string
+  funasrConfigured: boolean
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -47,6 +47,8 @@ export const updateAvatar = (slot: AvatarSlot, file?: File): Promise<unknown> =>
 export const act = (action: Action): Promise<unknown> =>
   call('/pa-ui/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) })
 export const readVoice = (): Promise<VoiceSnapshot> => call('/pa-ui/voice')
+export const launchVoice = (): Promise<{ url: string }> =>
+  call('/pa-ui/voice/launch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
 export const updateVoiceHotword = (action: 'add' | 'remove', word: string): Promise<{ hotwords: string[]; synced: boolean }> =>
   call('/pa-ui/voice/hotwords', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, word }) })
 

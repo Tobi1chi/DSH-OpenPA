@@ -9,8 +9,10 @@ test('readVoiceSnapshot hides secrets and summarizes tools and providers', () =>
   const dir = mkdtempSync(join(tmpdir(), 'pa-ui-voice-'))
   try {
     writeFileSync(join(dir, 'config.json'), JSON.stringify({
-      qwenElevenlabs: { llmApiKey: 'secret_llm_key', funasrUrl: 'http://192.168.5.25:8790' },
+      elevenlabs: { apiKey: 'secret_elevenlabs_key' },
+      qwenElevenlabs: { llmApiKey: 'secret_llm_key', funasrUrl: 'http://asr.example.invalid:8790' },
     }))
+    writeFileSync(join(dir, 'url.txt'), 'http://127.0.0.1:8787/#token=secret_voice_token')
     writeFileSync(join(dir, 'tools.json'), JSON.stringify([
       {
         name: 'check_gpu',
@@ -23,16 +25,19 @@ test('readVoiceSnapshot hides secrets and summarizes tools and providers', () =>
 
     const snapshot = readVoiceSnapshot(dir, {
       active: false,
-      url: 'http://127.0.0.1:8787/#token=abc',
+      webCallAvailable: true,
       providers: { list: () => ['fake', 'elevenlabs', 'qwen-elevenlabs'] },
     })
 
     assert.equal(snapshot.mounted, true)
     assert.deepEqual(snapshot.providers, ['fake', 'elevenlabs', 'qwen-elevenlabs'])
-    assert.deepEqual(snapshot.configuredProviders, ['qwenElevenlabs'])
+    assert.deepEqual(snapshot.configuredProviders, ['elevenlabs', 'qwenElevenlabs'])
+    assert.equal(snapshot.canLaunch, true)
+    assert.equal(snapshot.funasrConfigured, true)
     assert.deepEqual(snapshot.hotwords, ['昔涟', '流萤'])
     assert.deepEqual(snapshot.tools, [{ name: 'check_gpu', description: '查询显卡状态', kind: 'http', timeoutMs: 2000 }])
     assert.equal(JSON.stringify(snapshot).includes('secret_'), false)
+    assert.equal(JSON.stringify(snapshot).includes('asr.example.invalid'), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
