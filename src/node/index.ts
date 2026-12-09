@@ -16,6 +16,7 @@ import { installIdentity, preferenceFields, readPreferences } from './identity.t
 import { installExtensionSkill } from './skill.ts'
 import { installBrowser, type BrowserService } from './browser.ts'
 import { readCardMail, readCardSource, readSenseSources, resolveCardRefs, sourceLabelMap, type MailSource, type SenseSource } from './cardReferences.ts'
+import { defaultVoiceDataDir, mutateVoiceHotword, readVoiceSnapshot, type PaVoiceService } from './voice.ts'
 
 export const name = 'pa-ui'
 export const inject = ['webServer', 'connection']
@@ -138,6 +139,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   route('/pa-ui/model-roles', 'GET', (_req, res) => {
     json(res, 200, services.bus()?.modelRoles?.() ?? [])
+  })
+
+  const voiceDataDir = defaultVoiceDataDir()
+  route('/pa-ui/voice', 'GET', (_req, res) => {
+    const voice = ctx.get('paVoice') as PaVoiceService | undefined
+    json(res, 200, readVoiceSnapshot(voiceDataDir, voice))
+  })
+  route('/pa-ui/voice/hotwords', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+    const payload = await body(req) as { action?: unknown; word?: unknown }
+    json(res, 200, await mutateVoiceHotword(voiceDataDir, payload))
   })
 
   route('/pa-ui/surfacing', 'GET', (req, res) => {

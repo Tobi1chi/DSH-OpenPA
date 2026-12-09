@@ -1,6 +1,24 @@
 import type { Action, AgendaDay, Bootstrap, BrowserAction, BrowserStatus, Card, CardMail, CardSourceItem, DaySnapshot, SurfacingCause } from '../shared/types.ts'
 import type { AvatarSlot, Identity } from '../shared/identity.ts'
 
+export interface VoiceToolSummary {
+  name: string
+  description: string
+  kind: 'exec' | 'http' | 'script' | 'custom'
+  timeoutMs?: number
+}
+
+export interface VoiceSnapshot {
+  mounted: boolean
+  active: boolean
+  url?: string
+  providers: string[]
+  configuredProviders: string[]
+  hotwords: string[]
+  tools: VoiceToolSummary[]
+  funasrUrl?: string
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try { response = await fetch(path, { credentials: 'same-origin', ...init }) }
@@ -28,6 +46,9 @@ export const updateAvatar = (slot: AvatarSlot, file?: File): Promise<unknown> =>
   call(`/pa-ui/avatar?slot=${slot}`, { method: file ? 'POST' : 'DELETE', body: file })
 export const act = (action: Action): Promise<unknown> =>
   call('/pa-ui/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) })
+export const readVoice = (): Promise<VoiceSnapshot> => call('/pa-ui/voice')
+export const updateVoiceHotword = (action: 'add' | 'remove', word: string): Promise<{ hotwords: string[]; synced: boolean }> =>
+  call('/pa-ui/voice/hotwords', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, word }) })
 
 let source: EventSource | undefined
 interface Listener { change?: () => void; identity?: (value: Identity) => void }

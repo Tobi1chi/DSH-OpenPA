@@ -11,9 +11,10 @@ import { whenText } from '../today/timeline.ts'
 import { useDay } from '../today/useDay.ts'
 import { Avatar, AVATAR_LABELS, PixelCatIcon } from '../ui/Avatar.tsx'
 import { channelState } from '../ui/Channels.tsx'
-import { BoardIcon, ChannelIcon, PaletteIcon } from '../ui/icons.tsx'
+import { BoardIcon, ChannelIcon, PaletteIcon, VoiceIcon } from '../ui/icons.tsx'
 import { channelLabel } from '../ui/sources.ts'
 import { useForm, type PreferenceForm } from './form.ts'
+import { VoiceSection } from './VoiceSection.tsx'
 import css from './settings.module.css'
 
 interface SectionProps {
@@ -242,6 +243,7 @@ export function installSettings(ctx: Context, controller: PaController, useWidge
     const identitySection = () => register(IDENTITY_SECTION, 10, controller.state.getSnapshot().identity.agentName, IdentitySection)
     const board = register(PA_SETTINGS_ID + '.board', 20, '看板', BoardSection)
     const channels = register(PA_SETTINGS_ID + '.channels', 25, '通道', ChannelSection)
+    const voice = register(PA_SETTINGS_ID + '.voice', 26, '语音', VoiceSection)
     const look = register(PA_SETTINGS_ID + '.appearance', 30, '外观', AppearanceSection)
     let removeIdentity = identitySection()
     let name = controller.state.getSnapshot().identity.agentName
@@ -252,12 +254,12 @@ export function installSettings(ctx: Context, controller: PaController, useWidge
       removeIdentity()
       removeIdentity = identitySection()
     })
-    return () => { unsubscribe(); removeIdentity(); board(); channels(); look() }
+    return () => { unsubscribe(); removeIdentity(); board(); channels(); voice(); look() }
   })
   const icons = () => ctx.slots.inject('settings.section.icon', () => {
     const entries = [
       [IDENTITY_SECTION, PixelCatIcon], [PA_SETTINGS_ID + '.board', BoardIcon],
-      [PA_SETTINGS_ID + '.channels', ChannelIcon], [PA_SETTINGS_ID + '.appearance', PaletteIcon],
+      [PA_SETTINGS_ID + '.channels', ChannelIcon], [PA_SETTINGS_ID + '.voice', VoiceIcon], [PA_SETTINGS_ID + '.appearance', PaletteIcon],
     ] as const
     const off = entries.map(([id, Icon]) => ctx.slots.register({ name: 'settings.section.icon', id }, Icon))
     return () => { for (const dispose of off) dispose() }
