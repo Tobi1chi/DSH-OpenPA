@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>和猫猫聊天</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;color:#1C1D1F;background:#FFFFFF;-webkit-font-smoothing:antialiased}
+a{color:#4655D4}a:hover{color:#2F3BA8}
+button{font:inherit;cursor:pointer}
+.nav{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:10px;color:#3D4047;font-size:14px;text-decoration:none}
+.nav:hover{background:#ECECE8;color:#1C1D1F}
+.sec{margin:0;font-size:13px;font-weight:600;color:#5B5F66;letter-spacing:.02em}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid #DADAD5;background:#FFFFFF;color:#1C1D1F;font-size:13px}
+.btn:hover{background:#F4F4F1}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:500}
+.meta{font-size:12px;color:#6B6F76}
+.src{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;background:#EFEFEB;color:#5B5F66;font-size:11px;font-weight:500}
+.fold{display:flex;align-items:center;gap:8px;font-size:12px;color:#6B6F76;background:transparent;border:0;padding:4px 0}
+.fold:hover{color:#1C1D1F}
+.shell{height:100vh;overflow:hidden}
+.shell>nav,.shell>main{height:100%;overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:760px){.shell{height:auto;overflow:visible}.shell>nav,.shell>main{height:auto;overflow:visible}}
+</style>
+</helmet>
+<div class="shell" style="display: flex; flex-wrap: wrap; background: #FFFFFF">
+
+  <nav aria-label="PA 导航" style="flex: 1 1 248px; max-width: 280px; box-sizing: border-box; padding: 18px 14px; background: #F6F6F4; border-right: 1px solid #E7E7E4; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg>
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 15px; font-weight: 600">Personal Agent</span>
+        <span class="meta">在线 · 刚回过你</span>
+      </div>
+    </div>
+    <div role="group" aria-label="切换界面" style="display: flex; padding: 3px; background: #EBEBE7; border-radius: 10px">
+      <button style="flex: 1; height: 30px; border: 0; border-radius: 8px; background: #FFFFFF; font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">助理</button>
+      <button style="flex: 1; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #5B5F66; font-size: 13px">Work</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a class="nav" href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>看板<span style="margin-left: auto; min-width: 20px; height: 20px; border-radius: 10px; background: #F7E3C4; color: #7A420C; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">2</span></a>
+      <a class="nav" href="Chat.dc.html" style="background: #E6E6E1; color: #1C1D1F; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>猫猫</a>
+      <a class="nav" href="Thing.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg>事件<span class="meta" style="margin-left: auto">3</span></a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <p class="sec" style="padding: 0 12px">正在跑</p>
+      <a class="nav" href="Chat.dc.html" style="height: auto; padding: 8px 12px; align-items: flex-start"><span style="width: 8px; height: 8px; margin-top: 6px; border-radius: 4px; background: {{accent}}; flex: none"></span><span style="display: flex; flex-direction: column; gap: 2px"><span>浏览器 · 打开 Luma 报名页</span><span class="meta">第 4 步 · 40 秒</span></span></a>
+      <a class="nav" href="Thing.dc.html" style="height: auto; padding: 8px 12px; align-items: flex-start"><span style="width: 8px; height: 8px; margin-top: 6px; border-radius: 4px; background: #9AA0A8; flex: none"></span><span style="display: flex; flex-direction: column; gap: 2px"><span>信息 · 看新邮件</span><span class="meta">刚开始</span></span></a>
+    </div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #EFEFEB">
+      <span class="sec">通道</span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>飞书<span class="meta" style="margin-left: auto">已连接</span></span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>Gmail<span class="meta" style="margin-left: auto">1 分钟前</span></span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>模型<span class="meta" style="margin-left: auto">Codex 订阅</span></span>
+    </div>
+    <a class="nav" href="Settings.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>设置</a>
+  </nav>
+
+  <!-- 对话 -->
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap; align-items: stretch">
+    <section aria-label="聊天记录" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #EFEFEC">
+      <header style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 32px; border-bottom: 1px solid #EFEFEC">
+        <h1 style="margin: 0; font-size: 17px; font-weight: 600">猫猫</h1>
+        <span role="status" style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #EEEFFB; color: #2F3BA8; font-size: 12px; font-weight: 500"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{accent}}"></span>在等你 · Luma 登录</span>
+        <span class="meta">后台 2 个在跑：浏览器、信息</span>
+        <span class="meta">·</span>
+        <span class="meta">上下文 38k · 缓存命中 99%</span>
+        <span class="meta">·</span>
+        <span class="meta">下次主动找你：明 08:00 晨报</span>
+        <div role="group" aria-label="只看" style="margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px">
+          <button class="btn" onClick="{{allTag.pick}}" aria-pressed="{{allTag.pressed}}" style="height: 30px; font-size: 12px; background: {{allTag.bg}}; color: {{allTag.fg}}; border-color: {{allTag.bd}}">全部</button>
+          <sc-for list="{{tags}}" as="t" hint-placeholder-count="3"><button class="btn" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="height: 30px; font-size: 12px; background: {{t.bg}}; color: {{t.fg}}; border-color: {{t.bd}}">{{t.name}}</button></sc-for>
+          <button class="btn" onClick="{{more}}" aria-expanded="{{open}}" aria-label="{{moreAria}}" style="height: 30px; min-width: 34px; padding: 0 10px; font-size: 12px">{{moreLabel}}</button>
+        </div>
+      </header>
+
+      <div style="flex: 1; padding: 24px 32px; display: flex; flex-direction: column; gap: 18px; max-width: 760px; width: 100%; box-sizing: border-box; margin: 0 auto">
+        <div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; height: 1px; background: #EFEFEC"></span><span class="meta">今天</span><span style="flex: 1; height: 1px; background: #EFEFEC"></span></div>
+
+        <div style="align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 75%">
+          <div style="padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #EDEEF9; font-size: 15px; line-height: 1.6">今天心情怎么样</div>
+          <span class="meta"><span class="src">飞书</span> 23:24</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 4px; max-width: 80%">
+          <div style="padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #F4F4F1; font-size: 15px; line-height: 1.6">见到主人来找我，心情当然不错喵～ 你呢，今天过得怎么样？</div>
+          <span class="meta">23:24 · 发到飞书</span>
+        </div>
+
+        <button class="fold" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>收到 1 封新邮件 · 信息看过了，跟进 AAIF 报名</button>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; max-width: 80%">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: {{accent}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"></path></svg>主动找你 · 起因：AAIF 的来信</span>
+          <div style="padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: #F4F4F1; font-size: 15px; line-height: 1.6">AAIF 回信了：报名还在待审，他们让你把 Luma 上的个人资料补全。我先写了个回复草稿，你看要不要发？</div>
+          <a href="Thing.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid #E7E7E4; text-decoration: none; color: #1C1D1F; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B6F76" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 9h8M8 13h5"></path></svg>AAIF 北京 Meetup 报名<span class="meta">v7 · 等你</span></a>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button class="btn">看草稿</button>
+            <button class="btn">直接发</button>
+            <button class="btn">我自己回</button>
+          </div>
+          <span class="meta">23:26 · 发到飞书</span>
+        </div>
+
+        <div style="align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 75%">
+          <div style="padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #EDEEF9; font-size: 15px; line-height: 1.6">看草稿</div>
+          <span class="meta"><span class="src">网页</span> 23:28 · 点了按钮</span>
+        </div>
+
+        <button class="fold" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>做了 3 步 · 读邮件 · 查了上次报名 · 写草稿 · 6 秒</button>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; max-width: 86%">
+          <div style="padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #F4F4F1; font-size: 15px; line-height: 1.6">草稿在这，改哪里直接跟我说：</div>
+          <article aria-label="邮件草稿" style="border: 1px solid #E2E2DE; border-radius: 14px; overflow: hidden">
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: #FAFAF8; border-bottom: 1px solid #EFEFEC; font-size: 13px">
+              <span><span class="meta">给</span>　AAIF Community Beijing</span>
+              <span><span class="meta">题</span>　Re: Registration pending approval for AAIF 北京 Meetup</span>
+            </div>
+            <p style="margin: 0; padding: 14px 16px; font-size: 14px; line-height: 1.7; color: #33363B">你好，<br>我已在 Luma 上补全了个人资料（姓名、公司、职位），麻烦再帮忙审核一下报名。周六见，谢谢！</p>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid #EFEFEC; background: #FFF8EE">
+              <span style="font-size: 12px; color: #7A420C">从你的 Gmail 发出 · 已存为草稿 · 23:28</span>
+              <span style="margin-left: auto; display: flex; gap: 8px">
+                <button class="btn" style="background: #1C1D1F; color: #FFFFFF; border-color: #1C1D1F">发送</button>
+                <button class="btn">再改改</button>
+              </span>
+            </div>
+          </article>
+          <span class="meta">23:28</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px dashed #D5D7F2; background: #FAFAFE; font-size: 13px">
+          <span style="width: 8px; height: 8px; border-radius: 4px; background: {{accent}}; flex: none"></span>
+          <span>浏览器在后台补 Luma 资料 · 停在登录页，等你登录</span>
+          <a class="btn" href="#" target="_blank" rel="noopener" title="在新标签页打开" style="margin-left: auto; height: 32px; padding: 0 12px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; text-decoration: none; font-weight: 500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"></path></svg>接管浏览器</a>
+        </div>
+      </div>
+
+      <form aria-label="发消息" style="padding: 12px 32px 24px">
+        <div style="max-width: 760px; margin: 0 auto; border: 1px solid #DADAD5; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 2px 10px rgba(20,20,30,.05)">
+          <label style="font-size: 15px"><span style="position: absolute; left: -9999px">消息</span><textarea rows="2" placeholder="和猫猫说点什么" style="width: 100%; border: 0; outline: none; resize: none; font: inherit; background: transparent"></textarea></label>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <button type="button" class="btn" aria-label="加附件" style="width: 32px; height: 32px; padding: 0; border-radius: 8px">＋</button>
+            <span class="meta" style="margin-left: auto">gpt-6.1-terra · Codex 订阅</span>
+            <button type="submit" aria-label="发送" style="width: 34px; height: 34px; border-radius: 17px; border: 0; background: {{accent}}; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 右栏：这件事 -->
+    <aside aria-label="正在聊的事" style="flex: 1 1 320px; min-width: 0; max-width: 380px; box-sizing: border-box; padding: 20px 22px; display: flex; flex-direction: column; gap: 18px; background: #FCFCFB">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span class="sec">正在聊的事</span>
+        <a href="Thing.dc.html" style="font-size: 16px; font-weight: 600; color: #1C1D1F; text-decoration: none">AAIF 北京 Meetup 报名</a>
+        <span style="display: flex; gap: 6px; align-items: center"><span class="pill" style="background: #F7E3C4; color: #7A420C">等你</span><span class="meta">主 PA · v7</span></span>
+      </div>
+      <dl style="margin: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.6">
+        <div><dt class="meta">已知</dt><dd style="margin: 2px 0 0">报名待审；主办方要补 Luma 资料；活动周六 14:00</dd></div>
+        <div><dt class="meta">下一步</dt><dd style="margin: 2px 0 0">你发了回信后，盯审核结果邮件</dd></div>
+        <div><dt class="meta">在等</dt><dd style="margin: 2px 0 0">你：发不发回信、登录 Luma</dd></div>
+      </dl>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="sec">浏览器</span>
+        <a href="#" target="_blank" rel="noopener" aria-label="在新标签页打开猫猫正在用的浏览器（Luma 登录页）" style="position: relative; height: 170px; border-radius: 12px; background: #EEEEEB; border: 1px solid #E2E2DE; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #6B6F76; font-size: 12px; text-decoration: none">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8A8E95" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path></svg>
+          lu.ma/signin 的实时画面
+          <span title="新标签页打开" style="position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 14px; background: #FFFFFF; color: #3D4047; border: 1px solid #E2E2DE; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.08)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></span>
+        </a>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><a class="btn" href="#" target="_blank" rel="noopener" title="在新标签页打开" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; text-decoration: none; font-weight: 500; background: #1C1D1F; color: #FFFFFF; border-color: #1C1D1F"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"></path></svg>接管</a><button class="btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; text-decoration: none; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M9 5v14M15 5v14"></path></svg>暂停</button></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="sec">也在进行</span>
+        <a href="Thing.dc.html" class="nav" style="height: 36px; padding: 0 8px">订周五去杭州的机票<span class="meta" style="margin-left: auto">等你选</span></a>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4655D4","options":["#4655D4","#1F7A6D","#C2571A","#1C1D1F"]},"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  state = { tag: '全部', open: false };
+
+  renderVals() {
+    const accent = this.props.accent ?? '#4655D4';
+    // 收起时最多：全部 + 三个 + …；展开后其余的从 … 左边长出来
+    const FIXED = ['飞书', '网页', '主动找的'];
+    const EXTRA = ['邮件', '浏览器', '等你的', '微信'];
+    const tag = this.state.tag, open = this.state.open;
+    const shown = open ? FIXED.concat(EXTRA) : FIXED.slice();
+    if (!open && EXTRA.indexOf(tag) >= 0) shown[2] = tag;
+    const mk = (name) => ({
+      name, pressed: name === tag,
+      bg: name === tag ? '#1C1D1F' : '#FFFFFF',
+      fg: name === tag ? '#FFFFFF' : '#1C1D1F',
+      bd: name === tag ? '#1C1D1F' : '#DADAD5',
+      pick: () => this.setState({ tag: name, open: false })
+    });
+    return {
+      accent,
+      allTag: mk('全部'),
+      tags: shown.map(mk),
+      open,
+      more: () => this.setState({ open: !this.state.open }),
+      moreLabel: open ? '收起' : '…',
+      moreAria: open ? '收起筛选' : '更多筛选'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+.rowSummary {
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption, var(--dsw-alias-label-tertiary));
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBody {
+  margin: 4px 0 8px 22px;
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow: auto;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform, var(--dsw-alias-interactive-bg-hover));
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rowBody:has([data-md]) { white-space: normal; }
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+@media (hover: hover) { .icon:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } }
+.icon:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
+.icon:disabled { cursor: default; opacity: 0.4; }
+.icon[data-small] { width: 22px; height: 22px; }
+.icon[data-small] svg { width: 13px; height: 13px; }
+
+.channelList { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; font-size: 13px; }
+.channelList li { display: flex; align-items: center; gap: 8px; }
+.channelList i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--pa-muted); }
+.channelList i[data-online] { background: var(--pa-green); }
+.channelList small { margin-left: auto; font-size: 12px; color: var(--pa-muted); }
+.channelStatus { font-size: 12px; color: var(--pa-muted); }
+
+.phoneTabs { display: none; }
+@media (width < 760px) {
+  .phoneTabs { position: sticky; bottom: 0; z-index: 10; display: flex; flex: none; border-top: 1px solid var(--pa-border); background: var(--pa-paper); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .phoneTabs button { display: flex; flex: 1; min-width: 0; height: 54px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: transparent; color: var(--pa-muted); font: inherit; font-size: 11px; cursor: pointer; }
+  .phoneTabs button[aria-current='page'] { color: var(--pa-accent-ink); font-weight: 600; }
+}
+
+.browser { display: grid; gap: 8px; min-width: 0; }
+.browser header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.browserPreview { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--pa-border); border-radius: 12px; background: var(--pa-panel); }
+.browserPreview iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+.browserPreviewLink { position: absolute; inset: 0; color: white; text-decoration: none; }
+.browserPreviewLink:focus-visible { outline: 2px solid var(--pa-accent); outline-offset: -2px; }
+.browserMode { position: absolute; inset: 8px auto auto 8px; padding: 3px 8px; border-radius: 999px; background: #16181be8; color: white; font-size: 11px; line-height: 16px; }
+.browserOpenIcon { position: absolute; inset: 8px 8px auto auto; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #e2e2de; border-radius: 50%; background: white; color: #3d4047; box-shadow: 0 1px 3px #0002; }
+.browserPageTitle { position: absolute; inset: auto 0 0; padding: 12px 8px 7px; background: linear-gradient(transparent, #111e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.browserActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.browserActions > * { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding-inline: 6px; white-space: nowrap; text-decoration: none; }
+.browserActions svg { flex: none; }

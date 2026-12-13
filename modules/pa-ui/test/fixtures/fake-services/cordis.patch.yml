@@ -1,0 +1,3 @@
+- insert:
+    - id: pa-ui-fake-services
+      name: '@pa-ui/fake-services'

@@ -1,0 +1,13 @@
+{
+  "name": "pa-ui-example-widget",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./node.mjs",
+  "engines": { "dsh": "0.2.2-rc.5" },
+  "exports": { ".": "./node.mjs", "./client": "./client.js", "./package.json": "./package.json" },
+  "peerDependencies": { "@deepseek-ai/schemastery": "~3.19.0" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": ["@pa-ui/dsh", "@deepseek-ai/dsh-client-ui-settings"] }
+  }
+}

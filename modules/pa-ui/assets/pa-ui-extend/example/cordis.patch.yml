@@ -1,0 +1,3 @@
+- insert:
+    - id: pa-example
+      name: 'pa-ui-example-widget'

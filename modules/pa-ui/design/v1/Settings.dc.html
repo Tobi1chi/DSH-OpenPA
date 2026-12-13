@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PA 设置</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;color:#1C1D1F;background:#FFFFFF;-webkit-font-smoothing:antialiased}
+a{color:#4655D4}a:hover{color:#2F3BA8}
+button{font:inherit;cursor:pointer}
+.nav{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:10px;color:#3D4047;font-size:14px;text-decoration:none}
+.nav:hover{background:#ECECE8;color:#1C1D1F}
+.sec{margin:0;font-size:13px;font-weight:600;color:#5B5F66;letter-spacing:.02em}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid #DADAD5;background:#FFFFFF;color:#1C1D1F;font-size:13px}
+.btn:hover{background:#F4F4F1}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:500}
+.meta{font-size:12px;color:#6B6F76}
+.mini{min-width:28px;height:28px;padding:0 8px;border-radius:7px;border:1px solid #E2E2DE;background:#FFFFFF;color:#5B5F66;font-size:12px}
+.mini:hover{background:#F4F4F1;color:#1C1D1F}
+@media (max-width: 760px){.grid{grid-template-columns:minmax(0,1fr) !important}.w{grid-column:auto !important}}
+.sw{position:relative;display:inline-flex;width:40px;height:24px;border-radius:12px;flex:none}
+.sw span{position:absolute;top:3px;width:18px;height:18px;border-radius:9px;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.field{height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #DADAD5;border-radius:10px;font:inherit;font-size:14px;background:#FFFFFF;color:#1C1D1F}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #F1F1EE}
+.row:first-of-type{border-top:0}
+.shell{height:100vh;overflow:hidden}
+.shell>nav,.shell>main{height:100%;overflow-y:auto;overscroll-behavior:contain}
+@media (max-width:760px){.shell{height:auto;overflow:visible}.shell>nav,.shell>main{height:auto;overflow:visible}}
+</style>
+</helmet>
+<div class="shell" style="display: flex; flex-wrap: wrap; background: #FFFFFF">
+
+  <nav aria-label="PA 导航" style="flex: 1 1 248px; max-width: 280px; box-sizing: border-box; padding: 18px 14px; background: #F6F6F4; border-right: 1px solid #E7E7E4; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg>
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 15px; font-weight: 600">Personal Agent</span>
+        <span class="meta">在线 · 刚回过你</span>
+      </div>
+    </div>
+    <div role="group" aria-label="切换界面" style="display: flex; padding: 3px; background: #EBEBE7; border-radius: 10px">
+      <button style="flex: 1; height: 30px; border: 0; border-radius: 8px; background: #FFFFFF; font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">助理</button>
+      <button style="flex: 1; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #5B5F66; font-size: 13px">Work</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a class="nav" href="Main.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>看板<span style="margin-left: auto; min-width: 20px; height: 20px; border-radius: 10px; background: #F7E3C4; color: #7A420C; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">3</span></a>
+      <a class="nav" href="Chat.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>猫猫</a>
+      <a class="nav" href="Thing.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg>事件<span class="meta" style="margin-left: auto">3</span></a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <p class="sec" style="padding: 0 12px">正在跑</p>
+      <a class="nav" href="Chat.dc.html" style="height: auto; padding: 8px 12px; align-items: flex-start"><span style="width: 8px; height: 8px; margin-top: 6px; border-radius: 4px; background: {{accent}}; flex: none"></span><span style="display: flex; flex-direction: column; gap: 2px"><span>浏览器 · 打开 Luma 报名页</span><span class="meta">第 4 步 · 40 秒</span></span></a>
+      <a class="nav" href="Thing.dc.html" style="height: auto; padding: 8px 12px; align-items: flex-start"><span style="width: 8px; height: 8px; margin-top: 6px; border-radius: 4px; background: #9AA0A8; flex: none"></span><span style="display: flex; flex-direction: column; gap: 2px"><span>信息 · 看新邮件</span><span class="meta">刚开始</span></span></a>
+    </div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #EFEFEB">
+      <span class="sec">通道</span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>飞书<span class="meta" style="margin-left: auto">已连接</span></span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>Gmail<span class="meta" style="margin-left: auto">1 分钟前</span></span>
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 4px; background: #2E9E5B"></span>模型<span class="meta" style="margin-left: auto">Codex 订阅</span></span>
+    </div>
+    <a class="nav" href="Settings.dc.html" style="background: #E6E6E1; color: #1C1D1F; font-weight: 600" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10.2 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8"></path></svg>设置</a>
+  </nav>
+
+  <nav aria-label="设置分区" style="flex: 1 1 180px; max-width: 220px; box-sizing: border-box; padding: 24px 12px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid #EFEFEC">
+      <h1 style="margin: 0 0 12px; padding: 0 12px; font-size: 17px; font-weight: 600">设置</h1>
+      <a class="nav" href="#me" style="background: #EEEFFB; color: #2F3BA8; font-weight: 600">猫猫</a>
+      <a class="nav" href="#board">看板</a>
+      <a class="nav" href="#ch">通道</a>
+      <a class="nav" href="#models">模型</a>
+      <a class="nav" href="#quiet">打扰和审批</a>
+      <a class="nav" href="#look">外观</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; background: #F6F6F4">
+    <div style="max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+      <section id="me" aria-labelledby="me-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="me-t" style="margin: 0; font-size: 17px; font-weight: 600">猫猫</h2><span class="meta">形象 · 名字 · 口吻</span>
+        </header>
+        <div class="row" style="align-items: flex-start">
+          <div style="display: flex; flex-direction: column; gap: 10px; flex: 1 1 360px">
+            <span style="font-size: 14px; font-weight: 500">形象</span>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap"><button aria-label="上传平时的形象" style="width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 12px; border: 1px solid #E2E2DE; background: #FCFCFB"><span style="height: 64px; display: flex; align-items: center"><svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg></span><span class="meta">平时</span></button><button aria-label="上传在忙的形象" style="width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 12px; border: 1.5px dashed #D5D5D0; background: #FCFCFB"><span style="height: 64px; display: flex; align-items: center"><span style="font-size: 22px; color: #9AA0A8">＋</span></span><span class="meta">在忙</span></button><button aria-label="上传等你的形象" style="width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 12px; border: 1.5px dashed #D5D5D0; background: #FCFCFB"><span style="height: 64px; display: flex; align-items: center"><span style="font-size: 22px; color: #9AA0A8">＋</span></span><span class="meta">等你</span></button></div>
+            <span class="meta">PNG / GIF · 正方形 · 32×32 起，整数倍 · GIF ≤ 2 秒循环 · 没传的状态用「平时」</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+            <span class="meta">实际大小</span>
+            <div style="display: flex; align-items: flex-end; gap: 14px; padding: 12px 14px; border-radius: 12px; background: #F6F6F4"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg><svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg></div>
+            <button class="btn" style="height: 32px">恢复默认像素猫</button>
+          </div>
+        </div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">名字</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">名字</span><input class="field" value="猫猫" style="width: 200px"></label></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">它怎么叫你</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">称呼</span><input class="field" value="主人" style="width: 200px"></label></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">口吻</span><span class="meta">腹黑机器猫娘女仆 · 412 字 · 12/2 改过</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="btn">编辑口吻</button></div></div>
+      </section>
+      <section id="board" aria-labelledby="board-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="board-t" style="margin: 0; font-size: 17px; font-weight: 600">看板</h2><span class="meta">电脑 9 / 11 个组件 · 手机 4 个</span>
+        </header>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">电脑布局</span><span class="meta">12 栏 · 上次调整 12/2</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><a class="btn" href="Main.dc.html" style="display: inline-flex; align-items: center; text-decoration: none">去编辑看板</a></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">手机首页顺序</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><div role="radiogroup" style="display: flex; padding: 3px; background: #EFEFEB; border-radius: 10px"><button role="radio" aria-checked="true" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: #FFFFFF; color: #1C1D1F; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">猫猫按急不急排</button><button role="radio" aria-checked="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: #1C1D1F; ">我自己排</button></div></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">手机置顶</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="pill" style="background: #EEEFFB; color: #2F3BA8; height: 28px">等你 ×</span><button class="btn" style="height: 32px">＋ 置顶</button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">猫猫可以提议新组件</span><span class="meta">上次提议：航班动态 · 你没理</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="sw" role="switch" aria-checked="true" aria-label="猫猫可以提议新组件" style="border: 0; padding: 0; background: {{accent}}"><span style="left: 19px"></span></button></div></div>
+      </section>
+      <section id="ch" aria-labelledby="ch-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="ch-t" style="margin: 0; font-size: 17px; font-weight: 600">通道</h2><span class="meta">2 个在用 · 都正常</span>
+        </header>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E9E5B; flex: none"></span>飞书</span></span><span class="meta">已配对 12/2 · 最后收到 23:24</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="btn">重新配对</button><button class="btn" style="color: #A3361B">解除</button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E9E5B; flex: none"></span>Gmail</span></span><span class="meta">1 个账号 · 推送 · 1 分钟前同步</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="btn">管理账号</button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C9C9C4; flex: none"></span>微信</span></span><span class="meta">没接</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="btn">接入</button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 4px; background: #C9C9C4; flex: none"></span>Telegram</span></span><span class="meta">没接</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button class="btn">接入</button></div></div>
+      </section>
+      <section id="models" aria-labelledby="models-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="models-t" style="margin: 0; font-size: 17px; font-weight: 600">模型</h2><span class="meta">4 个角色 · 全走 Codex 订阅</span>
+        </header>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">主 PA</span><span class="meta">今天 41 轮 · 缓存命中 97%</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">主 PA 用的模型</span><select class="field" style="min-width: 220px"><option>openai-codex/gpt-6.1-terra</option><option>deepseek-official/deepseek-flash</option></select></label></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">信息</span><span class="meta">今天 19 轮</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">信息用的模型</span><select class="field" style="min-width: 220px"><option>openai-codex/gpt-6.1-terra</option><option>deepseek-official/deepseek-flash</option></select></label></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">浏览器</span><span class="meta">今天 3 次</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">浏览器用的模型</span><select class="field" style="min-width: 220px"><option>openai-codex/gpt-6.1-terra</option><option>deepseek-official/deepseek-flash</option></select></label></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">夜间整理</span><span class="meta">上次 03:00 · 成功</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">夜间整理用的模型</span><select class="field" style="min-width: 220px"><option>openai-codex/gpt-6.1-terra</option><option>deepseek-official/deepseek-flash</option></select></label></div></div>
+        <div class="row" style="align-items: flex-start">
+          <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">服务商</span><span class="meta">43 个可登录</span></div>
+          <div style="flex: 2 1 360px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #F7F7F5"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E9E5B; flex: none"></span><span style="font-size: 14px">OpenAI Codex</span><span class="meta">ChatGPT Pro · 12/4 到期 · 本周用了 23%</span><button class="btn" style="margin-left: auto; height: 32px">退出</button></div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #F7F7F5"><span style="width: 8px; height: 8px; border-radius: 4px; background: #2E9E5B; flex: none"></span><span style="font-size: 14px">DeepSeek</span><span class="meta">密钥 · 余额 ¥86.40</span><button class="btn" style="margin-left: auto; height: 32px">换密钥</button></div>
+            <button class="btn" style="align-self: flex-start">＋ 登录其他服务商</button>
+          </div>
+        </div>
+      </section>
+      <section id="quiet" aria-labelledby="quiet-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="quiet-t" style="margin: 0; font-size: 17px; font-weight: 600">打扰和审批</h2><span class="meta">今天主动找你 3 次 · 批了 2 件</span>
+        </header>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">晨报</span><span class="meta">发到飞书 · 今早 08:00 已发</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">晨报时间</span><input class="field" type="time" value="08:00" style="width: 120px"></label><button class="sw" role="switch" aria-checked="true" aria-label="晨报开关" style="border: 0; padding: 0; background: {{accent}}"><span style="left: 19px"></span></button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">免打扰</span><span class="meta">昨晚攒了 2 件 · 叫醒过你 0 次</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><input class="field" type="time" value="23:30" aria-label="免打扰开始" style="width: 110px"><span class="meta">到</span><input class="field" type="time" value="07:30" aria-label="免打扰结束" style="width: 110px"><button class="sw" role="switch" aria-checked="true" aria-label="免打扰开关" style="border: 0; padding: 0; background: {{accent}}"><span style="left: 19px"></span></button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">主动找你</span><span class="meta">本周 14 次 · 你回了 11 次</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><div role="radiogroup" style="display: flex; padding: 3px; background: #EFEFEB; border-radius: 10px"><button role="radio" aria-checked="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: #1C1D1F; ">少</button><button role="radio" aria-checked="true" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: #FFFFFF; color: #1C1D1F; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">适中</button><button role="radio" aria-checked="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: #1C1D1F; ">多</button></div></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">这些事先问你</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #E2E2DE; border-radius: 10px; font-size: 13px; color: #6B6F76"><input type="checkbox" checked disabled style="width: 16px; height: 16px">付款（固定）</label><label style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #E2E2DE; border-radius: 10px; font-size: 13px"><input type="checkbox" checked style="width: 16px; height: 16px">对外发邮件</label><label style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #E2E2DE; border-radius: 10px; font-size: 13px"><input type="checkbox" checked style="width: 16px; height: 16px">提交网页表单</label><label style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #E2E2DE; border-radius: 10px; font-size: 13px"><input type="checkbox" checked style="width: 16px; height: 16px">浏览器登录</label><label style="display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #E2E2DE; border-radius: 10px; font-size: 13px"><input type="checkbox" style="width: 16px; height: 16px">删除文件</label></div></div>
+      </section>
+      <section id="look" aria-labelledby="look-t" style="box-sizing: border-box; padding: 18px 20px; border: 1px solid #E7E7E4; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 4px">
+        <header style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px">
+          <h2 id="look-t" style="margin: 0; font-size: 17px; font-weight: 600">外观</h2><span class="meta"></span>
+        </header>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">主题色</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button aria-label="主题色 靛蓝" style="width: 28px; height: 28px; border-radius: 14px; border: 0; background: #4655D4; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #4655D4"></button><button aria-label="主题色 青绿" style="width: 28px; height: 28px; border-radius: 14px; border: 0; background: #1F7A6D; box-shadow: none"></button><button aria-label="主题色 橙" style="width: 28px; height: 28px; border-radius: 14px; border: 0; background: #C2571A; box-shadow: none"></button><button aria-label="主题色 墨" style="width: 28px; height: 28px; border-radius: 14px; border: 0; background: #1C1D1F; box-shadow: none"></button></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">深浅色</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><div role="radiogroup" style="display: flex; padding: 3px; background: #EFEFEB; border-radius: 10px"><button role="radio" aria-checked="true" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: #FFFFFF; color: #1C1D1F; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">跟随系统</button><button role="radio" aria-checked="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: #1C1D1F; ">浅色</button><button role="radio" aria-checked="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: #1C1D1F; ">深色</button></div></div></div>
+        <div class="row"><div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">左上角两个界面的名字</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><label><span style="position: absolute; left: -9999px">助理界面的名字</span><input class="field" value="助理" style="width: 120px"></label><label><span style="position: absolute; left: -9999px">编程界面的名字</span><input class="field" value="Work" style="width: 120px"></label></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4655D4","options":["#4655D4","#1F7A6D","#C2571A","#1C1D1F"]},"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#4655D4' };
+  }
+}
+</script>
+</body>
+</html>

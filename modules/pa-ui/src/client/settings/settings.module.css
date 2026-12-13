@@ -1,0 +1,69 @@
+.section { box-sizing: border-box; width: 100%; max-width: 860px; padding: 18px 20px; border: 1px solid var(--pa-border); border-radius: 16px; background: var(--pa-paper); color: var(--pa-ink); }
+.section h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+.form { display: flex; flex-direction: column; }
+.form > button { align-self: end; margin-top: 12px; }
+.field, .avatarSettings { padding: 12px 0; border-top: 1px solid var(--pa-border); font-size: 14px; }
+.field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.field > :is(span, strong), .avatarTitle > strong { font-weight: 500; }
+.field > :is(input, textarea) { width: min(100%, 280px); }
+.avatarTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.slotGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; margin-top: 12px; }
+.avatarSlot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px; border: 1px solid var(--pa-border); border-radius: 12px; background: var(--pa-panel); }
+.avatarSlot > strong { font-size: 13px; font-weight: 600; }
+.previews { height: 64px; display: flex; align-items: center; gap: 8px; }
+.avatarActions, .pins, .colors, .modeFields { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.avatarActions label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 28px; }
+.avatarActions label input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.avatarActions label:focus-within { outline: 2px solid var(--pa-accent); outline-offset: 2px; }
+.pin { display: flex; align-items: center; gap: 4px; border-radius: 14px; padding: 4px 7px 4px 9px; background: var(--pa-tint); color: var(--pa-accent-ink); font-size: 12px; }
+.pin button { font: inherit; border: 0; padding: 1px 3px; background: transparent; color: inherit; cursor: pointer; }
+.pin button:disabled { opacity: .4; }
+.swatch, .colors input { width: 28px; height: 28px; padding: 0; border: 1px solid var(--pa-border); border-radius: 50%; cursor: pointer; }
+.swatch[aria-pressed='true'] { outline: 2px solid var(--pa-accent-ink); outline-offset: 2px; }
+.colors input { border-radius: 6px; background: var(--pa-paper); }
+.modeFields input { width: 120px; max-width: 100%; }
+
+.channelRows { list-style: none; padding: 0; margin: 0; }
+.channelRows li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--pa-border); }
+.channelRows strong { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.channelRows i { width: 7px; height: 7px; border-radius: 50%; background: var(--pa-muted); }
+.channelRows i[data-online] { background: var(--pa-green); }
+.channelRows small { overflow-wrap: anywhere; }
+
+.ownerRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--pa-border); }
+.ownerRow > div:first-child { flex: 1 1 132px; display: grid; gap: 3px; min-width: 0; }
+.ownerRow > div:last-child { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.ownerRow[data-stacked] > div { flex: 0 0 100%; }
+.ownerRow strong { font-size: 14px; font-weight: 500; }
+.ownerRow select { width: min(260px, 100%); }
+.ownerRow input[type="time"] { width: 112px; }
+.ownerRow label:has(input[type="checkbox"]) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 9px; border: 1px solid var(--pa-border); border-radius: 9px; font-size: 13px; }
+.ownerRow input[type="checkbox"] { accent-color: var(--pa-accent); }
+.provider { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 9px; background: var(--pa-panel); font-size: 13px; }
+.provider i { width: 7px; height: 7px; border-radius: 50%; background: var(--pa-good, #2e9e5b); }
+
+.phoneBox { display: grid; gap: 12px; padding: 12px 0 14px; border-top: 1px solid var(--pa-border); }
+.phoneHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.phoneHeader > div { display: grid; gap: 3px; }
+.phoneHeader strong { font-size: 14px; font-weight: 600; }
+.qrCard { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px; border: 1px solid var(--pa-border); border-radius: 14px; background: var(--pa-panel); }
+.qrImageWrap { padding: 8px; border-radius: 12px; background: #FFFFFF; border: 1px solid var(--pa-border); line-height: 0; }
+.qrImage { display: block; width: 196px; height: 196px; image-rendering: pixelated; }
+.qrMeta { flex: 1 1 220px; display: grid; gap: 8px; min-width: 0; }
+.qrMeta p { margin: 0; font-size: 13px; line-height: 1.5; }
+.qrCodeRow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.qrCodeText { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; letter-spacing: 0.08em; }
+.qrLanSelect { display: flex; align-items: center; gap: 8px; }
+.qrActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.deviceRows { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.deviceRows li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--pa-panel); }
+.deviceRows strong { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; }
+.deviceRows i { width: 7px; height: 7px; border-radius: 50%; background: var(--pa-muted); }
+.deviceRows i[data-online] { background: var(--pa-green); }
+.remoteHint { margin: 8px 0 0; font-size: 13px; color: var(--pa-green, #2e9e5b); }
+.remoteMetrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; padding: 12px 0; border-top: 1px solid var(--pa-border); }
+.remoteStat { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--pa-border); border-radius: 12px; background: var(--pa-panel); }
+.remoteStat strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.remoteTags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tokenControls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tokenControls input { width: min(100%, 220px); }

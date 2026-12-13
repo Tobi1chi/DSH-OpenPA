@@ -1,0 +1,9 @@
+- insert:
+    - id: pa-ui
+      name: '@pa-ui/dsh'
+      config:
+        dataDir: !!js process.env.PA_DATA_DIR ?? dshHomePath('pa')
+# 界面默认中文；在设置里改过语言的以设置为准。
+- id: locale
+  config:
+    preference: zh

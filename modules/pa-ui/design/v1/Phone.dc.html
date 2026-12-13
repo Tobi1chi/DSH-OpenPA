@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PA 看板 · 手机</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,"PingFang SC","Noto Sans SC",system-ui,sans-serif;color:#1C1D1F;-webkit-font-smoothing:antialiased}
+a{color:#4655D4}a:hover{color:#2F3BA8}
+button{font:inherit;cursor:pointer}
+.btn{height:44px;padding:0 16px;border-radius:11px;border:1px solid #DADAD5;background:#FFFFFF;color:#1C1D1F;font-size:15px}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:500}
+.meta{font-size:12px;color:#6B6F76}
+.sec{margin:0;font-size:13px;font-weight:600;color:#5B5F66}
+.mini{min-width:32px;height:32px;padding:0 8px;border-radius:8px;border:0;background:transparent;color:#6B6F76;font-size:14px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:54px;font-size:11px;color:#6B6F76;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F6F4; display: flex; flex-direction: column; overflow: hidden">
+
+  <!-- 顶部：猫猫和它现在的状态 -->
+  <header style="display: flex; align-items: center; gap: 10px; padding: 16px 16px 10px">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><g shape-rendering="crispEdges"><rect x="4" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="24" y="2" width="4" height="2" fill="{{accent}}"></rect><rect x="4" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="22" y="4" width="6" height="2" fill="{{accent}}"></rect><rect x="4" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="20" y="6" width="8" height="2" fill="{{accent}}"></rect><rect x="4" y="8" width="24" height="2" fill="{{accent}}"></rect><rect x="2" y="10" width="28" height="14" fill="{{accent}}"></rect><rect x="4" y="24" width="24" height="2" fill="{{accent}}"></rect><rect x="6" y="26" width="20" height="2" fill="{{accent}}"></rect><rect x="6" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="24" y="4" width="2" height="2" fill="#F4A6B8"></rect><rect x="8" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="20" y="14" width="4" height="4" fill="#FFFFFF"></rect><rect x="10" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="20" y="16" width="2" height="2" fill="#1C1D1F"></rect><rect x="14" y="20" width="4" height="2" fill="#F4A6B8"></rect></g></svg>
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+      <span style="font-size: 16px; font-weight: 600">猫猫</span>
+      <span role="status" style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #2F3BA8"><span style="width: 6px; height: 6px; border-radius: 3px; background: {{accent}}"></span>在等你 · 后台 2 个在跑</span>
+    </div>
+    <span class="meta" style="margin-left: auto; text-align: right">12/2 周三<br>23:31</span>
+  </header>
+
+  <div style="flex: 1; overflow: hidden; padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px">
+
+    <!-- 组件：等你（一次一件，最急的在前） -->
+    <section aria-label="等你" style="background: #FFFFFF; border: 1px solid #F1D9B5; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <header style="display: flex; align-items: center; gap: 8px">
+        <h2 class="sec" style="color: #7A420C">等你 · {{pos}}/3</h2>
+        <span class="meta">{{cur.meta}}</span>
+        <button class="mini" aria-label="等你 更多操作" style="margin-left: auto">⋯</button>
+      </header>
+      <span style="display: flex; align-items: center; gap: 8px"><span class="pill" style="background: #F7E3C4; color: #7A420C">{{cur.tag}}</span><span class="meta">{{cur.thing}}</span></span>
+      <p style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4">{{cur.title}}</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #4A4D53">{{cur.body}}</p>
+      <div style="display: flex; gap: 8px">
+        <button class="btn" style="flex: 1; background: #1C1D1F; color: #FFFFFF; border-color: #1C1D1F">{{cur.yes}}</button>
+        <button class="btn" style="flex: 1">{{cur.alt}}</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px">
+        <sc-for list="{{dots}}" as="d" hint-placeholder-count="3"><span style="width: {{d.w}}; height: 6px; border-radius: 3px; background: {{d.bg}}"></span></sc-for>
+        <button class="mini" onClick="{{next}}" style="margin-left: auto; color: #4655D4; font-size: 13px">下一件 ›</button>
+      </div>
+    </section>
+
+    <!-- 组件：接下来 -->
+    <section aria-label="接下来" style="background: #FFFFFF; border: 1px solid #E7E7E4; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+      <header style="display: flex; align-items: center; gap: 8px">
+        <h2 class="sec">接下来</h2>
+        <span class="meta">8 小时后</span>
+        <button class="mini" aria-label="接下来 更多操作" style="margin-left: auto">⋯</button>
+      </header>
+      <div style="display: flex; gap: 12px; align-items: baseline"><span style="width: 64px; flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">明 08:00</span><span style="font-size: 15px">晨报 · 猫猫来找你</span></div>
+      <div style="display: flex; gap: 12px; align-items: baseline"><span style="width: 64px; flex: none; font-size: 14px; color: #5B5F66; font-variant-numeric: tabular-nums">明 10:00</span><span style="font-size: 15px; color: #33363B">提醒：续订 ChatGPT Pro</span></div>
+    </section>
+
+    <!-- 两个小组件并排 -->
+    <div style="display: flex; gap: 12px">
+      <a href="Thing.dc.html" aria-label="事件" style="flex: 1; min-width: 0; text-decoration: none; color: inherit; background: #FFFFFF; border: 1px solid #E7E7E4; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+        <span class="sec">事件</span>
+        <span style="font-size: 26px; font-weight: 700; line-height: 1.1">2<span style="font-size: 13px; font-weight: 500; color: #5B5F66"> 件进行中</span></span>
+        <span class="meta">AAIF 报名 · 杭州机票</span>
+      </a>
+      <section aria-label="这周" style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E7E7E4; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <span class="sec">这周</span>
+        <div role="img" aria-label="这周每天经手的事：周一 4 件，周二 6 件，周三 9 件，后面还没到" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px">
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; background: #A3ACEC"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; background: #6D79DE"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; background: {{accent}}"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; border: 1px dashed #D5D5D0; box-sizing: border-box"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; border: 1px dashed #D5D5D0; box-sizing: border-box"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; border: 1px dashed #D5D5D0; box-sizing: border-box"></span>
+          <span style="aspect-ratio: 1 / 1; border-radius: 3px; border: 1px dashed #D5D5D0; box-sizing: border-box"></span>
+        </div>
+        <span class="meta">19 件 · 今天 9 件</span>
+      </section>
+    </div>
+
+    <a href="Main.dc.html" style="align-self: center; font-size: 13px; padding: 6px 12px">完整看板 ›</a>
+  </div>
+
+  <!-- 一句话就能交代给猫猫 -->
+  <form aria-label="跟猫猫说" style="padding: 8px 16px 10px">
+    <div style="display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 6px 0 16px; border-radius: 24px; background: #FFFFFF; border: 1px solid #DADAD5">
+      <label style="flex: 1; min-width: 0"><span style="position: absolute; left: -9999px">跟猫猫说</span><input placeholder="跟猫猫说一句" style="width: 100%; border: 0; outline: none; font: inherit; font-size: 15px; background: transparent"></label>
+      <button type="button" aria-label="按住说话" style="width: 36px; height: 36px; border-radius: 18px; border: 0; background: {{accent}}; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+    </div>
+  </form>
+
+  <nav aria-label="主导航" style="display: flex; border-top: 1px solid #E7E7E4; background: #FBFBFA; padding-bottom: 18px">
+    <a class="tab" href="Main.dc.html" style="color: {{accent}}; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"></rect><rect x="13" y="3" width="8" height="5" rx="2"></rect><rect x="13" y="10" width="8" height="11" rx="2"></rect><rect x="3" y="13" width="8" height="8" rx="2"></rect></svg>看板</a>
+    <a class="tab" href="Chat.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>猫猫</a>
+    <a class="tab" href="Thing.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg>事件</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4655D4","options":["#4655D4","#1F7A6D","#C2571A","#1C1D1F"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { i: 0 };
+
+  renderVals() {
+    const accent = this.props.accent ?? '#4655D4';
+    const WAITING = [
+      { tag: '要发邮件', meta: '5 分钟前', thing: 'AAIF 北京 Meetup 报名', title: '回 AAIF：补上 Luma 报名资料', body: '“我已在 Luma 上补全了个人资料，麻烦再帮忙审核一下报名，谢谢！”', yes: '发吧', alt: '看全文' },
+      { tag: '要你登录', meta: '1 分钟前', thing: '浏览器', title: 'Luma 登录过期了', body: '浏览器停在登录页。登好后接着填公司和职位。', yes: '接管浏览器', alt: '我自己填' },
+      { tag: '要你选', meta: '2 小时前', thing: '订周五去杭州的机票', title: '周五去杭州，选哪班？', body: 'CA1702 18:40 ¥760 / MU5137 20:10 ¥690', yes: 'CA1702', alt: 'MU5137' }
+    ];
+    const i = this.state.i;
+    return {
+      accent,
+      cur: WAITING[i],
+      pos: i + 1,
+      dots: WAITING.map((_, k) => ({ w: k === i ? '18px' : '6px', bg: k === i ? '#7A420C' : '#E6D3B6' })),
+      next: () => this.setState({ i: (this.state.i + 1) % WAITING.length })
+    };
+  }
+}
+</script>
+</body>
+</html>

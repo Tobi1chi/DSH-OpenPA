@@ -1,0 +1,83 @@
+:root {
+  --pa-accent: #4655D4;
+  --pa-font: Inter, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --pa-paper: light-dark(#FFFFFF, #202124);
+  --pa-panel: light-dark(#F6F6F4, #17181A);
+  --pa-ink: light-dark(#1C1D1F, #F0F0F1);
+  --pa-secondary: light-dark(#5B5F66, #C0C2C9);
+  --pa-muted: light-dark(#6B6F76, #A9ADB6);
+  --pa-border: light-dark(#E7E7E4, #36383D);
+  --pa-control-border: light-dark(#DADAD5, #44464B);
+  --pa-accent-ink: light-dark(color-mix(in srgb, var(--pa-accent), #111 22%), color-mix(in srgb, var(--pa-accent), #FFF 60%));
+  --pa-tint: color-mix(in srgb, var(--pa-accent) 8%, var(--pa-paper));
+  --pa-green: light-dark(#2E9E5B, #62C387);
+  --pa-danger: light-dark(#A3361B, #FF9B86);
+  --pa-wait-border: light-dark(#F1D9B5, #634A2F);
+  --pa-wait-panel: light-dark(#FFFBF4, #2C241C);
+  --pa-wait-tag: light-dark(#F7E3C4, #514028);
+  --pa-wait-ink: light-dark(#7A420C, #FFD39C);
+}
+
+[data-pa-avatar] { display: block; flex: none; image-rendering: pixelated; object-fit: contain; }
+.pa-btn, .pa-mini, .pa-link, .pa-field, .pa-segment button { box-sizing: border-box; font: inherit; }
+.pa-btn, .pa-mini { min-height: 36px; padding: 0 14px; border: 1px solid var(--pa-control-border); border-radius: 9px; background: var(--pa-paper); color: var(--pa-ink); font-size: 13px; cursor: pointer; }
+a.pa-btn { display: inline-flex; align-items: center; text-decoration: none; }
+.pa-mini { min-width: 28px; min-height: 28px; padding: 0 8px; border-radius: 7px; border-color: var(--pa-border); color: var(--pa-secondary); font-size: 12px; }
+.pa-btn[data-primary] { background: var(--pa-ink); color: var(--pa-paper); border-color: var(--pa-ink); }
+:is(.pa-btn:not([data-primary]), .pa-mini):hover:not(:disabled) { background: var(--pa-panel); }
+:is(.pa-btn, .pa-mini, .pa-segment button):disabled { opacity: .5; cursor: default; }
+.pa-link { align-self: start; border: 0; background: none; padding: 0; color: var(--pa-accent-ink); font-size: 13px; cursor: pointer; }
+.pa-link:hover { text-decoration: underline; }
+.pa-meta { font-size: 12px; color: var(--pa-muted); font-variant-numeric: tabular-nums; }
+.pa-error { margin: 0 0 6px; color: var(--pa-danger); font-size: 13px; }
+.pa-field { max-width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--pa-control-border); border-radius: 9px; background: var(--pa-paper); color: var(--pa-ink); font-size: 14px; }
+.pa-segment { display: inline-flex; padding: 3px; background: var(--pa-panel); border-radius: 10px; }
+.pa-segment button { min-height: 26px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--pa-secondary); font-size: 13px; cursor: pointer; }
+.pa-segment button[aria-pressed='true'] { background: var(--pa-paper); color: var(--pa-ink); font-weight: 600; box-shadow: 0 1px 2px #0002; }
+:is(.pa-btn, .pa-mini, .pa-link, .pa-field, .pa-segment button):focus-visible { outline: 2px solid var(--pa-accent-ink); outline-offset: 2px; }
+
+:root[data-pa-ui='pa'] {
+  --dsw-alias-state-business-primary: var(--pa-accent-ink);
+  --dsw-focus-ring-color: var(--pa-accent-ink);
+}
+:root[data-pa-ui='pa'] nav:has(+ * > [data-slot='sidebar.workspaces']) { display: none; }
+:root[data-pa-ui='pa'] button:has([data-slot='sidebar.brand.name']) { visibility: hidden; pointer-events: none; }
+:root[data-pa-ui='pa'] button:has([data-slot='sidebar.brand.name']) > * { visibility: visible; }
+:root[data-pa-ui='pa'] [data-slot='sidebar'] { --dsw-specific-sidebar-fill: var(--pa-panel); }
+:root[data-pa-ui='pa'] [data-slot='sidebar.brand.mark']:not([data-sidebar-toggle] *) { display: none; }
+:root[data-pa-ui='pa'] [data-slot='sidebar'] :is(
+  :has(> [data-slot='sidebar.brand.name']),
+  :has(> * > [data-slot='sidebar.brand.name'])
+) { height: auto; min-height: 36px; }
+
+@media (width < 760px) {
+  :root[data-pa-ui='pa']:has(:is([data-pa-board], [data-pa-events])) :is(body, #root) { height: auto; }
+  :root[data-pa-ui='pa'] [data-slot='root'] > :has(> [data-shell-bottom]):has(:is([data-pa-board], [data-pa-events])) {
+    height: auto; min-height: 100dvh; overflow: visible;
+  }
+  :root[data-pa-ui='pa'] [data-global-panel]:has([data-pa-page]) { padding-top: 0; }
+  :root[data-pa-ui='pa'] [data-slot='root'] > * > :has(> [data-global-panel] [data-pa-page]) { overflow: visible; }
+}
+
+@media (width >= 760px) {
+  :root[data-pa-ui='pa'] [data-slot='root'] > :has(> [data-shell-bottom]) { height: 100dvh; overflow: hidden; }
+  :root[data-pa-ui='pa'] [data-sidebar-scrollport] { overscroll-behavior-y: contain; }
+}
+/* 对话列：气泡之间拉开，过程行贴近 */
+:root[data-pa-ui='pa'] [data-chat-flow-kind='pa-say'] { --dsh-chat-flow-gap: 10px; }
+:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] { --dsh-chat-flow-gap: 10px !important; }
+:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] + * { --dsh-chat-flow-gap: 6px !important; }
+:root[data-pa-ui='pa'] [data-chat-flow-kind='user'],
+:root[data-pa-ui='pa'] [data-chat-flow-kind='steering'] { --dsh-chat-flow-gap: 16px; }
+
+/* 轮次、token、上下文这些读数只对编程有用 */
+:root[data-pa-ui='pa'] [data-composer-dock] { visibility: hidden; height: 12px; min-height: 0; overflow: hidden; padding-block: 0; }
+
+/* 右侧栏只留文件预览这类，不从这里开终端和工作区文件 */
+:root[data-pa-ui='pa'] [data-dockkit-add-tab] { display: none; }
+
+@media (width < 760px) {
+  :root[data-pa-ui='pa']:not([data-windows-titlebar]):not([data-platform='darwin']) body > :has(> [data-shortcut-modal='settings']) {
+    position: fixed; inset: 0; height: 100dvh;
+  }
+}
