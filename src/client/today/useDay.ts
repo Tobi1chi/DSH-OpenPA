@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { act, readDay, watchDay } from '../api.ts'
+import { setSourceLabels } from '../ui/sources.ts'
 import type { Action, DaySnapshot } from '../../shared/types.ts'
 
 /** 没有变化通知的数据（通道状态）靠这个间隔刷新，也让「现在」线往前走。 */
@@ -33,6 +34,7 @@ export function useDay(date: string | undefined): Day {
     try {
       const next = await readDay(requested)
       if (mine !== ticket.current || requested !== currentDate.current || writes.current > 0) return
+      if (next.sources) setSourceLabels(Object.fromEntries(next.sources.map(source => [source.id, source.label])))
       setData(next)
       setError(null)
     } catch (e) {

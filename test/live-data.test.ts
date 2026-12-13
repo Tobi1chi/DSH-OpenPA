@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { activityHeat, heatLevel } from '../src/client/board/activity.ts'
-import { readCardMail } from '../src/node/cardReferences.ts'
+import { readCardMail, readCardSource, readSenseSources, sourceLabelMap } from '../src/node/cardReferences.ts'
 import { proxyOrigin } from '../src/node/browser.ts'
 import { viewOnlyRfb } from '../src/node/rfb.ts'
 
@@ -27,6 +27,37 @@ test('事件邮件仅允许读取关联邮件及关联 thread 内的邮件', () 
   assert.deepEqual(calls, [reference])
   assert.equal(readCardMail(source, card, reference, 16_000, 'mail:305')?.[0]?.text, '下半页')
   assert.deepEqual(calls, [reference, reference, 'mail:305'])
+})
+
+test('通用感知来源仅允许读取卡片已关联的 ref，并按状态判断可读性', async () => {
+  const card = { id: 'T-2', goal: '跟进 PR', status: '进行中', refs: ['github:pr-42'] }
+  const calls: string[] = []
+  const sense = {
+    async list() {
+      return [
+        { id: 'github', label: 'GitHub', status: 'connected', capabilities: { read: true } },
+        { id: 'glasses', label: '眼镜智记', status: 'failed', capabilities: { read: true } },
+        { id: 'pushonly', label: '仅推送', status: 'connected', capabilities: { read: false } },
+      ]
+    },
+    async read(ref: string) {
+      calls.push(ref)
+      return { items: [{ ref, at: '2026-12-06T12:00:00Z', kind: 'pr', title: '修复 bug', text: 'PR 正文' }] }
+    },
+  }
+  const sources = await readSenseSources(sense)
+  assert.deepEqual(sources, [
+    { id: 'github', label: 'GitHub', readable: true },
+    { id: 'glasses', label: '眼镜智记', readable: false },
+    { id: 'pushonly', label: '仅推送', readable: false },
+  ])
+  assert.deepEqual(sourceLabelMap(sources), { github: 'GitHub', glasses: '眼镜智记', pushonly: '仅推送' })
+  assert.equal(await readCardSource(sense, card, 'github:pr-99'), undefined)
+  assert.equal(await readCardSource(sense, card, 'plain-ref'), undefined)
+  assert.deepEqual(calls, [])
+  const items = await readCardSource(sense, card, 'github:pr-42')
+  assert.equal(items?.[0]?.title, '修复 bug')
+  assert.deepEqual(calls, ['github:pr-42'])
 })
 
 test('noVNC 只读通道允许 RFB 读取请求并拦截键盘、指针和独占连接', () => {

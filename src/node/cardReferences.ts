@@ -1,10 +1,15 @@
 import { agendaRef, cardRefs, mailRef } from '../shared/cardRefs.ts'
 import { dateOf, isDate } from '../shared/time.ts'
-import type { Card, CardMail, MailSummary, PaAgenda } from '../shared/types.ts'
+import type { Card, CardMail, CardSourceItem, MailSummary, PaAgenda, SenseSourceInfo } from '../shared/types.ts'
 
 export interface MailSource {
   read(query: { id: string; maxChars: number; offset?: number }): { messages: CardMail[] }
   search?(query: { limit: number; folder: 'inbox' }): MailSummary[]
+}
+
+export interface SenseSource {
+  list?(): Promise<Array<{ id: string; label: string; status: string; capabilities?: { read?: boolean } }>>
+  read?(ref: string, around?: number): Promise<{ items: CardSourceItem[] }>
 }
 
 export function resolveCardRefs(card: Card, agenda: PaAgenda | undefined, timeZone: string): Card {
@@ -32,4 +37,30 @@ export function readCardMail(mail: MailSource, card: Card | undefined, ref: stri
   return page.map(
     ({ id, subject, from, date, text, webUrl, nextOffset }) => ({ id, subject, from, date, text, webUrl, nextOffset }),
   )
+}
+
+export async function readSenseSources(sense: SenseSource | undefined): Promise<SenseSourceInfo[] | null> {
+  if (!sense?.list) return null
+  try {
+    const entries = await sense.list()
+    return entries.map(({ id, label, status, capabilities }) => ({
+      id,
+      label: label || id,
+      readable: Boolean(capabilities?.read && status !== 'failed' && status !== 'needs-config'),
+    }))
+  } catch (error) {
+    console.warn('[pa-ui]', error)
+    return null
+  }
+}
+
+export function sourceLabelMap(sources: readonly SenseSourceInfo[] | null | undefined): Record<string, string> {
+  if (!sources?.length) return {}
+  return Object.fromEntries(sources.map(source => [source.id, source.label]))
+}
+
+export async function readCardSource(sense: SenseSource, card: Card | undefined, ref: string): Promise<CardSourceItem[] | undefined> {
+  if (!sense.read || !card || !ref || !ref.includes(':') || !cardRefs(card).some(item => item.ref === ref)) return
+  const result = await sense.read(ref, 0)
+  return result?.items?.length ? result.items : undefined
 }

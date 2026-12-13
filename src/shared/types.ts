@@ -64,6 +64,8 @@ export interface ActivityItem { id: string; at: number; title: string; source: s
 export interface DigestItem { id: string; title: string; source: string; refs: string[] }
 export interface SurfacingCause { cause: 'notify' | 'reminder' | 'morning'; reason: string; causeMessageId: string }
 export interface CardMail { id: string; subject: string; date: string; text: string; from: { name?: string; address: string }; webUrl?: string; nextOffset?: number }
+export interface CardSourceItem { ref: string; at: string; kind: string; text: string; title?: string; meta?: Record<string, unknown> }
+export interface SenseSourceInfo { id: string; label: string; readable: boolean }
 export interface MailSummary { id: string; subject: string; date: string; excerpt: string; from: { name?: string; address: string } }
 export interface BrowserStatus { running: boolean; url?: string; title?: string; step?: number; active: boolean; waiting: boolean; paused: boolean; takenOver: boolean; previewImage?: string }
 export type BrowserAction = 'pause' | 'resume' | 'takeOver' | 'handBack'
@@ -79,7 +81,7 @@ export interface ChannelStatus {
   lastOutboundAt?: number
 }
 
-export interface Bootstrap { sessionId: string; cwd: string; timeZone: string; identity: Identity }
+export interface Bootstrap { sessionId: string; cwd: string; timeZone: string; identity: Identity; sourceLabels?: Record<string, string> }
 export interface AgendaDay { date: string; events: AgendaEvent[] | null }
 
 export interface DaySnapshot {
@@ -94,6 +96,7 @@ export interface DaySnapshot {
   closedCards?: Card[] | null
   reminders: Reminder[] | null
   channels: ChannelStatus[] | null
+  sources?: SenseSourceInfo[] | null
   mailReadable?: boolean
   activity?: Record<string, number> | null
   recent?: ActivityItem[] | null

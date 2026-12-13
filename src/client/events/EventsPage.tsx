@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agendaRef, cardRefs, mailRef } from '../../shared/cardRefs.ts'
-import type { Card } from '../../shared/types.ts'
+import type { Card, SenseSourceInfo } from '../../shared/types.ts'
 import { readCard } from '../api.ts'
 import { usePhone } from '../board/Phone.tsx'
 import type { PaController, UsePa } from '../mode.ts'
@@ -11,6 +11,7 @@ import { BROWSER_VIEW, useBrowser } from '../ui/Browser.tsx'
 import { sourceName } from '../ui/sources.ts'
 import { CardBadge, CardFacts } from './CardFacts.tsx'
 import { MailDrawer } from './MailDrawer.tsx'
+import { SourceDrawer } from './SourceDrawer.tsx'
 import { cardPrompt, groupCards, isClosed } from './cards.ts'
 import css from './events.module.css'
 
@@ -57,7 +58,7 @@ export function EventsPage({ controller, usePa }: { controller: PaController; us
       {(!phone || showingDetail) && <article className={css.detail} ref={detail} aria-label="事件详情">
         {showingDetail && <button type="button" className={`pa-link ${css.back}`} onClick={() => { controller.selectEvent() }}>‹ 返回事件</button>}
         {selected ? <CardDetail key={selected.id} card={selected} context={context} controller={controller}
-          mailReadable={Boolean(data?.mailReadable)} ready={phase === 'ready'} />
+          mailReadable={Boolean(data?.mailReadable)} sources={data?.sources} ready={phase === 'ready'} />
           : <p className="pa-meta">{record?.id === selectedId && record?.error ? record.error : loading || selectedId ? '加载中' : '暂无事件'}</p>}
       </article>}
     </div>
@@ -87,11 +88,12 @@ function CardGroup({ title, cards, selected, context, controller, empty }: {
   </section>
 }
 
-function CardDetail({ card, context, controller, mailReadable, ready }: {
-  card: Card; context: CardDisplay; controller: PaController; mailReadable: boolean; ready: boolean
+function CardDetail({ card, context, controller, mailReadable, sources, ready }: {
+  card: Card; context: CardDisplay; controller: PaController; mailReadable: boolean; sources?: readonly SenseSourceInfo[] | null; ready: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const [mail, setMail] = useState<string>()
+  const [sourceRef, setSourceRef] = useState<string>()
   const { data: browser } = useBrowser()
   const history = [...card.history ?? []].sort((a, b) => b.createdAt - a.createdAt)
   const refs = cardRefs(card)
@@ -137,10 +139,22 @@ function CardDetail({ card, context, controller, mailReadable, ready }: {
             {watching ? '看浏览器' : `网页 · ${title || url.hostname}`}
           </a>
         }
+        const sep = ref.indexOf(':')
+        if (sep > 0) {
+          const prefix = ref.slice(0, sep)
+          const matched = sources?.find(source => source.id === prefix)
+          const prefixLabel = matched?.label ?? sourceName(prefix, context.agentName)
+          const label = prefixLabel !== prefix ? `${prefixLabel} · ${title || ref}` : title || ref
+          if (matched?.readable) {
+            return <button type="button" key={ref} className="pa-btn" onClick={() => { setSourceRef(ref) }}>{label}</button>
+          }
+          return <span key={ref} className={css.refLabel}>{label}</span>
+        }
         return <span key={ref} className={css.refLabel}>{title || ref}</span>
       })}</div>
     </section>}
     {mail && <MailDrawer key={mail} cardId={card.id} reference={mail} zone={context.zone} now={context.now} close={() => { setMail(undefined) }} />}
+    {sourceRef && <SourceDrawer key={sourceRef} cardId={card.id} reference={sourceRef} agentName={context.agentName} zone={context.zone} now={context.now} close={() => { setSourceRef(undefined) }} />}
     <CardReply card={card} controller={controller} ready={ready} agentName={context.agentName} />
   </div>
 }

@@ -37,3 +37,9 @@ export const PauseIcon = ({ size = 16 }: { size?: number }) => (
 export const PlayIcon = ({ size = 16 }: { size?: number }) => (
   <Svg size={size}><path d="M5.5 3.5v9l7-4.5-7-4.5Z" /></Svg>
 )
+export const VoiceIcon = ({ size = 16 }: { size?: number }) => (
+  <Svg size={size}><rect x="6" y="2" width="4" height="7" rx="2" /><path d="M4 8.5a4 4 0 0 0 8 0M8 12.5v2M5.5 14.5h5" /></Svg>
+)
+export const RemoteIcon = ({ size = 16 }: { size?: number }) => (
+  <Svg size={size}><rect x="2.5" y="2.5" width="6.5" height="11" rx="1.4" /><path d="M5.75 11.2h.01" strokeWidth="1.8" /><path d="M11 6.2a2.6 2.6 0 0 1 0 3.6M12.8 4.4a5.1 5.1 0 0 1 0 7.2" /></Svg>
+)
