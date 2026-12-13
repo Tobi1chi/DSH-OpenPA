@@ -1,0 +1,5 @@
+
+> pa-agentmsg@0.1.0 typecheck
+> tsc -p .
+
+tc 0
