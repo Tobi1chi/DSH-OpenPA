@@ -62,6 +62,7 @@
 
 - id: pa-agentmsg
   config:
+    heartbeatMinutes: 10
     cwd: !!js process.env.PA_WORKSPACE
     timeZone: Asia/Shanghai
     limits:

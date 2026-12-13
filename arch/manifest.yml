@@ -8,8 +8,8 @@ title: 一个和用户共生的系统
 
 # 阶段按共生闭环排序。
 stages:
-  - { id: stage_sense, label: 感知, purpose: 把聊天、邮件、日程里的新内容接进来，变成事件发到总线。 }
-  - { id: stage_attention, label: 注意力, purpose: 系统自己发现的事都先到这里，由它决定现在说、留到晨报还是不说。 }
+  - { id: stage_sense, label: 感知, purpose: 连接器提供只读查询和事件推送。桌面感知按需启用，主 PA 可查状态和变化明细。 }
+  - { id: stage_attention, label: 注意力, purpose: 筛选常规外部消息，判断现在说、留到晨报还是不说。主 PA 可另设结构化订阅。 }
   - { id: stage_interaction, label: 交互, purpose: 只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。 }
   - { id: stage_digest, label: 整理, purpose: 夜里读当天的日志，写长期记忆，记下用户有没有理会昨天的提醒，把要跟进的事交给注意力中枢。 }
   - { id: stage_act, label: 执行与把关, purpose: 替用户上网页办事；外部内容进入上下文前先经过审查，对外动作按用户的开关先问用户。 }
@@ -30,7 +30,7 @@ plugins:
     id: pa_sense
     stage: 感知
     label: 来源接入
-    purpose: 把各个来源接成连接器，新内容转成 sense.<来源>.<种类> 事件推上总线，并给助理一套通用的列、搜、读工具。
+    purpose: 连接器声明可观测状态和事件。网关提供列、搜、读工具，把 sense.<来源>.<种类> 事件逐条送往总线，另给心跳提供状态与聚合变化。
   pa-mail:
     id: pa_mail
     stage: 感知
@@ -47,7 +47,7 @@ plugins:
     id: pa_agentmsg
     stage: 底座
     label: 消息总线
-    purpose: 常驻助理之间的消息、话题和现状卡，外部事件的订阅与唤醒，定时提醒（watch），发给用户的消息，主动提醒及用户反应的记录。消息先落库再唤醒助理，处理完才算送达。
+    purpose: 管理消息、话题、现状卡、主动提醒及反应。watch 支持定时、话题和事件，结构化订阅在聚合前逐条匹配。消息先落库再唤醒，处理完才算送达。
   pa-imgateway:
     id: pa_imgateway
     stage: 交互
@@ -97,12 +97,12 @@ agents:
     id: agent_main
     stage: 交互
     label: 主 PA
-    purpose: 唯一对用户说话的助理。回用户的话、办用户交代的事、写晨报；别的助理要告诉用户的事交给它说。
+    purpose: 处理用户交办、晨报和主动联系。空闲心跳查看状态与变化摘要，按需查原文或设置 watch。被唤醒后自行决定是否行动和联系用户。
   info:
     id: agent_info
     stage: 注意力
     label: 注意力中枢
-    purpose: 系统自己收集到的东西都先到这里：判断现在说、攒进晨报还是不说；跟进用户的承诺，设 PA 自己的提醒。不直接对用户说话。
+    purpose: 筛选常规外部消息，判断现在说、攒进晨报还是不说。跟进用户的承诺，设置复查提醒。需要联系用户时交给主 PA。
   dream:
     id: agent_dream
     stage: 整理
@@ -140,9 +140,11 @@ edges:
   - { from: pa_imgateway, to: user, contract: 主 PA 的回复、主动提醒、晨报, kind: feedback }
   - { from: pa_shell, to: agent_dream, contract: 每晚开整理会话，一直跑到结束 }
   - { from: agent_info, to: agent_main, contract: 用 send 转交要告诉用户的事 }
+  - { from: pa_agentmsg, to: agent_main, contract: 连续空闲后的心跳，或显式 watch 命中的事件和订阅备注 }
 
 # 规划了但还没做的能力，放在储备区。
 reserve:
+  - { id: semantic_watch, stage: 底座, label: 语义订阅, spec: 二期为同一 watch 接口增加自然语言条件。沿用订阅生命周期和唤醒路径，匹配方式待定。 }
   - { id: web_watch, stage: 感知, label: 网页监控, spec: 不用大模型轮询网页，只有实质变化才唤醒注意力中枢。 }
   - { id: rayneo_glasses, stage: 感知, label: 眼镜（OpenRayneo）, spec: 既是感知来源（全天智记），也是交互方式（屏幕一行字、耳边一句话）。 }
   - { id: mobile_app, stage: 交互, label: 手机 App, spec: 原生推送、审批卡片与受控的手机数据采集。 }
