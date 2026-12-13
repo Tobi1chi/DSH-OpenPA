@@ -14,8 +14,9 @@ import { avatars } from './avatar.ts'
 import { applyAction, readAgendaDays, readDay, type Services } from './day.ts'
 import { installIdentity, preferenceFields, readPreferences } from './identity.ts'
 import { installExtensionSkill } from './skill.ts'
-import { installBrowser, type BrowserService } from './browser.ts'
+import { installBrowser, type BrowserRemote, type BrowserService } from './browser.ts'
 import { readCardMail, readCardSource, readSenseSources, resolveCardRefs, sourceLabelMap, type MailSource, type SenseSource } from './cardReferences.ts'
+import { mutateRemoteConfig, readRemoteSnapshot, type PaRemoteServiceLike } from './remote.ts'
 import { defaultVoiceDataDir, mutateVoiceHotword, readVoiceSnapshot, type PaVoiceService } from './voice.ts'
 
 export const name = 'pa-ui'
@@ -98,6 +99,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   installBrowser(ctx, {
     browser: () => ctx.get('paBrowser') as BrowserService | undefined,
+    remote: () => ctx.get('paRemote') as BrowserRemote | undefined,
     target: config.browserProxyTarget, agentName: () => identity().agentName, authenticate, body, json,
   })
 
@@ -164,6 +166,81 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     json(res, 200, await mutateVoiceHotword(voiceDataDir, payload))
   })
 
+  const remoteDataDir = resolve(dataDir, 'pa-remote')
+  const remoteService = () => ctx.get('paRemote') as PaRemoteServiceLike | undefined
+  route('/pa-ui/remote', 'GET', async (_req, res) => {
+    json(res, 200, await readRemoteSnapshot(remoteDataDir, remoteService()))
+  })
+  route('/pa-ui/remote/config', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+    const payload = await body(req) as Record<string, unknown>
+    json(res, 200, await mutateRemoteConfig(remoteDataDir, payload, remoteService()))
+  })
+  route('/pa-ui/remote/pair', 'POST', async (req, res) => {
+    const svc = remoteService()
+    if (!svc) return json(res, 503, { error: '未加载 pa-remote 插件' })
+    const payload = req.headers['content-type']?.startsWith('application/json')
+      ? await body(req) as { lanUrl?: unknown }
+      : {}
+    json(res, 200, await svc.createPairSession({ lanUrl: typeof payload.lanUrl === 'string' ? payload.lanUrl : undefined }))
+  })
+  route('/pa-ui/remote/devices/revoke', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+    const svc = remoteService()
+    if (!svc) return json(res, 503, { error: '未加载 pa-remote 插件' })
+    const payload = await body(req) as { deviceId?: unknown }
+    if (typeof payload.deviceId !== 'string' || !payload.deviceId.trim()) return json(res, 400, { error: '缺少 deviceId' })
+    json(res, 200, await svc.revokeDevice(payload.deviceId.trim()))
+  })
+  route('/pa-ui/remote/browser/lease', 'DELETE', async (req, res) => {
+    const svc = remoteService()
+    if (!svc) return json(res, 503, { error: '未加载 pa-remote 插件' })
+    const payload = req.headers['content-type']?.startsWith('application/json')
+      ? await body(req) as { leaseToken?: unknown; taskId?: unknown; reason?: unknown }
+      : {}
+    json(res, 200, await svc.revokeBrowserLease({
+      leaseToken: typeof payload.leaseToken === 'string' ? payload.leaseToken : undefined,
+      taskId: typeof payload.taskId === 'string' ? payload.taskId : undefined,
+      reason: typeof payload.reason === 'string' ? payload.reason : 'desktop-revoked',
+    }))
+  })
+  route('/pa-ui/remote/rtc/offer', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+    const svc = remoteService()
+    if (!svc?.rtcOffer) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
+    const payload = await body(req) as Record<string, unknown>
+    if (typeof payload.sdp !== 'string' || !payload.sdp.trim()) return json(res, 400, { error: '缺少 SDP offer' })
+    json(res, 200, await svc.rtcOffer({
+      sessionId: typeof payload.sessionId === 'string' ? payload.sessionId : undefined,
+      deviceId: typeof payload.deviceId === 'string' ? payload.deviceId : 'web-desktop',
+      kind: typeof payload.kind === 'string' ? payload.kind : 'probe',
+      sdp: payload.sdp,
+      taskId: typeof payload.taskId === 'string' ? payload.taskId : undefined,
+      windowId: typeof payload.windowId === 'string' ? payload.windowId : undefined,
+      resumeToken: typeof payload.resumeToken === 'string' ? payload.resumeToken : undefined,
+    }))
+  })
+  route('/pa-ui/remote/rtc/ice', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+    const svc = remoteService()
+    if (!svc?.rtcIce) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
+    const payload = await body(req) as Record<string, unknown>
+    if (typeof payload.sessionId !== 'string' || typeof payload.candidate !== 'string') return json(res, 400, { error: '缺少 sessionId 或 candidate' })
+    json(res, 200, await svc.rtcIce({
+      sessionId: payload.sessionId,
+      candidate: payload.candidate,
+      sdpMid: typeof payload.sdpMid === 'string' ? payload.sdpMid : undefined,
+      sdpMLineIndex: typeof payload.sdpMLineIndex === 'number' ? payload.sdpMLineIndex : undefined,
+    }))
+  })
+  route('/pa-ui/remote/rtc/session', 'DELETE', async (req, res) => {
+    const svc = remoteService()
+    if (!svc?.rtcClose) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
+    const payload = req.headers['content-type']?.startsWith('application/json') ? await body(req) as { sessionId?: unknown } : {}
+    if (typeof payload.sessionId !== 'string' || !payload.sessionId.trim()) return json(res, 400, { error: '缺少 sessionId' })
+    json(res, 200, await svc.rtcClose(payload.sessionId.trim()))
+  })
+
   route('/pa-ui/surfacing', 'GET', (req, res) => {
     const callId = new URL(req.url ?? '/', 'http://x').searchParams.get('call') ?? ''
     const record = services.bus()?.surfacingForCall?.(callId)
@@ -213,6 +290,24 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     for (const res of streams) sendIdentity(res, current)
   }
   ctx.on('loader/volatile-update', notifyIdentity)
+  ctx.provide('paMobileIdentity', {
+    read: () => ({
+      name: identity().agentName,
+      avatarUrl: avatar.files.idle ? avatar.files.idle.replace('/pa-ui/avatar', '/pa-app/mobile/avatar') : null,
+    }),
+    rename: async (agentName: string) => {
+      const loader = ctx.get('loader')
+      const entryId = loader?.locate(ctx.fiber)
+      if (!loader || !entryId) throw new Error('无法保存助理名称')
+      const previous = loader.resolve(entryId).options.config as Record<string, unknown> | undefined
+      await loader.update(entryId, { config: { ...previous, agentName } })
+    },
+    avatar: () => avatar.read('idle'),
+    upload: async (bytes: Buffer) => {
+      await avatar.upload('idle', bytes)
+      notifyIdentity()
+    },
+  })
   let pending: NodeJS.Timeout | undefined
   const notify = () => {
     pending ??= setTimeout(() => {

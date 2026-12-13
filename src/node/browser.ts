@@ -14,6 +14,14 @@ export interface BrowserService {
   control(action: BrowserAction): Promise<{ paused: boolean; takenOver: boolean }>
 }
 
+export interface BrowserRemote {
+  authenticates(deviceId: string, token: string): boolean
+  reserveBrowserTakeover(deviceId: string, noiseSessionId: string, leaseToken: string): boolean
+  armBrowserTakeover(leaseToken: string): void
+  hasBrowserTakeover(leaseToken: string): Promise<boolean>
+  releaseBrowserTakeover(leaseToken: string): Promise<void>
+}
+
 const path = '/pa-ui/browser'
 const wsPath = path + '/websockify'
 const methods = new Set(['pause', 'resume', 'takeOver', 'handBack'])
@@ -27,6 +35,7 @@ export function proxyOrigin(viewUrl: string): URL {
 
 export function installBrowser(ctx: Context, options: {
   browser(): BrowserService | undefined
+  remote?(): BrowserRemote | undefined
   target?: string
   agentName(): string
   authenticate(req: IncomingMessage): number | undefined
@@ -36,18 +45,36 @@ export function installBrowser(ctx: Context, options: {
   const { browser, authenticate, json } = options
   const upstream = (service: BrowserService) => proxyOrigin(options.target || service.viewUrl)
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 })
-  type Control = { token: string; service: BrowserService; socket?: WebSocket; timer?: NodeJS.Timeout }
+  type Control = {
+    token: string; service: BrowserService; socket?: WebSocket; timer?: NodeJS.Timeout
+    remote?: { service: BrowserRemote; deviceId: string; sessionId: string }
+    reconciling?: Promise<void>
+    releasing?: ReturnType<BrowserService['control']>
+  }
   let control: Control | undefined
 
-  const handBack = async (lease: Control) => {
-    if (lease !== control) return
-    control = undefined
-    clearTimeout(lease.timer)
+  const handBack = (lease: Control) => {
+    if (lease !== control) return Promise.resolve({ paused: false, takenOver: false })
+    if (lease.releasing) return lease.releasing
     lease.socket?.terminate()
-    return lease.service.control('handBack')
+    lease.releasing = (async () => {
+      await lease.remote?.service.releaseBrowserTakeover(lease.token)
+      const result = await lease.service.control('handBack')
+      clearInterval(lease.timer)
+      control = undefined
+      return result
+    })().finally(() => { lease.releasing = undefined })
+    return lease.releasing
   }
 
   const expire = (lease: Control) => { void handBack(lease).catch(() => {}) }
+  const reconcile = (lease: Control): Promise<void> => {
+    if (!lease.remote || !lease.timer || lease !== control) return Promise.resolve()
+    const remote = lease.remote.service
+    return lease.reconciling ??= (async () => {
+      if (!await remote.hasBrowserTakeover(lease.token)) await handBack(lease)
+    })().finally(() => { lease.reconciling = undefined })
+  }
   const files = (res: ServerResponse, service: BrowserService, pathname: string) => {
     if (!pathname.startsWith(path + '/assets/')) return json(res, 404, { error: '页面不存在' })
     const name = pathname.slice(path.length + '/assets/'.length)
@@ -64,30 +91,59 @@ export function installBrowser(ctx: Context, options: {
     const http = ctx.webServer.register({
       kind: 'prefix', path,
       async handler(req, res) {
-        const rejected = authenticate(req)
+        const url = new URL(req.url ?? '/', 'http://local')
+        const isControl = url.pathname === path + '/control' && req.method === 'POST'
+        const deviceId = isControl ? req.headers['x-pa-remote-device'] : undefined
+        let mobile: Control['remote']
+        if (deviceId !== undefined) {
+          const remote = options.remote?.()
+          const sessionId = req.headers['x-pa-remote-session']
+          const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1]
+          if (!remote || typeof deviceId !== 'string' || typeof sessionId !== 'string' || !sessionId ||
+              !bearer || !remote.authenticates(deviceId, bearer)) return json(res, 401, {})
+          mobile = { service: remote, deviceId, sessionId }
+        }
+        const rejected = mobile ? undefined : authenticate(req)
         if (rejected) { res.statusCode = rejected; res.end(); return }
         const service = browser()
         if (!service) return json(res, 404, { error: '浏览器还没接上' })
-        const url = new URL(req.url ?? '/', 'http://local')
         res.setHeader('X-Content-Type-Options', 'nosniff')
         res.setHeader('Cache-Control', 'no-store')
         res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-        if (url.pathname === path + '/control' && req.method === 'POST') {
+        if (isControl) {
           if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, { error: '需要 application/json' })
           const { action, token } = await options.body(req) as { action: BrowserAction; token?: string }
           if (!methods.has(action)) return json(res, 400, { error: '不认识的操作' })
           if (action === 'handBack') {
-            if (!control || token !== control.token) return json(res, 409, { error: '当前标签页没有接管' })
+            if (!control || token !== control.token || control.remote?.deviceId !== mobile?.deviceId ||
+                control.remote?.sessionId !== mobile?.sessionId) return json(res, 409, { error: '当前连接没有接管' })
             return json(res, 200, await handBack(control))
+          }
+          if (control) {
+            try { await reconcile(control) }
+            catch { return json(res, 503, { error: '暂时无法确认浏览器接管状态' }) }
           }
           if (control) return json(res, 409, { error: '浏览器正在被接管' })
           if (action === 'takeOver') {
-            const lease: Control = control = { token: randomUUID(), service }
+            const lease: Control = control = { token: randomUUID(), service, remote: mobile }
             try {
+              if (mobile && (!mobile.service.reserveBrowserTakeover(mobile.deviceId, mobile.sessionId, lease.token) ||
+                  !await mobile.service.hasBrowserTakeover(lease.token))) {
+                await mobile.service.releaseBrowserTakeover(lease.token)
+                control = undefined
+                return json(res, 503, { error: '手机远程连接已断开' })
+              }
               const result = await service.control(action)
               if (!result.takenOver || control !== lease) throw new Error('浏览器接管失败')
-              // Give the tab time to connect. If it closes first, return control.
-              lease.timer = setTimeout(() => expire(lease), service.previewImage ? 600_000 : 15_000).unref()
+              if (mobile) {
+                mobile.service.armBrowserTakeover(lease.token)
+                lease.timer = setInterval(() => { void reconcile(lease).catch(() => {}) }, 1000).unref()
+                await reconcile(lease)
+                if (control !== lease) return json(res, 503, { error: '手机远程连接已断开' })
+              } else {
+                // Give the web tab time to attach before returning control.
+                lease.timer = setTimeout(() => expire(lease), service.previewImage ? 600_000 : 15_000).unref()
+              }
               return json(res, 200, { ...result, token: lease.token })
             } catch (error) {
               await handBack(lease)
@@ -118,7 +174,8 @@ export function installBrowser(ctx: Context, options: {
         const service = browser()
         if (!service) { socket.destroy(); return }
         const token = new URL(req.url ?? '/', 'http://local').searchParams.get('control')
-        const lease = token && control?.token === token && control.service === service && !control.socket ? control : undefined
+        const lease = token && control?.token === token && control.service === service && !control.remote &&
+          !control.socket && !control.releasing ? control : undefined
         if (token && !lease) { socket.destroy(); return }
         const target = new URL('/websockify', upstream(service))
         target.protocol = target.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -142,11 +199,14 @@ export function installBrowser(ctx: Context, options: {
         })
       },
     })
-    return () => {
+    return async () => {
       http(); upgrade()
-      if (control) expire(control)
       for (const peer of ws.clients) peer.terminate()
       ws.close()
+      if (control) {
+        clearInterval(control.timer)
+        await handBack(control)
+      }
     }
   }, 'pa-ui: browser proxy')
 }
