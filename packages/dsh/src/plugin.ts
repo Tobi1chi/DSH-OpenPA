@@ -3,6 +3,8 @@ import Schema from "@deepseek-ai/schemastery";
 import type { SourceConnector } from "@pa-sense/core";
 import {
   createCalendarConnector,
+  createDesktopConnector,
+  desktopEnabled,
   createMailConnector,
   createRssConnector,
   loadRssConfig,
@@ -13,7 +15,7 @@ import { createGateway, type AgentmsgBus, type Gateway } from "./gateway.ts";
 import { connectorDisabled, defaultDataDir } from "./settings.ts";
 import { registerTools } from "./tools.ts";
 
-export type PaSense = Pick<Gateway, "register" | "unavailable" | "list" | "read"> & { routesMail: boolean };
+export type PaSense = Pick<Gateway, "register" | "unavailable" | "list" | "read" | "observations"> & { routesMail: boolean };
 declare module "@deepseek-ai/cordis" {
   interface Context { paSense: PaSense }
 }
@@ -73,7 +75,9 @@ export function apply(ctx: Context, config: Config = {}) {
     warn: text => logger.warn(text),
   });
   const mailProblem = configProblem(dataDir, "mail");
-  ctx.provide("paSense", { register: gateway.register, unavailable: gateway.unavailable, list: gateway.list, read: gateway.read, routesMail: !mailProblem });
+  ctx.provide("paSense", { register: gateway.register, unavailable: gateway.unavailable, list: gateway.list, read: gateway.read,
+    observations: gateway.observations, routesMail: !mailProblem });
+  if (!configProblem(dataDir, "desktop") && desktopEnabled(dataDir)) gateway.register(createDesktopConnector(dataDir));
   registerTools(ctx, gateway);
   const stopMail = mountSource<MailSource>(ctx, gateway, "mail", "邮件", "paMailSource",
     service => createMailConnector(service, text => logger.warn(text)),

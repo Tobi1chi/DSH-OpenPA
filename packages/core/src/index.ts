@@ -43,7 +43,16 @@ export interface SourceSink {
   state(state: SourceState): void;
 }
 
-export interface SourceCapabilities { push: boolean; days: boolean; search: boolean; read: boolean }
+export interface SourceCapabilities {
+  push: boolean; days: boolean; search: boolean; read: boolean;
+  events?: string[];
+  observations?: string[];
+}
+export interface SourceObservation {
+  at: string;
+  state: Record<string, unknown>;
+  changes?: { event: string; count: number; latest: SourceItem }[];
+}
 type Result<T> = T | Promise<T>;
 export interface SourceConnector {
   id: string;
@@ -51,6 +60,8 @@ export interface SourceConnector {
   capabilities: SourceCapabilities;
   start(sink: SourceSink): Result<void>;
   stop(): Result<void>;
+  /** Read locally cached state only. With since, include changes since that instant. */
+  observe?(since?: string): SourceObservation | undefined;
   days?(range: SourceRange): Result<SourceItem[]>;
   search?(query: string, range: SourceRange, limit: number): Result<SourceItem[]>;
   /** The requested item comes first, followed by nearby items when available. */

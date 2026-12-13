@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { InvalidSourceEvent, type SourceCapabilities, type SourceConnector, type SourceEvent, type SourceItem, type SourceRange, type SourceState } from "@pa-sense/core";
 
 interface ExternalEvent {
+  observation?: boolean;
   id: string;
   source: string;
   kind: string;
@@ -181,6 +182,7 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
         async event(event) {
           if (!current()) throw new Error("感知来源已停止。");
           const record = toExternalEvent(id, event);
+          if (connector.observe) record.observation = true;
           let payload: string;
           try { payload = JSON.stringify(record); }
           catch { throw new InvalidSourceEvent("感知事件的数据无法保存为 JSON。"); }
@@ -198,8 +200,20 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
     return () => remove(entry);
   }
 
+  function observe({ connector, status }: Entry, since?: string) {
+    if (!connector?.observe || status.status === "failed") return;
+    try { return connector.observe(since); }
+    catch { warn?.(`来源 ${connector.id} 当前观测读取失败。`); }
+  }
+
   return {
     register, flush,
+    observations(since: string) {
+      return [...entries.values()].flatMap(entry => {
+        const sample = observe(entry, since);
+        return sample ? [{ source: entry.status.id, ...sample }] : [];
+      });
+    },
     unavailable(id: string, detail: string, label = id) {
       const entry = install(id, label, noCapabilities, { status: "needs-config", detail });
       return () => remove(entry);
@@ -207,7 +221,10 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
     async list(since?: string) {
       const after = since ? new Date(since).toISOString() : undefined;
       const pushed = db.prepare("SELECT count(*) AS count, max(at) AS last FROM outgoing WHERE source = ? AND at >= ?");
-      return Promise.all([...entries.values()].map(async ({ status, connector }) => {
+      return Promise.all([...entries.values()].map(async entry => {
+        const { connector } = entry;
+        const sample = observe(entry);
+        const status = sample ? { ...entry.status, observation: sample } : entry.status;
         if (!after) return status;
         const row = pushed.get(status.id, after)!;
         const to = timestamp();

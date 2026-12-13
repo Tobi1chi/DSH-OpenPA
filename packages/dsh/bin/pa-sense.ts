@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import {
+  ingestDesktop, setDesktopEnabled,
   loadRssConfig,
   normalizeFeedUrl,
   normalizeRssConfig,
@@ -19,6 +23,7 @@ function usage() {
   console.error([
     "用法：",
     "  pa-sense status",
+    "  pa-sense desktop enable | disable | capture | ingest",
     "  pa-sense rss list",
     "  pa-sense rss add <url> [名称]",
     "  pa-sense rss remove <url或名称>",
@@ -157,8 +162,32 @@ async function runRss() {
   usage();
 }
 
+async function runDesktop() {
+  if (sub === "enable" || sub === "disable") {
+    setDesktopEnabled(dataDir, sub === "enable");
+    console.log("桌面感知配置已更新，请运行 pa restart。");
+    return;
+  }
+  if (sub === "ingest") return ingestDesktop(dataDir, createInterface({ input: process.stdin }));
+  if (sub !== "capture") return usage();
+  if (process.platform !== "darwin") throw new Error("请在 Mac 上运行 desktop capture。");
+  const script = `
+    ObjC.import("AppKit");
+    const ws = $.NSWorkspace.sharedWorkspace;
+    const running = ObjC.unwrap(ws.runningApplications).filter(app => app.activationPolicy === 0);
+    JSON.stringify({ at: new Date().toISOString(), application: ObjC.unwrap(ws.frontmostApplication.localizedName),
+      running: running.map(app => ObjC.unwrap(app.localizedName)).filter(Boolean) })
+  `;
+  for (;;) {
+    const line = execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
+    process.stdout.write(line);
+    await delay(5000);
+  }
+}
+
 try {
   if (cmd === "status") showStatus();
+  else if (cmd === "desktop") await runDesktop();
   else if (cmd === "rss") await runRss();
   else usage();
 } catch (error) {
