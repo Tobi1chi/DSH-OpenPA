@@ -46,6 +46,9 @@ export interface CoreOptions extends MessageFormat {
 }
 
 export interface Core {
+  joinTemporary(agent: AgentCard, topic: string): () => void;
+  endVoice(topic: string, from: string, transcript: string): void;
+  finishVoice(topic: string, summary?: string): void;
   // ---- service (docs/parallel-build.md §5) ----
   publish(e: ExternalEvent): Promise<Ack>;
   userMessage(m: UserMessage): Promise<Ack>;

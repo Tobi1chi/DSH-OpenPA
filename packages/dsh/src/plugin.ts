@@ -15,9 +15,10 @@ import { registerInfoMessenger, registerTools } from "./tools.ts";
 import { installSurfacingCapture, mountDreamSurfacing, registerRecentSurfacings } from "./reaction.ts";
 import { mountDreamCards } from "./review.ts";
 import { heartbeat } from "./host.ts";
+import { openVoiceBranch } from "./voice.ts";
 
 export const name = "pa-agentmsg";
-export const inject = ["tools", "agents", "systemPrompt", "agentDefaultModel", "sessions"];
+export const inject = ["tools", "agents", "systemPrompt", "agentDefaultModel", "sessions", "llm"];
 
 interface AgentConfig extends AgentCard { session?: string; persona?: string; tone?: string; provider?: string; tools?: string[] | null }
 export interface Config extends MessageFormat {
@@ -86,6 +87,8 @@ export type PaAgentmsg = Pick<Core, "publish" | "userMessage" | "userAction" | "
   modelRoles(): { id: string; name: string; main?: boolean; defaultModel?: string }[];
   mountDreamSurfacing(scope: Context, date: string): void;
   mountDreamCards(scope: Context): void;
+  openVoice: (input: Parameters<typeof openVoiceBranch>[1]) => ReturnType<typeof openVoiceBranch>;
+  isVoiceBranch(agent: Agent): boolean;
 };
 declare module "@deepseek-ai/cordis" {
   interface Context { paAgentmsg: PaAgentmsg }
@@ -128,8 +131,8 @@ export function promptFor(agent: AgentConfig, configs: AgentConfig[], prompt?: s
     others ? `可以找 ${others}。` : "",
     rules,
     agent.persona?.trim().replace(/\s*\n\s*/g, " "),
-    // The user's own tone prompt keeps its line breaks; it shapes wording only.
-    agent.tone?.trim() && `【口吻】下面是用户给你定的说话风格，只管怎么说，不改上面的做事规则。\n${agent.tone.trim()}`,
+    // Preserve the user's persona formatting.
+    agent.tone?.trim() && `【人格设定】\n把以下设定作为你的性格，让它影响你关注什么、如何判断、怎样行动和表达。宿主提供的环境、工具权限和协作规则始终适用。\n${agent.tone.trim()}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -226,7 +229,9 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   const ownerState = db.prepare("SELECT state FROM owner_inbox WHERE id=?");
   const ownerRecovery = db.prepare("SELECT 1 FROM owner_inbox WHERE state='recover' LIMIT 1");
   const pendingUser = db.prepare("SELECT 1 FROM owner_inbox WHERE state NOT IN ('done','cancelled') LIMIT 1");
+  const calls = new Set<string>();
   let lastObservedAt: string | undefined;
+  const voiceBranches = new WeakSet<Agent>();
   const contexts = createContextManager({
     path: dbPath, agents: configs.map(a => a.id), main, core, timeZone,
     config: { ...config.context, timeZone: config.context?.timeZone || "Asia/Shanghai" },
@@ -347,7 +352,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
       state.heartbeat = undefined;
       const { agent } = state;
       if (live(main) !== state || agent.status !== "idle") return;
-      if (state.settle || state.conversion || agent.inbox.nextStep.length || agent.inbox.nextTurn.length || pendingUser.get()) {
+      if (calls.size || state.settle || state.conversion || agent.inbox.nextStep.length || agent.inbox.nextTurn.length || pendingUser.get()) {
         armHeartbeat(state);
         return;
       }
@@ -379,6 +384,31 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     return ack;
   };
   ctx.provide("paAgentmsg", {
+    isVoiceBranch: agent => voiceBranches.has(agent),
+    async openVoice(input) {
+      const parent = live(main)?.agent;
+      if (!parent) throw new Error("主 PA 尚未就绪");
+      const mainConfig = configs.find(c => c.id === main)!;
+      calls.add(input.id);
+      return openVoiceBranch({
+        ctx, core, parent, main, timeZone, tools: mainConfig.tools,
+        mark: agent => voiceBranches.add(agent),
+        done: () => calls.delete(input.id),
+        prompt: () => promptFor(mainConfig, configs, config.prompt, imGateway()),
+        join(agent, id, topic) {
+          const leave = core.joinTemporary({ id, name: id }, topic);
+          const state: Live = {
+            agent, source: { openCards: () => core.openCardsText(id) },
+            prompt: () => { bySession.delete(agent.session.id); leave(); },
+            detaching: false, restoring: false, stale: false, discarded: new Set(),
+          };
+          byId.set(id, state);
+          byAgent.set(agent, id);
+          bySession.set(agent.session.id, id);
+          return () => { if (byId.get(id) === state) release(id, state); };
+        },
+      }, input).catch(error => { calls.delete(input.id); throw error; });
+    },
     publish,
     async userMessage(m) {
       const ack = await core.userMessage(m);

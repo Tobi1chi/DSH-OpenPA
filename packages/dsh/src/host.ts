@@ -86,7 +86,7 @@ export function delegatedTool(newestFirst: Iterable<SessionEvent>, result: Sessi
   return false;
 }
 
-const imTools = new Set(["im_send"]);
+const imTools = new Set(["im_send", "voice_call"]);
 export function answeredByImSend(newestFirst: Iterable<SessionEvent>, turn: number): number | undefined {
   for (const e of newestFirst) {
     if (e.type === "turn/start" || (e.type === "turn/end" && e.data.turn !== turn)) return;

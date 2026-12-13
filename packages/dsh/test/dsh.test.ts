@@ -289,8 +289,8 @@ test("recent exchanges include only successful im_send text in turn order", () =
 test("the user's tone prompt comes last and keeps its line breaks", () => {
   const main = { id: "a", name: "主PA", main: true, persona: "先说结论。", tone: "说话带点猫味。\n* 技术内容照常用 Markdown。" };
   const text = promptFor(main, [main]);
-  assert.match(text, /先说结论。\n【口吻】[^\n]*不改上面的做事规则。\n说话带点猫味。\n\* 技术内容照常用 Markdown。$/);
-  assert.doesNotMatch(promptFor({ ...main, tone: "  " }, [main]), /【口吻】/);
+  assert.match(text, /先说结论。\n【人格设定】\n[^\n]*协作规则始终适用。\n说话带点猫味。\n\* 技术内容照常用 Markdown。$/);
+  assert.doesNotMatch(promptFor({ ...main, tone: "  " }, [main]), /【人格设定】/);
 });
 
 test("system prompts give the two roles distinct owner-facing directions", () => {

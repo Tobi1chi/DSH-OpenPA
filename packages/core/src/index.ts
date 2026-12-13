@@ -82,6 +82,7 @@ export function createCore(o: CoreOptions): Core {
   const clock = (at: number) => localTime(at, now());
   const store = openStore(o.dbPath);
   const { tx, all, get, run, close: closeDb } = store;
+  run("CREATE TABLE IF NOT EXISTS voice_handoffs(topic TEXT PRIMARY KEY, sender TEXT, transcript TEXT, summary TEXT)");
   const reactions = createReactionStore(store, o.timeZone ?? "Asia/Shanghai", now);
   const log = (level: "warn" | "error", message: string) => o.onLog?.(level, message);
   const recipients = new Set<{ recipient: UserRecipient; order: number }>();
@@ -614,6 +615,41 @@ export function createCore(o: CoreOptions): Core {
   }
 
   const core: Core = {
+    endVoice(topic, from, transcript) {
+      tx(() => {
+        if (requireTopic(topic).card.closed) return;
+        if (!run("INSERT OR IGNORE INTO voice_handoffs(topic,sender,transcript) VALUES(?,?,?)", topic, from, transcript).changes) return;
+        enqueue(insert({ topic, from, to: main, type: "inform", body: "语音通话已结束" }), main, false);
+      });
+      changed();
+    },
+    finishVoice(topic, summary) {
+      // Persist the handoff and its inbox entry together. A restart can resume at card closure.
+      const body = tx(() => {
+        const row = get<{ sender: string; transcript: string; summary: string | null }>("SELECT * FROM voice_handoffs WHERE topic=?", topic);
+        if (!row || row.summary) return row?.summary;
+        const text = summary?.trim() || row.transcript || "没有已确认的对话内容。";
+        enqueue(insert({ topic, from: row.sender, to: main, type: "inform", body: "语音通话总结：" + text }), main, true);
+        run("UPDATE voice_handoffs SET summary=? WHERE topic=?", text, topic);
+        return text;
+      });
+      if (!body) return;
+      const { card } = requireTopic(topic);
+      if (!card.closed) core.updateCard(main, { topic, version: card.version, known: body, status: "已结束", close: true });
+      run("DELETE FROM voice_handoffs WHERE topic=?", topic);
+    },
+    joinTemporary(agent, topic) {
+      if (agents.has(agent.id) || agent.main || ["system", "user"].includes(agent.id)) throw new Error("临时助理编号冲突");
+      const { card } = requireTopic(topic);
+      if (card.closed) throw new Error("话题已经关闭");
+      joinTopic(card, [agent.id]);
+      agents.set(agent.id, agent);
+      return () => {
+        if (agents.get(agent.id) !== agent) return;
+        agents.delete(agent.id);
+        run("DELETE FROM inbox WHERE agent=?", agent.id);
+      };
+    },
     message, request, card,
     recordSurfacing(s) {
       tx(() => reactions.record(s));
@@ -1670,6 +1706,7 @@ export function createCore(o: CoreOptions): Core {
     },
     start() {
       if (closing || running) return;
+      for (const { topic } of all<{ topic: string }>("SELECT topic FROM voice_handoffs")) core.finishVoice(topic);
       running = true;
       schedule();
     },
