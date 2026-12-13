@@ -1,12 +1,21 @@
 import type { Context } from "@deepseek-ai/cordis";
 import Schema from "@deepseek-ai/schemastery";
 import type { SourceConnector } from "@pa-sense/core";
-import { createCalendarConnector, createMailConnector, type CalendarSource, type MailSource } from "@pa-sense/connectors";
+import {
+  createCalendarConnector,
+  createDesktopConnector,
+  desktopEnabled,
+  createMailConnector,
+  createRssConnector,
+  loadRssConfig,
+  type CalendarSource,
+  type MailSource,
+} from "@pa-sense/connectors";
 import { createGateway, type AgentmsgBus, type Gateway } from "./gateway.ts";
 import { connectorDisabled, defaultDataDir } from "./settings.ts";
 import { registerTools } from "./tools.ts";
 
-export type PaSense = Pick<Gateway, "register" | "unavailable" | "list"> & { routesMail: boolean };
+export type PaSense = Pick<Gateway, "register" | "unavailable" | "list" | "read" | "observations"> & { routesMail: boolean };
 declare module "@deepseek-ai/cordis" {
   interface Context { paSense: PaSense }
 }
@@ -40,6 +49,21 @@ function mountSource<T>(ctx: Context, gateway: Gateway, id: string, label: strin
   return unlisten;
 }
 
+function mountRss(gateway: Gateway, dataDir: string, warn: (message: string) => void) {
+  let config;
+  try {
+    config = loadRssConfig(dataDir);
+  } catch {
+    return gateway.unavailable("rss", "来源配置无法读取，请检查 config.json。", "RSS 订阅");
+  }
+  if (!config) return gateway.unavailable("rss", "请用 pa sense rss add <url> 添加订阅。", "RSS 订阅");
+  if (!config.enabled) return gateway.unavailable("rss", "此来源已停用。", "RSS 订阅");
+  if (!config.feeds.some(feed => feed.enabled)) {
+    return gateway.unavailable("rss", "请用 pa sense rss add <url> 添加订阅。", "RSS 订阅");
+  }
+  return gateway.register(createRssConnector({ dataDir, config, warn }));
+}
+
 export function apply(ctx: Context, config: Config = {}) {
   const dataDir = config.dataDir || defaultDataDir();
   const logger = ctx.logger(name);
@@ -51,13 +75,16 @@ export function apply(ctx: Context, config: Config = {}) {
     warn: text => logger.warn(text),
   });
   const mailProblem = configProblem(dataDir, "mail");
-  ctx.provide("paSense", { register: gateway.register, unavailable: gateway.unavailable, list: gateway.list, routesMail: !mailProblem });
+  ctx.provide("paSense", { register: gateway.register, unavailable: gateway.unavailable, list: gateway.list, read: gateway.read,
+    observations: gateway.observations, routesMail: !mailProblem });
+  if (!configProblem(dataDir, "desktop") && desktopEnabled(dataDir)) gateway.register(createDesktopConnector(dataDir));
   registerTools(ctx, gateway);
   const stopMail = mountSource<MailSource>(ctx, gateway, "mail", "邮件", "paMailSource",
     service => createMailConnector(service, text => logger.warn(text)),
     "请先启用 pa-mail。", mailProblem);
   const stopCalendar = mountSource<CalendarSource>(ctx, gateway, "calendar", "日程和待办", "paAgenda", createCalendarConnector,
     "请先启用 pa-agenda。", configProblem(dataDir, "calendar"));
+  const stopRss = mountRss(gateway, dataDir, text => logger.warn(text));
   const stopBus = ctx.on("internal/service", key => { if (key === "paAgentmsg") void gateway.flush(); });
   void Promise.resolve().then(() => ctx.get("loader")?.await()).then(() => {
     if (closed) return;
@@ -68,6 +95,7 @@ export function apply(ctx: Context, config: Config = {}) {
     closed = true;
     stopMail();
     stopCalendar();
+    void stopRss().catch(() => logger.warn("RSS 来源停止失败。"));
     stopBus();
     return gateway.close();
   }, "pa-sense gateway");

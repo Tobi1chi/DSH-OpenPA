@@ -4,7 +4,7 @@
 
 # pa-sense
 
-**`@pa-sense/core` + `@pa-sense/connectors` + `@pa-sense/conformance` + `@pa-sense/dsh` — PA 感知网关，将邮件、日程与待办统一接入 DeepSeek Harness 只读检索与事件推送。**
+**`@pa-sense/core` + `@pa-sense/connectors` + `@pa-sense/conformance` + `@pa-sense/dsh` — PA 感知网关，将邮件、日程、待办、RSS 与可选桌面观测统一接入 DeepSeek Harness 只读检索与事件推送。**
 
 **简体中文** · [English](README.en.md)
 
@@ -22,10 +22,14 @@
 
 ## 安装与运行
 
-需要 **Node.js >= 24.9** 与 **DeepSeek Harness 0.2.2-rc.5**。在 PA 的 profile 中启用 `@pa-sense/dsh`，安装 `@pa-mail/dsh` 与 `@pa-agenda/dsh` 后会自动接入对应来源；邮箱仍沿用 `pa-mail` 的账号配置，日程和待办沿用 `pa-agenda` 的数据。
+需要 **Node.js >= 24.9** 与 **DeepSeek Harness 0.2.2-rc.5**。在 PA 的 profile 中启用 `@pa-sense/dsh`，安装 `@pa-mail/dsh` 与 `@pa-agenda/dsh` 后会自动接入对应来源；邮箱仍沿用 `pa-mail` 的账号配置，日程和待办沿用 `pa-agenda` 的数据。添加 RSS 订阅后会自动轮询归档并推送新条目。
 
 ```sh
 pa-sense status
+pa-sense rss add https://example.com/feed.xml 示例博客
+pa-sense rss list
+pa-sense rss test https://example.com/feed.xml
+pa-sense rss remove 示例博客
 npm test
 npm run typecheck
 ```
@@ -47,6 +51,14 @@ npm run typecheck
 - **时间与范围**：时间范围左闭右开（含起点、不含终点），使用带时区的 ISO 时间。未指定日程范围时默认展开最近 30 天与未来 90 天的实例；传入过去的时间范围可查历史实例，待办支持查询已完成记录。
 - **读写边界**：来源内容附带外部内容标记；发邮件、修改日程和待办仍使用各模块自身的工具。
 - **邮件与补投保障**：邮件由 `pa-mail` 存档，每封新来信通过网关发布一次 `sense.mail.new`，授权异常走 `sense.mail.account` 作为系统提醒直达。当 `pa-mail` 单独运行、邮件连接器停用或配置不可读时，仍从其自身队列直投。消息总线暂不可用时网关会缓存事件并在重启后用相同编号补投；被总线拒绝的事件留在 SQLite 中可通过 `pa-sense status` 查看。已送达事件的去重编号保留 30 天。
+
+- **RSS 订阅**：RSS 订阅配置存于 `$PA_DATA_DIR/pa-sense/rss/config.json`，归档存于 `$PA_DATA_DIR/pa-sense/rss/rss.sqlite`；支持 RSS 2.0 / Atom 1.0 与 ETag/Last-Modified 条件请求，首次抓取只归档不刷屏，后续新增条目推送 `sense.rss.item`（引用形如 `rss:<16位哈希>`）。
+
+## 桌面观测
+
+默认关闭。PA 主机运行 `pa-sense desktop enable` 后重启宿主。在 Mac 上启动 `pa-sense desktop capture`，将逐行 JSON 通过受信任的管道送给主机的 `pa-sense desktop ingest`。同机可直接用 `pa-sense desktop capture | pa-sense desktop ingest`。停止采集后，运行 `pa-sense desktop disable` 并重启宿主。
+
+每约 5 秒采集前台应用和运行中的常规应用名。首个样本建立基线，超过 30 秒断流后也重新建立基线。连接器提供 `application_started`、`application_closed`、`active_application_changed`，用 `data.application` 标明应用。变化明细保留七天。心跳带各类变化的次数和最近一条，`watch` 逐条匹配原始事件。[跨主机接入、隐私与采样限制](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-sense.md#桌面感知)
 
 ## 接入自定义来源
 

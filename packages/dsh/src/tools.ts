@@ -23,7 +23,7 @@ function instant(value?: string): string | undefined {
 
 export function registerTools(ctx: Context, gateway: Gateway) {
   const sourceList = defineTool({
-    name: "source_list", description: "列出感知来源及其状态和能力。填写 since 时，还会列出该时刻以来的新事件数和最近条目。",
+    name: "source_list", description: "列出来源、当前观测、能力和可供 watch 订阅的 events。填写 since 可查该时刻以来的新事件数和最近条目。",
     parameters: { since: { ...string, description: "起点（含），带时区的 ISO 时间" } }, output,
     async execute({ since }) { return external({ sources: await gateway.list(instant(since)) }); },
   });
