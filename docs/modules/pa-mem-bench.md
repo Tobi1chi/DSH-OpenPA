@@ -22,7 +22,7 @@
 
 ## 对外接口
 
-`npm run pa-bundle -- ../pa-mem` 生成评测包。`node inproc/run-eval.ts --dataset=… --modes=… --concurrency=… --out=…` 为进程内入口，端到端脚本见[命令表](https://github.com/Tobi1chi/pa-mem-bench/blob/main/README.md)。本仓库不提供插件或 Cordis 服务。
+`npm run pa-bundle -- ../DSH-OpenPA/modules/pa-mem` 生成评测包。`node inproc/run-eval.ts --dataset=… --modes=… --concurrency=… --out=…` 为进程内入口，端到端脚本见[命令表](https://github.com/Tobi1chi/pa-mem-bench/blob/main/README.md)。本仓库不提供插件或 Cordis 服务。
 
 ## 配置
 

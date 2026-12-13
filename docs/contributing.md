@@ -13,7 +13,7 @@
 | [pa-browser](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-browser) | `npm test`、`npm run typecheck`。需要真 Chrome 的验收脚本在 `acceptance/`，路径按本机调整 |
 | [pa-agenda](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agenda) | `npm test`、`npm run typecheck`，用 `DSH_BIN` 指定 DSH 后可跑 `npm run test:smoke` |
 | [pa-mem](https://github.com/Tobi1chi/pa-mem) | `npm test`、`npm run typecheck`。设 `PA_MEM_BENCH=<pa-mem-bench 路径>` 时 `npm test` 另跑防泄漏检查。多 agent 冒烟需设 `DSH_BIN` 和 `PA_MEM_SMOKE_DIR`，运行 `node --test packages/dsh/test/integration/multi-agent.test.mjs` |
-| [pa-mem-bench](https://github.com/Tobi1chi/pa-mem-bench) | `npm run pa-bundle -- ../pa-mem` 准备源码，按 README 选择进程内或 DSH 沙箱评测 |
+| [pa-mem-bench](https://github.com/Tobi1chi/pa-mem-bench) | `npm run pa-bundle -- ../DSH-OpenPA/modules/pa-mem` 准备源码，按 README 选择进程内或 DSH 沙箱评测 |
 | [pa-policy](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-policy) | `npm test`、`npm run typecheck` |
 | [pa-policy-eval](https://github.com/Tobi1chi/pa-policy-eval) | `node scripts/stats.mjs` 校验统计，`node scripts/build.mjs` 重建数据 |
 | [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | `npm test`、`npm run typecheck` |
