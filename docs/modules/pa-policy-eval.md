@@ -20,7 +20,7 @@ pa-policy 的间接提示注入检测评测集。它衡量检测器能否识别�
 
 ## 对外接口
 
-`node scripts/build.mjs` 从 `source/` 重建 `datasets/injection-v1.jsonl`；`node scripts/stats.mjs` 校验统计。使用方是 [pa-policy 的评测入口](https://github.com/Tobi1chi/pa-policy/blob/main/packages/providers/bin/eval-ingest.ts)，必填 `--data`、`--split`（dev、test 或 all）、`--modes`（rules、llm、rules+llm）和 `--out`。仓库没有 Cordis 接口。
+`node scripts/build.mjs` 从 `source/` 重建 `datasets/injection-v1.jsonl`；`node scripts/stats.mjs` 校验统计。使用方是 [pa-policy 的评测入口](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/packages/providers/bin/eval-ingest.ts)，必填 `--data`、`--split`（dev、test 或 all）、`--modes`（rules、llm、rules+llm）和 `--out`。仓库没有 Cordis 接口。
 
 ## 配置
 

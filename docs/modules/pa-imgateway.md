@@ -45,11 +45,11 @@ flowchart LR
 | 主 PA 工具 | `im_send({ text, options?, files?, to?, topic? })`，只在主会话可用。 |
 | CLI | `pa-imgateway [--data-dir <目录>] status`、`pair <码>`、`pairs`、`bindings`、`unbind <通道> <账号> <发送者>`、`queue`、`retry <key>`。 |
 
-见 [core 类型](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/core/src/types.ts)和[扩展指南](../extend/channels.md)。
+见 [core 类型](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/core/src/types.ts)和[扩展指南](../extend/channels.md)。
 
 ## 配置
 
-`dataDir`、`mainSessionId`（默认 `pa-main`）、`pairing`、`group`、`approval`、`topics`、`delivery`、`voice`、`typing`、`retention`。群聊默认 `mention-only`，话题默认 `quote`。`delivery` 控制通道优先级、重试间隔、发送时限、顺序等待和结果不明时是否换通道（`onUnknown`，默认 `hold`）。`approval.timeoutMs`（默认 30 分钟）、`style`、`showArguments`、`allowRevise` 调整审批卡。`approval.rules` 由网页设置实时写入：`externalMail`、`submitForm`、`browserLogin` 默认开，`deleteFile` 默认关；前三项由 pa-mail 和 pa-browser 通过 `requiresApproval` 读取。付款固定要用户处理，不可关闭。[配置 schema](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/dsh/src/settings.ts)
+`dataDir`、`mainSessionId`（默认 `pa-main`）、`pairing`、`group`、`approval`、`topics`、`delivery`、`voice`、`typing`、`retention`。群聊默认 `mention-only`，话题默认 `quote`。`delivery` 控制通道优先级、重试间隔、发送时限、顺序等待和结果不明时是否换通道（`onUnknown`，默认 `hold`）。`approval.timeoutMs`（默认 30 分钟）、`style`、`showArguments`、`allowRevise` 调整审批卡。`approval.rules` 由网页设置实时写入：`externalMail`、`submitForm`、`browserLogin` 默认开，`deleteFile` 默认关；前三项由 pa-mail 和 pa-browser 通过 `requiresApproval` 读取。付款固定要用户处理，不可关闭。[配置 schema](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/dsh/src/settings.ts)
 
 ## 数据与持久化
 
@@ -57,8 +57,8 @@ flowchart LR
 
 ## 测试
 
-`npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`。覆盖配对、附件、重试与崩溃恢复、审批应答和真 DSH 下的 `im_send` 路由。集成测试使用假模型和假平台；沙盒禁止监听端口时可设 `PA_TEST_MODEL_TRANSPORT=ipc`。通用适配器测试见[一致性套件](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/conformance/README.md)。
+`npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`。覆盖配对、附件、重试与崩溃恢复、审批应答和真 DSH 下的 `im_send` 路由。集成测试使用假模型和假平台；沙盒禁止监听端口时可设 `PA_TEST_MODEL_TRANSPORT=ipc`。通用适配器测试见[一致性套件](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/conformance/README.md)。
 
 ## 已知限制与计划
 
-平台可靠性取决于适配器和账号。没有幂等发送的平台，结果不明时要用户先核对才能安全决定下一步。IM 先答完审批后，DSH rc.5 的网页审批提示仍会留在界面上，直到网页应答或原请求取消。`ChannelAdapter.id` 只列出 `feishu`、`telegram`、`wecom`、`weixin`，新增平台要扩展这个类型，并在 pa-ui 补显示名。[仓库说明](https://github.com/Tobi1chi/pa-imgateway/blob/main/README.md)
+平台可靠性取决于适配器和账号。没有幂等发送的平台，结果不明时要用户先核对才能安全决定下一步。IM 先答完审批后，DSH rc.5 的网页审批提示仍会留在界面上，直到网页应答或原请求取消。`ChannelAdapter.id` 只列出 `feishu`、`telegram`、`wecom`、`weixin`，新增平台要扩展这个类型，并在 pa-ui 补显示名。[仓库说明](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/README.md)

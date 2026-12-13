@@ -20,7 +20,7 @@
 
 ## 对外接口
 
-`createWeComAdapter(options: WeComAdapterOptions): ChannelAdapter`、`loadConfig(dataDir)`。适配器实现 `start(sink)`、`stop()`、`send`、`edit`，声明 `editNeedsPartial: true`，告诉网关如何结束流。语音只交付企微提供的转写文字。CLI `pa-wecom init|check|try [--data-dir 路径]` 用于生成配置、检查凭证和不接 DSH 的试用。[源码入口](https://github.com/Tobi1chi/pa-imgateway-wecom/blob/main/src/index.ts)
+`createWeComAdapter(options: WeComAdapterOptions): ChannelAdapter`、`loadConfig(dataDir)`。适配器实现 `start(sink)`、`stop()`、`send`、`edit`，声明 `editNeedsPartial: true`，告诉网关如何结束流。语音只交付企微提供的转写文字。CLI `pa-wecom init|check|try [--data-dir 路径]` 用于生成配置、检查凭证和不接 DSH 的试用。[源码入口](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/src/index.ts)
 
 ## 配置
 
@@ -36,4 +36,4 @@
 
 ## 已知限制与计划
 
-同一个 Bot ID 只允许一条连接，运行 `check` 或 `try` 会挤掉正在运行的实例。主动推送要求对方先在该会话发过消息，窗口期限由平台决定。已定稿的普通消息不能就地修改，所以网关一致性套件里“编辑原消息”一项不通过。目前只在假企微上验证过。[真机清单](https://github.com/Tobi1chi/pa-imgateway-wecom/blob/main/docs/device-test.md)
+同一个 Bot ID 只允许一条连接，运行 `check` 或 `try` 会挤掉正在运行的实例。主动推送要求对方先在该会话发过消息，窗口期限由平台决定。已定稿的普通消息不能就地修改，所以网关一致性套件里“编辑原消息”一项不通过。目前只在假企微上验证过。[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/docs/device-test.md)

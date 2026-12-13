@@ -10,7 +10,7 @@ pa-agentmsg 管理常驻助理之间的交办、话题和现状卡，同时承�
 
 ## 内部结构
 
-- `packages/core/src/index.ts` 的 `createCore(CoreOptions): Core` 维护消息和卡片状态、订阅、定时和投递；`store.ts` 建 SQLite 表，`reaction.ts` 存主动提醒、用户反应和周报统计。主要类型见 [core types](https://github.com/Tobi1chi/pa-agentmsg/blob/main/packages/core/src/types.ts)。
+- `packages/core/src/index.ts` 的 `createCore(CoreOptions): Core` 维护消息和卡片状态、订阅、定时和投递；`store.ts` 建 SQLite 表，`reaction.ts` 存主动提醒、用户反应和周报统计。主要类型见 [core types](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/packages/core/src/types.ts)。
 - `Card` 持有目标、状态、负责人（`owner`）、参与者、已知、下一步、在等什么、截止时间与版本。`commitment` 标记用户自己的承诺、截止或约定，由注意力中枢跟进。`Message` 关联话题、引用、回复与因果；请求另有状态和到期时间。
 - DSH 层的 `plugin.ts` 管角色加载、模型和工具清单，`host.ts` 连接 DSH inbox 与核心传输，`tools.ts` 注册各角色工具。`context.ts`、`compaction.ts` 在新上下文中保留需要交接的卡片。`reaction.ts` 记录主 PA 成功的 `im_send`，并注册反应查询与标记工具。`spool.ts` 监视 `spool/` 目录，把外部写入的事件文件交给核心；`bin/pa-agentmsg.ts` 是命令行入口。
 
@@ -83,7 +83,7 @@ watch({
 
 ## 测试
 
-`npm test` 与 `npm run typecheck`。core 测试覆盖话题、交办、提醒、收件箱、投递重试、重启恢复和主动提醒记录，DSH 测试覆盖 pre-step 领取、上下文切换时机、spool、工具注册、提示词、反应工具、`im_send` 记录和周报。仓库 `test/integration` 和 `reports/` 另有集成与验收记录。[插件源码](https://github.com/Tobi1chi/pa-agentmsg/blob/main/packages/dsh/src/plugin.ts)
+`npm test` 与 `npm run typecheck`。core 测试覆盖话题、交办、提醒、收件箱、投递重试、重启恢复和主动提醒记录，DSH 测试覆盖 pre-step 领取、上下文切换时机、spool、工具注册、提示词、反应工具、`im_send` 记录和周报。仓库 `test/integration` 和 `reports/` 另有集成与验收记录。[插件源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/packages/dsh/src/plugin.ts)
 
 ## 已知限制与计划
 

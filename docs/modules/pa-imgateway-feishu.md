@@ -20,11 +20,11 @@
 
 ## 对外接口
 
-`createFeishuAdapter(opts: FeishuOptions): ChannelAdapter`，由插件通过 `paImGateway.register(adapter)` 挂载。适配器实现 `start(sink)`、`send(message)`、`edit(conversation, id, message)`、`typing(conversation)` 和 `stop()`，声明 `idempotentSend: true`。[适配器源码](https://github.com/Tobi1chi/pa-imgateway-feishu/blob/main/src/index.ts)
+`createFeishuAdapter(opts: FeishuOptions): ChannelAdapter`，由插件通过 `paImGateway.register(adapter)` 挂载。适配器实现 `start(sink)`、`send(message)`、`edit(conversation, id, message)`、`typing(conversation)` 和 `stop()`，声明 `idempotentSend: true`。[适配器源码](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/src/index.ts)
 
 ## 配置
 
-`$PA_DATA_DIR/pa-imgateway/feishu/config.json`（权限 0600）必填 `appId`、`appSecret`，可选 `domain`（`feishu`、`lark` 或自定义地址）、`account`、`render`、`threads`、`card.style`、`typingEmoji`、`urgent`、`maxDownloadBytes`、`rateLimits`。插件配置另有 `dataDir` 和 `timeouts`。pa-app 只在这个文件存在时加载本插件；缺少或填错时，网关状态会提示要补什么。建应用、开权限由用户完成。[设置清单](https://github.com/Tobi1chi/pa-imgateway-feishu/blob/main/docs/setup-checklist.md)
+`$PA_DATA_DIR/pa-imgateway/feishu/config.json`（权限 0600）必填 `appId`、`appSecret`，可选 `domain`（`feishu`、`lark` 或自定义地址）、`account`、`render`、`threads`、`card.style`、`typingEmoji`、`urgent`、`maxDownloadBytes`、`rateLimits`。插件配置另有 `dataDir` 和 `timeouts`。pa-app 只在这个文件存在时加载本插件；缺少或填错时，网关状态会提示要补什么。建应用、开权限由用户完成。[设置清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/docs/setup-checklist.md)
 
 ## 数据与持久化
 

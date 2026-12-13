@@ -22,7 +22,7 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 - `paAgenda.events(range: EventRange): AgendaEvent[]`，`readEvent(id): AgendaEvent | undefined`，`toInstant(value): string`，`timeZone`。
 - `addEvent(event)`、`updateEvent(id, patch)`、`removeEvent(id, { occurrence }?)`；`todos({ includeDone? })`、`addTodo(todo)`、`updateTodo(id, patch)`、`removeTodo(id)`、`onChange(cb)`。
-- DSH 工具 `calendar({ action, ... })`（list、add、update、remove）、`todo({ action, ... })`（另有 done）。`calendar` 的 list 默认查今天起 7 天，`todo` 的 list 默认只列未完成。网页、pa-sense 和 shell 的夜间整理直接使用服务。[类型定义](https://github.com/Tobi1chi/pa-agenda/blob/main/packages/core/src/types.ts)
+- DSH 工具 `calendar({ action, ... })`（list、add、update、remove）、`todo({ action, ... })`（另有 done）。`calendar` 的 list 默认查今天起 7 天，`todo` 的 list 默认只列未完成。网页、pa-sense 和 shell 的夜间整理直接使用服务。[类型定义](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/packages/core/src/types.ts)
 
 ## 配置
 
@@ -38,4 +38,4 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 ## 已知限制与计划
 
-删除整组是硬删，不留取消记录。pa-sense 连接器只提供查询，日程变更不产生推送。没有外部日历同步。[仓库说明](https://github.com/Tobi1chi/pa-agenda/blob/main/README.md)
+删除整组是硬删，不留取消记录。pa-sense 连接器只提供查询，日程变更不产生推送。没有外部日历同步。[仓库说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/README.md)

@@ -44,7 +44,7 @@ flowchart LR
 - `ctx.paPolicy.inspect(content: string, meta: IngestMeta): Promise<IngestResult>`。结果含 `content`、`verdict`、`score`、`findings`、`sha256` 与 `untrustedReturned`。
 - `ctx.paPolicy.needsApproval(action)`：`externalMail`、`submitForm`、`browserLogin`、`deleteFile` 按开关，`payment` 固定为 true。pa-mail 在发信前、pa-browser 在提交和登录前调用。
 - Core：`createIngestGate({ auditDir, ...config }, { model?, llm?, renderHtml? })` 返回 `inspect`、`policy`、`recordOutcome`。`model` 实现 `detect(text, context)`，`llm` 实现 `review(text, context)`。
-- DSH：`pa_read({ url, purpose? })`，以及对 `web_search` 的后置检查。其他调用方显式调用 `inspect`，传入真实会话 ID 才能共享会话的受污染状态。[现行适配](https://github.com/Tobi1chi/pa-policy/blob/main/packages/dsh/src/plugin.ts)
+- DSH：`pa_read({ url, purpose? })`，以及对 `web_search` 的后置检查。其他调用方显式调用 `inspect`，传入真实会话 ID 才能共享会话的受污染状态。[现行适配](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/packages/dsh/src/plugin.ts)
 
 ## 配置
 
@@ -60,4 +60,4 @@ flowchart LR
 
 ## 已知限制与计划
 
-只覆盖调用了检查的工具和来源，其他进入模型的入口要自己接入。私网判断只看地址字面量、主机名和最终 URL；DNS 解析、连接时的地址和重定向由 DSH web provider 负责。DSH 适配没有接入模型检测器，档位选到 `rules+model` 时只记一条 `model-detector-unavailable`，仍按规则判定。规则和 reviewer 都有误报和漏报，`taint` 只匹配常见联网命令。效果要在实际场景和独立样本上验证。[策略说明](https://github.com/Tobi1chi/pa-policy/blob/main/README.md)
+只覆盖调用了检查的工具和来源，其他进入模型的入口要自己接入。私网判断只看地址字面量、主机名和最终 URL；DNS 解析、连接时的地址和重定向由 DSH web provider 负责。DSH 适配没有接入模型检测器，档位选到 `rules+model` 时只记一条 `model-detector-unavailable`，仍按规则判定。规则和 reviewer 都有误报和漏报，`taint` 只匹配常见联网命令。效果要在实际场景和独立样本上验证。[策略说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/README.md)

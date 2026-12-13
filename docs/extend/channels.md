@@ -29,4 +29,4 @@ ctx.effect(() => {
 - 通道凭证放在 `PA_DATA_DIR/pa-imgateway/<通道>/config.json` 或通道自己的本地登录状态。启动后由用户配对。
 - 用 `@pa-imgateway/conformance` 的 `defineConformance` 接上自己的假平台跑一致性测试，再用独立 DSH profile 联调。要随默认发行装配，在 pa-app 增加 workspace、同步脚本条目和 `bin/pa.mjs` 的加载项。
 
-[通道契约](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/core/src/types.ts) · [飞书插件实现](https://github.com/Tobi1chi/pa-imgateway-feishu/blob/main/src/plugin.ts) · [一致性测试](https://github.com/Tobi1chi/pa-imgateway/blob/main/packages/conformance/README.md)
+[通道契约](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/core/src/types.ts) · [飞书插件实现](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/src/plugin.ts) · [一致性测试](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/conformance/README.md)

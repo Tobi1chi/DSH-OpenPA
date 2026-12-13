@@ -79,8 +79,8 @@ pa-app 下为 `run/data/pa-sense/sense.sqlite`：`source_status` 保存来源状
 
 ## 测试
 
-`npm test`、`npm run typecheck`。连接器测试覆盖字段映射、时间边界与原文读取；网关测试覆盖落库与重启补投、去重、无效事件、总线拒绝和邮件路由切换。仓库内的 `@pa-sense/conformance` 提供假来源和一致性测试，检查引用前缀与按引用读回、半开区间、关键词与条数限制、重投 ID 不变和只读。[网关测试](https://github.com/Tobi1chi/pa-sense/blob/main/packages/dsh/test/gateway.test.ts)
+`npm test`、`npm run typecheck`。连接器测试覆盖字段映射、时间边界与原文读取；网关测试覆盖落库与重启补投、去重、无效事件、总线拒绝和邮件路由切换。仓库内的 `@pa-sense/conformance` 提供假来源和一致性测试，检查引用前缀与按引用读回、半开区间、关键词与条数限制、重投 ID 不变和只读。[网关测试](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/dsh/test/gateway.test.ts)
 
 ## 已知限制与计划
 
-邮件与 RSS 支持推送，日程和待办的变更不产生推送事件。按引用回读要求原模块仍保留该条目。眼镜等连接器仍在计划中。[仓库](https://github.com/Tobi1chi/pa-sense)
+邮件与 RSS 支持推送，日程和待办的变更不产生推送事件。按引用回读要求原模块仍保留该条目。眼镜等连接器仍在计划中。[仓库](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense)

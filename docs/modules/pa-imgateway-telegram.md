@@ -20,7 +20,7 @@ Bot API 长轮询可以直接在主机上运行，不需要对外暴露 webhook�
 
 ## 对外接口
 
-`createTelegramAdapter(options: TelegramAdapterOptions): ChannelAdapter & { id: "telegram" }`，实现 `start(sink)`、`send`、`edit`、`typing`、`stop`，通过 `ChannelSink` 交付来信、按钮和连接状态。`npm run doctor -- --data-dir <数据目录>` 检查 token、webhook、群聊隐私模式和代理。[核心入口](https://github.com/Tobi1chi/pa-imgateway-telegram/blob/main/src/core/index.ts)
+`createTelegramAdapter(options: TelegramAdapterOptions): ChannelAdapter & { id: "telegram" }`，实现 `start(sink)`、`send`、`edit`、`typing`、`stop`，通过 `ChannelSink` 交付来信、按钮和连接状态。`npm run doctor -- --data-dir <数据目录>` 检查 token、webhook、群聊隐私模式和代理。[核心入口](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/src/core/index.ts)
 
 ## 配置
 
@@ -36,4 +36,4 @@ Bot API 长轮询可以直接在主机上运行，不需要对外暴露 webhook�
 
 ## 已知限制与计划
 
-同一个 Bot 同时只能有一个长轮询实例。结果不明时要先到聊天里核对；编辑长内容需要续发新消息时，若那次发送结果不明，重试可能多出一条。真实网络、富消息显示和群聊权限尚未实测。[真机检查](https://github.com/Tobi1chi/pa-imgateway-telegram/blob/main/docs/real-device-checklist.md)
+同一个 Bot 同时只能有一个长轮询实例。结果不明时要先到聊天里核对；编辑长内容需要续发新消息时，若那次发送结果不明，重试可能多出一条。真实网络、富消息显示和群聊权限尚未实测。[真机检查](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/docs/real-device-checklist.md)

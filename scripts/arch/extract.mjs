@@ -40,7 +40,7 @@ function bundles() {
   return JSON.parse(m[1]);
 }
 
-/** A plugin is one repository synced under modules/, or the shell package of this repo. */
+/** Group workspace packages by module, keeping the shell separate. */
 function moduleOf(dir) {
   const parts = dir.split("/");
   return parts[0] === "modules" ? { id: parts[1], dir: join("modules", parts[1]) } : { id: "pa-shell", dir };

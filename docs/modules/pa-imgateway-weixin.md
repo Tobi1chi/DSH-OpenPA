@@ -20,11 +20,11 @@
 
 ## 对外接口
 
-`createWeixinAdapter(options: AdapterOptions): ChannelAdapter`，实现 `start(sink)`、`send(message)`、`stop()` 和 `typing`，由插件通过 `paImGateway.register` 挂载。CLI `pa-weixin login|status|logout|trial|push`，其中 `trial` 是不接 DSH 的真机试用。[适配器源码](https://github.com/Tobi1chi/pa-imgateway-weixin/blob/main/src/adapter.ts)
+`createWeixinAdapter(options: AdapterOptions): ChannelAdapter`，实现 `start(sink)`、`send(message)`、`stop()` 和 `typing`，由插件通过 `paImGateway.register` 挂载。CLI `pa-weixin login|status|logout|trial|push`，其中 `trial` 是不接 DSH 的真机试用。[适配器源码](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/src/adapter.ts)
 
 ## 配置
 
-数据根依次取插件的 `dataDir`、`PA_DATA_DIR`、DSH 主目录下的 `pa`。`<数据根>/pa-imgateway/weixin/config.json` 可以不建；可调平台地址、重连间隔、`receiptless`、`maxTextLength`、`choiceTtlMs`、`maxMediaBytes`、`mediaRetentionDays` 等。pa-app 默认不加载本插件，需要单独装进 DSH profile。[设计与字段](https://github.com/Tobi1chi/pa-imgateway-weixin/blob/main/docs/design.md)
+数据根依次取插件的 `dataDir`、`PA_DATA_DIR`、DSH 主目录下的 `pa`。`<数据根>/pa-imgateway/weixin/config.json` 可以不建；可调平台地址、重连间隔、`receiptless`、`maxTextLength`、`choiceTtlMs`、`maxMediaBytes`、`mediaRetentionDays` 等。pa-app 默认不加载本插件，需要单独装进 DSH profile。[设计与字段](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/docs/design.md)
 
 ## 数据与持久化
 
@@ -36,4 +36,4 @@
 
 ## 已知限制与计划
 
-尚未在真实微信上验收。不支持群聊、原生按钮、编辑已发消息和发送语音条。主动推送受平台窗口限制；没有声明幂等发送，`unknown` 之后用同一 key 重试可能重复投递。[真机清单](https://github.com/Tobi1chi/pa-imgateway-weixin/blob/main/docs/real-device-checklist.md)
+尚未在真实微信上验收。不支持群聊、原生按钮、编辑已发消息和发送语音条。主动推送受平台窗口限制；没有声明幂等发送，`unknown` 之后用同一 key 重试可能重复投递。[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/docs/real-device-checklist.md)

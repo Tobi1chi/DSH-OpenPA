@@ -17,7 +17,7 @@
 
 </div>
 
-> 本仓库仅存放系统文档、界面规范与仓库导航。各插件的发行组装、安装脚本与运行命令见 [pa-app](https://github.com/Tobi1chi/pa-app)。
+> 主仓包含服务端、Web UI、核心插件和文档。四个 Git 子模块固定记忆、语音、消息网关与远程通信版本。见[服务端指南](SERVER.md)和[手机边缘节点设计](docs/design/mobile-edge.md)。
 
 ---
 
@@ -118,7 +118,7 @@ flowchart LR
     </td>
     <td width="50%" valign="top">
       <strong>独立浏览器、多端与边界防护</strong><br/>
-      用常驻 Chrome + noVNC 办理网页事务并随时接管，登录/提交默认走审批，付款完全交给用户；网页、飞书与 Telegram 共享同一主会话。微信、企业微信为独立插件，语音目前提供假厂商演示，眼镜来源仍在计划中。
+      用常驻 Chrome + noVNC 办理网页事务并随时接管，登录/提交默认走审批，付款完全交给用户；网页、飞书与 Telegram 共享同一主会话。微信、企业微信为独立插件，语音支持实时通话，眼镜来源仍在计划中。
     </td>
   </tr>
 </table>
@@ -127,23 +127,21 @@ flowchart LR
 
 ## 安装
 
-需要一台常驻 Linux 主机与 **Node.js >= 24.9**，发行版通过 [pa-app](https://github.com/Tobi1chi/pa-app) 安装 DeepSeek Harness `0.2.2-rc.5` 与各功能模块。
+需要一台常驻 Linux 主机与 **Node.js >= 24.9**，发行版通过 [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) 安装 DeepSeek Harness `0.2.2-rc.5` 与各功能模块。
 
 ```sh
-# 1. 将实现仓库克隆为兄弟目录（详见 docs/install.md）
-# 2. 进入 pa-app 同步并构建
-cd ~/pa/pa-app
-node scripts/sync.mjs
-npm install --ignore-scripts
+git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
+cd DSH-OpenPA
+npm ci --ignore-scripts
 npm run build
 
-# 3. 配置环境变量并启动
+# 配置环境变量并启动
 cp env.example .env && chmod 600 .env   # 填入 DEEPSEEK_API_KEY
 bin/pa doctor
 bin/pa start
 ```
 
-> 完整的目录布局、SSH 端口转发、邮箱接入、Chrome/noVNC 浏览器安装与开机自启步骤，见 [安装指南](docs/install.md) 与 [pa-app README](https://github.com/Tobi1chi/pa-app/blob/main/README.md)。
+> 完整的目录布局、SSH 端口转发、邮箱接入、Chrome/noVNC 浏览器安装与开机自启步骤，见 [安装指南](docs/install.md) 与 [pa-app README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md)。
 
 ---
 
@@ -153,26 +151,28 @@ bin/pa start
 
 | 仓库 | 职责 | 状态 | 本站文档 |
 | --- | --- | --- | --- |
-| [pa-app](https://github.com/Tobi1chi/pa-app) | 发行 profile、安装脚本、启动命令与每日任务 | `默认组装` | [组装](docs/modules/pa-app.md) |
-| [pa-ui](https://github.com/Tobi1chi/pa-ui) | 看板、事件、对话、设置与浏览器视图 | `默认组装` | [网页](docs/modules/pa-ui.md) |
-| [pa-agentmsg](https://github.com/Tobi1chi/pa-agentmsg) | 助理间消息、现状卡、提醒与主动通知预算 | `默认组装` | [消息总线](docs/modules/pa-agentmsg.md) |
-| [pa-sense](https://github.com/Tobi1chi/pa-sense) | 只读来源契约、来源接入与首批连接器 | `默认组装` | [感知](docs/modules/pa-sense.md) |
-| [pa-mail](https://github.com/Tobi1chi/pa-mail) | IMAP 归档、搜索、草稿与经审批的 SMTP 发送 | `默认组装` | [邮件](docs/modules/pa-mail.md) |
-| [pa-agenda](https://github.com/Tobi1chi/pa-agenda) | 本地日程与待办 | `默认组装` | [日程](docs/modules/pa-agenda.md) |
+| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | 发行 profile、安装脚本、启动命令与每日任务 | `默认组装` | [组装](docs/modules/pa-app.md) |
+| [pa-ui](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-ui) | 看板、事件、对话、设置与浏览器视图 | `默认组装` | [网页](docs/modules/pa-ui.md) |
+| [pa-agentmsg](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agentmsg) | 助理间消息、现状卡、提醒与主动通知预算 | `默认组装` | [消息总线](docs/modules/pa-agentmsg.md) |
+| [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | 只读来源契约、来源接入与首批连接器 | `默认组装` | [感知](docs/modules/pa-sense.md) |
+| [pa-mail](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-mail) | IMAP 归档、搜索、草稿与经审批的 SMTP 发送 | `默认组装` | [邮件](docs/modules/pa-mail.md) |
+| [pa-agenda](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agenda) | 本地日程与待办 | `默认组装` | [日程](docs/modules/pa-agenda.md) |
 | [pa-mem](https://github.com/Tobi1chi/pa-mem) | 长期记忆、召回、夜间整理与纠正 | `默认组装` | [记忆](docs/modules/pa-mem.md) |
-| [pa-policy](https://github.com/Tobi1chi/pa-policy) | 外部内容入口检查与审计 | `默认组装` | [内容策略](docs/modules/pa-policy.md) |
-| [pa-browser](https://github.com/Tobi1chi/pa-browser) | Chrome 子助理、网页操作与人工接管 | `默认组装` | [浏览器](docs/modules/pa-browser.md) |
+| [pa-policy](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-policy) | 外部内容入口检查与审计 | `默认组装` | [内容策略](docs/modules/pa-policy.md) |
+| [pa-browser](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-browser) | Chrome 子助理、网页操作与人工接管 | `默认组装` | [浏览器](docs/modules/pa-browser.md) |
 | [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | IM 配对、路由、队列与审批应答 | `默认组装` | [通道网关](docs/modules/pa-imgateway.md) |
+| [pa-remote](https://github.com/Tobi1chi/pa-remote) | 手机配对与加密传输 | Git 子模块 | [说明](https://github.com/Tobi1chi/pa-remote#readme) |
+| [手机通道](https://github.com/Tobi1chi/pa-imgateway/tree/main/app) | 手机消息与通话邀请 | 默认组装 | [协议](https://github.com/Tobi1chi/pa-imgateway/blob/main/app/docs/protocol-notes.md) |
 
 ### 通道适配器与多模态扩展
 
 | 仓库 | 职责 | 状态 | 本站文档 |
 | --- | --- | --- | --- |
-| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway-feishu) | 飞书与 Lark 机器人适配器 | `默认可选 · 有配置时启用` | [飞书](docs/modules/pa-imgateway-feishu.md) |
-| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway-telegram) | Telegram Bot 适配器 | `默认可选 · 有配置时启用` | [Telegram](docs/modules/pa-imgateway-telegram.md) |
-| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway-wecom) | 企业微信智能机器人适配器 | `独立插件 · 仅假企微验证` | [企业微信](docs/modules/pa-imgateway-wecom.md) |
-| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway-weixin) | 微信 ClawBot 适配器 | `独立插件 · 未真机实测` | [微信](docs/modules/pa-imgateway-weixin.md) |
-| [pa-voice](https://github.com/Tobi1chi/pa-voice) | 全双工语音与任务委派原型 | `实验原型 · 假厂商跑通` | [语音](docs/modules/pa-voice.md) |
+| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway/tree/main/feishu) | 飞书与 Lark 机器人适配器 | `默认可选 · 有配置时启用` | [飞书](docs/modules/pa-imgateway-feishu.md) |
+| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway/tree/main/telegram) | Telegram Bot 适配器 | `默认可选 · 有配置时启用` | [Telegram](docs/modules/pa-imgateway-telegram.md) |
+| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway/tree/main/wecom) | 企业微信智能机器人适配器 | `独立插件 · 仅假企微验证` | [企业微信](docs/modules/pa-imgateway-wecom.md) |
+| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway/tree/main/weixin) | 微信 ClawBot 适配器 | `独立插件 · 未真机实测` | [微信](docs/modules/pa-imgateway-weixin.md) |
+| [pa-voice](https://github.com/Tobi1chi/pa-voice) | 实时语音通话与委派 | Git 子模块 | [语音](docs/modules/pa-voice.md) |
 
 ### 评测与基准
 

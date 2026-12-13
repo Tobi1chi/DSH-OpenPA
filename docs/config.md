@@ -36,7 +36,7 @@
 
 有 DeepSeek key 时，主 PA、注意力中枢和夜间整理默认用 `deepseek-official/deepseek-flash`，否则用 `openai/gpt-6.1-terra`。浏览器子助理在有 OpenAI key 时默认用 `openai/gpt-6.1-terra`，否则用 flash。启动时只按上表四个启动变量和 `PA_PI_PROVIDERS` 生成 pi-ai 路由，网页改选的服务商若不在其中则没有路由。新增路由先更新启动环境并重启，再由用户执行 `bin/pa login <服务商>`，例如用 `openai-codex` 登录 ChatGPT 订阅。模型启动默认和网页覆盖可分别调整。
 
-推理端点相关变量包括 `PA_DEEPSEEK_BASE`、`PA_OPENAI_BASE`、`PA_OPENAI_EFFORT`、`PA_SEARCH_BASE`。记忆规划和兜底整理有独立参数 `PA_CHAT_URL`、`PA_CHAT_MODEL`、`PA_CHAT_API_KEY`，嵌入使用 `PA_EMBED_URL`、`PA_EMBED_MODEL`、`PA_EMBED_INSTRUCT`，重排使用 `PA_RERANK_URL`、`PA_RERANK_MODEL`。凭证留在启动环境或本地服务商登录存储。见[记忆模块](modules/pa-mem.md)和[发行 profile](https://github.com/Tobi1chi/pa-app/blob/main/profile/cordis.patch.yml)。
+推理端点相关变量包括 `PA_DEEPSEEK_BASE`、`PA_OPENAI_BASE`、`PA_OPENAI_EFFORT`、`PA_SEARCH_BASE`。记忆规划和兜底整理有独立参数 `PA_CHAT_URL`、`PA_CHAT_MODEL`、`PA_CHAT_API_KEY`，嵌入使用 `PA_EMBED_URL`、`PA_EMBED_MODEL`、`PA_EMBED_INSTRUCT`，重排使用 `PA_RERANK_URL`、`PA_RERANK_MODEL`。凭证留在启动环境或本地服务商登录存储。见[记忆模块](modules/pa-mem.md)和[发行 profile](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/profile/cordis.patch.yml)。
 
 ## 打扰和审批
 

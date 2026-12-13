@@ -1,14 +1,14 @@
 // Builds the architecture graph (.arch/graph.json) from the code facts and arch/manifest.yml.
 // Stages are the goals of the loop; each plugin is a subsystem whose children are its packages; agents are nodes of their own.
 // node scripts/arch/build.mjs [--arch <.arch dir>]...   writes arch/graph.json, then the graph and dashboard of each
-// .arch. Default: the sibling PersonalAgentTry/.arch and DSH-OpenPA/.arch, whichever exist. Facts and open items stay
+// .arch. Default: this checkout's .arch. Facts and open items stay
 // with the arch CLI.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { extract, readYaml, root } from "./extract.mjs";
 
-export const defaultArchDirs = ["../PersonalAgentTry/.arch", "../DSH-OpenPA/.arch"].map((d) => resolve(root, d));
+export const defaultArchDirs = [join(root, ".arch")];
 /** The graph the code describes, kept in this repo so `npm test` can tell when code and graph part ways. */
 export const snapshotFile = join(root, "arch/graph.json");
 /** Which events exist, who publishes them and which agents they wake. */
@@ -330,7 +330,7 @@ export function diff(actual, expected) {
 }
 
 function archCli(dir, args) {
-  const r = spawnSync("python3", [join(dir, "scripts/arch_cli.py"), ...args], { cwd: resolve(dir, ".."), encoding: "utf8" });
+  const r = spawnSync("uv", ["run", "--no-project", join(dir, "scripts/arch_cli.py"), ...args], { cwd: resolve(dir, ".."), encoding: "utf8" });
   if (r.status !== 0) throw new Error(`arch ${args.join(" ")} 失败：${r.stderr || r.stdout}`);
   return r.stdout;
 }

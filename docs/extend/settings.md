@@ -40,4 +40,4 @@ ctx.effect(() => ownerRows(ctx, id, attentionRowsSlot, Attention, 10))
 
 表单写入当前 DSH profile 的用户层 patch。用 `pa-app` 启动时，`bin/pa start` 不改写这一层，重启后设置仍在，细节见[设置说明](../config.md)。
 
-[Node 示例](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/node.mjs) · [客户端示例](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/client.js) · [消息总线设置行](https://github.com/Tobi1chi/pa-agentmsg/blob/main/packages/dsh/client.js)
+[Node 示例](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/example/node.mjs) · [客户端示例](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/example/client.js) · [消息总线设置行](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/packages/dsh/client.js)

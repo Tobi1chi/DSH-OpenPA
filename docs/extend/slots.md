@@ -15,7 +15,7 @@ ctx.slots.inject('pa.board.widget', () => ctx.slots.register({ name: 'pa.board.w
 
 用 TypeScript 时，类型 `BoardWidget`、`BoardWidgetProps` 从 `@pa-ui/dsh/board` 导入。`props.date` 是用户选中的日期，`props.openEvents(cardId)` 打开对应事件。跨度从 4、6、8、12 中选，`minSpan` 是最窄可用宽度。组件只渲染正文，标题、元信息和「⋯」菜单由看板外框提供。手机首页用 `phone.compact`，`priority` 小的排前，自动排序时 `urgency(props)` 越大越靠前。用户的置顶和手动顺序优先于自动排序。
 
-[可安装示例的客户端入口](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/client.js) · [看板组件类型](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/board/contract.ts)
+[可安装示例的客户端入口](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/example/client.js) · [看板组件类型](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/client/board/contract.ts)
 
 ## 对话侧栏
 
@@ -33,4 +33,4 @@ ctx.effect(() => ctx.slots.inject('pa.chat.rail', () =>
     ({ openEvents }) => h('button', { type: 'button', className: 'pa-link', onClick: () => openEvents() }, '查看事件'))))
 ```
 
-[主对话渲染源码](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/chat/Main.tsx) · [扩展技能](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md)
+[主对话渲染源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/client/chat/Main.tsx) · [扩展技能](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/SKILL.md)

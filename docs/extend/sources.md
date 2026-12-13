@@ -40,4 +40,4 @@ export function apply(ctx: Context) {
 
 实现 `observe` 的连接器发布的事件会被标为 `observation: true`，跳过静态通配订阅以免频繁唤醒助理。保留原先需要常规注意力筛选的推送来源时，可将高频观测单独注册为另一个来源。
 
-[连接器契约](https://github.com/Tobi1chi/pa-sense/blob/main/packages/core/src/index.ts) · [日程连接器源码](https://github.com/Tobi1chi/pa-sense/blob/main/packages/connectors/src/calendar.ts) · [DSH 挂载器](https://github.com/Tobi1chi/pa-sense/blob/main/packages/dsh/src/plugin.ts)
+[连接器契约](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/core/src/index.ts) · [日程连接器源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/connectors/src/calendar.ts) · [DSH 挂载器](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/dsh/src/plugin.ts)

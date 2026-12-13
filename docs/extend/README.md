@@ -11,7 +11,7 @@
 | 新的消息平台 | [增加通道](channels.md) |
 | 新的只读事件或原文来源 | [增加感知来源](sources.md) |
 
-网页扩展从 [pa-ui-extend 技能](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md)和它的[可安装示例](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/example/package.json)开始。各页片段按 DSH `0.2.2-rc.5` 的接口编写。
+网页扩展从 [pa-ui-extend 技能](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/SKILL.md)和它的[可安装示例](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/example/package.json)开始。各页片段按 DSH `0.2.2-rc.5` 的接口编写。
 
 ## 打包
 

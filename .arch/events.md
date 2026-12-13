@@ -14,6 +14,7 @@
 | `dream.followups` | pa-shell，代夜间整理发布 | 注意力中枢（订阅 `dream.followups`） | 整理 → 注意力 |
 | `mail.account` | pa-mail | 注意力中枢（订阅 `mail.*`） | 感知 → 注意力 |
 | `mail.new` | pa-mail | 注意力中枢（订阅 `mail.*`） | 感知 → 注意力 |
+| `mobile.sample` | pa-remote | 没有助理订阅 | 交互 |
 | `sense.*` | pa-sense | 注意力中枢（订阅 `sense.*`） | 感知 → 注意力 |
 | `voice.ended` | pa-voice | 没有助理订阅 | 交互 |
 | `voice.undelivered` | pa-voice | 没有助理订阅 | 交互 |

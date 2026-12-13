@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/pa-app/blob/main/README.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-mail.md)
+[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-mail.md)
 
 </div>
 
@@ -135,7 +135,7 @@ dsh --profile pa
   - With `paPolicy` present, external mail content passes inspection before entering the model; only text separately marked as verified owner-written counts as owner instruction.
 - **Source lookup & gateway rules**:
   - `paMailSource.read({ id })` resolves `mail:<id>` and `thread:<id>` card references, returning subject, sender, and body (plus `webUrl` for Gmail messages with a Message-ID).
-  - When a channel gateway is installed, `approval.rules.externalMail` controls whether standard `mail_send` prompts for approval; resending after an unknown outcome always confirms.
+  - When pa-policy is installed, `pa-policy.approval.externalMail` controls whether standard `mail_send` prompts for approval; resending after an unknown outcome always confirms.
 
 > **Security Boundary**: Any agent able to run shell commands as the same OS user can read `secrets.json`, and a program able to allocate a pty can simulate terminal input. Configure the DSH bash sandbox to deny access to the entire mail data directory, including paths specified via `PA_MAIL_DIR` or `--data-dir`.
 

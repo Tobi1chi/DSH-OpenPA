@@ -2,7 +2,7 @@
 
 技能是一个目录：`SKILL.md` 的 frontmatter 写 `name`（小写字母、数字和连字符）和 `description`，正文写工作步骤，资源放同一目录。DSH 的 `dsh-skill` 汇总各来源的技能，`dsh-skill-filesystem` 扫描本地技能目录（如 `<DSH_HOME>/skills`），模型通过 `dsh-tool-skill` 调用。随 bundle 发布时，可以像 pa-ui 一样注册 provider，让技能指向包内资源，用到时再读正文。
 
-下面是 pa-ui 的 [`src/node/skill.ts`](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/skill.ts)，在插件 `apply` 中调用。`package.json` 要把 `@deepseek-ai/dsh-skill` 列为 peerDependency，并让 `files` 包含技能目录。
+下面是 pa-ui 的 [`src/node/skill.ts`](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/skill.ts)，在插件 `apply` 中调用。`package.json` 要把 `@deepseek-ai/dsh-skill` 列为 peerDependency，并让 `files` 包含技能目录。
 
 ```ts
 import { readFile } from 'node:fs/promises'
@@ -41,4 +41,4 @@ export function installExtensionSkill(ctx: Context): void {
 
 安装 bundle 后确认技能出现在技能列表，资源文件已打进包里。技能说明可以指引模型使用已有工具，工具的权限和审批仍由 profile 和工具实现决定。
 
-[pa-ui-extend 技能正文](https://github.com/Tobi1chi/pa-ui/blob/main/assets/pa-ui-extend/SKILL.md) · [provider 实现](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/skill.ts)
+[pa-ui-extend 技能正文](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [provider 实现](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/skill.ts)

@@ -6,7 +6,7 @@
 
 **Central assembly repository that packages DSH-OpenPA modules into a runnable Personal Assistant on Linux with a web UI and optional IM channels.**
 
-[简体中文](README.md) · **English**
+[简体中文](SERVER.md) · **English**
 
 [![Ecosystem](https://img.shields.io/badge/Ecosystem-DSH--OpenPA-4150D6?style=flat-square)](https://github.com/Tobi1chi/DSH-OpenPA)
 ![Node](https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square)
@@ -22,23 +22,12 @@
 
 ## Setup & Installation
 
-Requires Linux and **Node.js >= 24.9**. Clone sibling module repositories alongside `pa-app`, then sync them into `modules/` with [`scripts/sync.mjs`](scripts/sync.mjs):
+Requires Linux and Node.js >= 24.9.
 
 ```sh
-cd ..
-for r in pa-agentmsg pa-mem pa-browser pa-mail pa-policy pa-agenda pa-sense pa-ui; do
-  git clone https://github.com/Tobi1chi/$r
-done
-git clone https://github.com/Tobi1chi/pa-imgateway pa-imgateway/gateway
-git clone https://github.com/Tobi1chi/pa-imgateway-feishu pa-imgateway/feishu
-git clone https://github.com/Tobi1chi/pa-imgateway-telegram pa-imgateway/telegram
-cd pa-app && node scripts/sync.mjs
-```
-
-Install dependencies, build, and start:
-
-```sh
-npm install --ignore-scripts
+git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
+cd DSH-OpenPA
+npm ci --ignore-scripts
 npm run build
 cp env.example .env   # Fill DEEPSEEK_API_KEY; other fields are optional
 bin/pa start
@@ -104,10 +93,11 @@ Enter your app password/authorization code when prompted, then run `bin/pa resta
 ## Updating Modules
 
 ```sh
-node scripts/sync.mjs
-npm install --ignore-scripts && npm run build && bin/pa restart
+git pull --ff-only
+git submodule update --init --recursive
+npm ci --ignore-scripts && npm run build && bin/pa restart
 ```
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE.pa-app).

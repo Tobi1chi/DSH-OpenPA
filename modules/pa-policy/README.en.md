@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/pa-app/blob/main/README.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-policy.md)
+[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-policy.md)
 
 </div>
 
@@ -115,3 +115,9 @@ The adapter smoke test uses the real DSH tools pipeline with fake web and approv
 ## License
 
 [MIT](LICENSE)
+
+## Approval rules
+
+`approval` holds the owner's switches for actions that need a yes first: `externalMail`, `submitForm` and `browserLogin` default to on, `deleteFile` to off. Payment always asks. The switches are volatile, so the settings page changes them without a restart.
+
+`ctx.paPolicy.needsApproval(action)` answers whether an action needs approval. The module that performs the action decides when to ask and what to show, then asks through DSH's `approval` service: pa-mail binds the approval to a draft revision before `mail_send` runs, pa-browser asks mid-step before it submits or logs in. pa-policy itself turns direct `bash`/`pwsh` deletions into an `ask` when `deleteFile` is on.

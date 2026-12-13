@@ -6,7 +6,7 @@
 
 **将 DSH-OpenPA 各功能模块组装为可运行的 Linux 个人助理发行版，提供网页对话界面与可选 IM 通道。**
 
-**简体中文** · [English](README.en.md)
+**简体中文** · [English](SERVER.en.md)
 
 [![Ecosystem](https://img.shields.io/badge/Ecosystem-DSH--OpenPA-4150D6?style=flat-square)](https://github.com/Tobi1chi/DSH-OpenPA)
 ![Node](https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square)
@@ -22,23 +22,12 @@
 
 ## 环境与安装
 
-需要 Linux 环境与 **Node.js >= 24.9**。先将各模块仓库克隆到本仓库同级目录，再用 [`scripts/sync.mjs`](scripts/sync.mjs) 同步至 `modules/`：
+需要 Linux 和 Node.js >= 24.9。
 
 ```sh
-cd ..
-for r in pa-agentmsg pa-mem pa-browser pa-mail pa-policy pa-agenda pa-sense pa-ui; do
-  git clone https://github.com/Tobi1chi/$r
-done
-git clone https://github.com/Tobi1chi/pa-imgateway pa-imgateway/gateway
-git clone https://github.com/Tobi1chi/pa-imgateway-feishu pa-imgateway/feishu
-git clone https://github.com/Tobi1chi/pa-imgateway-telegram pa-imgateway/telegram
-cd pa-app && node scripts/sync.mjs
-```
-
-安装依赖、构建并启动：
-
-```sh
-npm install --ignore-scripts
+git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
+cd DSH-OpenPA
+npm ci --ignore-scripts
 npm run build
 cp env.example .env   # 填写 DEEPSEEK_API_KEY，其余选填
 bin/pa start
@@ -104,10 +93,11 @@ bin/pa mail add gmail
 ## 更新模块
 
 ```sh
-node scripts/sync.mjs
-npm install --ignore-scripts && npm run build && bin/pa restart
+git pull --ff-only
+git submodule update --init --recursive
+npm ci --ignore-scripts && npm run build && bin/pa restart
 ```
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。
+MIT，见 [LICENSE](LICENSE.pa-app)。

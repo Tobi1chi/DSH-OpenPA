@@ -1,32 +1,32 @@
 # 参与开发
 
-按[安装指南](install.md#安装)建立兄弟源码目录。IM 适配器放在 `pa-imgateway/` 下与 `gateway/` 并排，测试会从这个位置寻找一致性套件。只安装正在修改的仓库及其测试所需依赖。联调时在原仓库完成修改，再从 `pa-app` 运行 `node scripts/sync.mjs`、`npm install --ignore-scripts`、`npm run build`，使用独立运行目录启动。可用启动环境变量 `PA_RUN` 和 `PA_ENV` 指定联调数据和配置。
+按[安装指南](install.md#安装)递归克隆，在主仓根目录构建。核心模块在 `modules/` 直接编辑。pa-mem、pa-voice、pa-imgateway 和 pa-remote 是 Git 子模块。修改时先在子模块创建开发分支并推送，再在主仓提交对应路径的版本更新。网关和五个适配器共用一个仓库，分别在 `gateway/` 和各适配器目录执行下表命令。可用启动环境变量 `PA_RUN` 和 `PA_ENV` 指定联调数据和配置。
 
 ## 仓库验证入口
 
-| 仓库 | 在仓库根目录运行 |
+| 仓库 | 在对应模块目录运行 |
 | --- | --- |
-| [pa-app](https://github.com/Tobi1chi/pa-app) | 同步后 `npm test`、`npm run build` |
-| [pa-ui](https://github.com/Tobi1chi/pa-ui) | `npm run check`，含类型检查、单测、构建。联调用 `test/fixtures/` 的假模型和假服务 |
-| [pa-agentmsg](https://github.com/Tobi1chi/pa-agentmsg) | `npm test`、`npm run typecheck` |
-| [pa-mail](https://github.com/Tobi1chi/pa-mail) | `npm test`、`npm run typecheck`。假 IMAP/SMTP 验收入口见 `acceptance/` |
-| [pa-browser](https://github.com/Tobi1chi/pa-browser) | `npm test`、`npm run typecheck`。需要真 Chrome 的验收脚本在 `acceptance/`，路径按本机调整 |
-| [pa-agenda](https://github.com/Tobi1chi/pa-agenda) | `npm test`、`npm run typecheck`，用 `DSH_BIN` 指定 DSH 后可跑 `npm run test:smoke` |
+| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | `npm test`、`npm run build` |
+| [pa-ui](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-ui) | `npm run check`，含类型检查、单测、构建。联调用 `test/fixtures/` 的假模型和假服务 |
+| [pa-agentmsg](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agentmsg) | `npm test`、`npm run typecheck` |
+| [pa-mail](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-mail) | `npm test`、`npm run typecheck`。假 IMAP/SMTP 验收入口见 `acceptance/` |
+| [pa-browser](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-browser) | `npm test`、`npm run typecheck`。需要真 Chrome 的验收脚本在 `acceptance/`，路径按本机调整 |
+| [pa-agenda](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agenda) | `npm test`、`npm run typecheck`，用 `DSH_BIN` 指定 DSH 后可跑 `npm run test:smoke` |
 | [pa-mem](https://github.com/Tobi1chi/pa-mem) | `npm test`、`npm run typecheck`。设 `PA_MEM_BENCH=<pa-mem-bench 路径>` 时 `npm test` 另跑防泄漏检查。多 agent 冒烟需设 `DSH_BIN` 和 `PA_MEM_SMOKE_DIR`，运行 `node --test packages/dsh/test/integration/multi-agent.test.mjs` |
 | [pa-mem-bench](https://github.com/Tobi1chi/pa-mem-bench) | `npm run pa-bundle -- ../pa-mem` 准备源码，按 README 选择进程内或 DSH 沙箱评测 |
-| [pa-policy](https://github.com/Tobi1chi/pa-policy) | `npm test`、`npm run typecheck` |
+| [pa-policy](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-policy) | `npm test`、`npm run typecheck` |
 | [pa-policy-eval](https://github.com/Tobi1chi/pa-policy-eval) | `node scripts/stats.mjs` 校验统计，`node scripts/build.mjs` 重建数据 |
-| [pa-sense](https://github.com/Tobi1chi/pa-sense) | `npm test`、`npm run typecheck` |
+| [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | `npm test`、`npm run typecheck` |
 | [pa-voice](https://github.com/Tobi1chi/pa-voice) | `npm test`、`npm run typecheck`、`npm run demo` |
 | [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration` |
-| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway-feishu) | `npm test`、`npm run typecheck`，先构建通道和网关再跑 `npm run test:integration` |
-| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway-telegram) | `npm test`、`npm run typecheck`，测试使用假 Bot API 和本地代理 |
-| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway-wecom) | `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`，集成测试用 `WECOM_DSH_BIN` 指定 DSH |
-| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway-weixin) | `npm test`、`npm run typecheck`，带 `DSH_BIN` 时可跑 `node --test test/integration/dsh.test.mjs` |
+| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway/tree/main/feishu) | `npm test`、`npm run typecheck`，先构建通道和网关再跑 `npm run test:integration` |
+| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway/tree/main/telegram) | `npm test`、`npm run typecheck`，测试使用假 Bot API 和本地代理 |
+| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway/tree/main/wecom) | `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`，集成测试用 `WECOM_DSH_BIN` 指定 DSH |
+| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway/tree/main/weixin) | `npm test`、`npm run typecheck`，带 `DSH_BIN` 时可跑 `node --test test/integration/dsh.test.mjs` |
 
 假服务联调前清除真实模型密钥，DSH 启动时可能主动列模型。策略调参只用 dev 划分，记忆模块的变化与固定评测样本隔离。涉及真实账号的测试由用户授权并完成登录。
 
-提交标题建议用短句写明改动，例如 `修复晨报时间更新`。跨仓库改动分仓提交并互链。功能问题在拥有该服务的仓库开 issue，发行装配在 pa-app，本站导航或文档问题在 DSH-OpenPA。附版本、复现步骤和模拟输入，清理日志中的凭证和个人数据。
+提交标题建议用短句写明改动，例如 `修复晨报时间更新`。跨仓库改动分仓提交并互链。功能问题在拥有该服务的仓库开 issue，主仓模块、发行和文档问题集中在 DSH-OpenPA。附版本、复现步骤和模拟输入，清理日志中的凭证和个人数据。
 
 ## 推荐自定义什么、怎么做
 

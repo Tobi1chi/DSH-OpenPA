@@ -17,7 +17,7 @@
 
 </div>
 
-> This repository holds documentation, UI design references, and the ecosystem index. Plugin assembly, install scripts, and runtime commands live in [pa-app](https://github.com/Tobi1chi/pa-app).
+> This repository contains the server, web UI, core plugins and docs. Git submodules pin pa-mem, pa-voice, pa-imgateway and pa-remote. See [the server guide](SERVER.en.md).
 
 ---
 
@@ -118,7 +118,7 @@ flowchart LR
     </td>
     <td width="50%" valign="top">
       <strong>Browser Takeover, Multi-Channel & Safety</strong><br/>
-      Run web tasks in a resident Chrome via noVNC with instant human takeover; logins/submissions default to approval and payments are human-only. Web, Feishu, and Telegram share one main session. WeCom/Weixin are standalone adapters, voice currently runs a mock-vendor demo, and smart-glasses integration remains planned.
+      Run web tasks in a resident Chrome via noVNC with instant human takeover; logins/submissions default to approval and payments are human-only. Web, Feishu, and Telegram share one main session. WeCom/Weixin are standalone adapters, voice supports live calls, and smart-glasses integration remains planned.
     </td>
   </tr>
 </table>
@@ -127,23 +127,21 @@ flowchart LR
 
 ## Installation
 
-Requires an always-on Linux host and **Node.js >= 24.9**. Install DeepSeek Harness `0.2.2-rc.5` and the assembled modules via [pa-app](https://github.com/Tobi1chi/pa-app):
+Requires an always-on Linux host and **Node.js >= 24.9**. Install DeepSeek Harness `0.2.2-rc.5` and the assembled modules via [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md):
 
 ```sh
-# 1. Clone sibling repositories (see docs/install.md for full directory layout)
-# 2. Sync and build in pa-app
-cd ~/pa/pa-app
-node scripts/sync.mjs
-npm install --ignore-scripts
+git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
+cd DSH-OpenPA
+npm ci --ignore-scripts
 npm run build
 
-# 3. Configure .env and start
+# Configure .env and start
 cp env.example .env && chmod 600 .env   # set DEEPSEEK_API_KEY
 bin/pa doctor
 bin/pa start
 ```
 
-> See [Installation Guide](docs/install.md) (in Chinese) and [pa-app README](https://github.com/Tobi1chi/pa-app/blob/main/README.en.md) for SSH port forwarding, mail setup, Chrome/noVNC installation, and systemd autostart.
+> See [Installation Guide](docs/install.md) (in Chinese) and [pa-app README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.en.md) for SSH port forwarding, mail setup, Chrome/noVNC installation, and systemd autostart.
 
 ---
 
@@ -153,26 +151,28 @@ bin/pa start
 
 | Repository | Responsibility | Status | Module Docs |
 | --- | --- | --- | --- |
-| [pa-app](https://github.com/Tobi1chi/pa-app) | Release profile, install scripts, CLI launcher & daily jobs | `Default Assembly` | [pa-app](docs/modules/pa-app.md) |
-| [pa-ui](https://github.com/Tobi1chi/pa-ui) | Board, events, chat, settings & browser view | `Default Assembly` | [pa-ui](docs/modules/pa-ui.md) |
-| [pa-agentmsg](https://github.com/Tobi1chi/pa-agentmsg) | Inter-agent bus, status cards, reminders & notification budget | `Default Assembly` | [pa-agentmsg](docs/modules/pa-agentmsg.md) |
-| [pa-sense](https://github.com/Tobi1chi/pa-sense) | Read-only source contracts, sensing gateway & built-in connectors | `Default Assembly` | [pa-sense](docs/modules/pa-sense.md) |
-| [pa-mail](https://github.com/Tobi1chi/pa-mail) | IMAP archive, search, drafts & approved SMTP delivery | `Default Assembly` | [pa-mail](docs/modules/pa-mail.md) |
-| [pa-agenda](https://github.com/Tobi1chi/pa-agenda) | Local calendar and todos | `Default Assembly` | [pa-agenda](docs/modules/pa-agenda.md) |
+| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | Release profile, install scripts, CLI launcher & daily jobs | `Default Assembly` | [pa-app](docs/modules/pa-app.md) |
+| [pa-ui](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-ui) | Board, events, chat, settings & browser view | `Default Assembly` | [pa-ui](docs/modules/pa-ui.md) |
+| [pa-agentmsg](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agentmsg) | Inter-agent bus, status cards, reminders & notification budget | `Default Assembly` | [pa-agentmsg](docs/modules/pa-agentmsg.md) |
+| [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | Read-only source contracts, sensing gateway & built-in connectors | `Default Assembly` | [pa-sense](docs/modules/pa-sense.md) |
+| [pa-mail](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-mail) | IMAP archive, search, drafts & approved SMTP delivery | `Default Assembly` | [pa-mail](docs/modules/pa-mail.md) |
+| [pa-agenda](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agenda) | Local calendar and todos | `Default Assembly` | [pa-agenda](docs/modules/pa-agenda.md) |
 | [pa-mem](https://github.com/Tobi1chi/pa-mem) | Long-term memory, recall, nightly Dreaming & corrections | `Default Assembly` | [pa-mem](docs/modules/pa-mem.md) |
-| [pa-policy](https://github.com/Tobi1chi/pa-policy) | External content ingest gate & audit | `Default Assembly` | [pa-policy](docs/modules/pa-policy.md) |
-| [pa-browser](https://github.com/Tobi1chi/pa-browser) | Chrome sub-agent, web actions & human takeover | `Default Assembly` | [pa-browser](docs/modules/pa-browser.md) |
+| [pa-policy](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-policy) | External content ingest gate & audit | `Default Assembly` | [pa-policy](docs/modules/pa-policy.md) |
+| [pa-browser](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-browser) | Chrome sub-agent, web actions & human takeover | `Default Assembly` | [pa-browser](docs/modules/pa-browser.md) |
 | [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | IM pairing, routing, queues & approval responses | `Default Assembly` | [pa-imgateway](docs/modules/pa-imgateway.md) |
+| [pa-remote](https://github.com/Tobi1chi/pa-remote) | Device pairing and encrypted transport | Git submodule | [Guide](https://github.com/Tobi1chi/pa-remote#readme) |
+| [Mobile adapter](https://github.com/Tobi1chi/pa-imgateway/tree/main/app) | Phone channel | Bundled | [Protocol](https://github.com/Tobi1chi/pa-imgateway/blob/main/app/docs/protocol-notes.md) |
 
 ### Channel Adapters & Multimodal Extensions
 
 | Repository | Responsibility | Status | Module Docs |
 | --- | --- | --- | --- |
-| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway-feishu) | Feishu and Lark bot adapter | `Optional · Config-enabled` | [Feishu](docs/modules/pa-imgateway-feishu.md) |
-| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway-telegram) | Telegram Bot adapter | `Optional · Config-enabled` | [Telegram](docs/modules/pa-imgateway-telegram.md) |
-| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway-wecom) | WeCom intelligent bot adapter | `Standalone · Mock-verified` | [WeCom](docs/modules/pa-imgateway-wecom.md) |
-| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway-weixin) | Weixin ClawBot adapter | `Standalone · Unverified on device` | [Weixin](docs/modules/pa-imgateway-weixin.md) |
-| [pa-voice](https://github.com/Tobi1chi/pa-voice) | Full-duplex voice & task delegation prototype | `Prototype · Mock-vendor demo` | [Voice](docs/modules/pa-voice.md) |
+| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway/tree/main/feishu) | Feishu and Lark bot adapter | `Optional · Config-enabled` | [Feishu](docs/modules/pa-imgateway-feishu.md) |
+| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway/tree/main/telegram) | Telegram Bot adapter | `Optional · Config-enabled` | [Telegram](docs/modules/pa-imgateway-telegram.md) |
+| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway/tree/main/wecom) | WeCom intelligent bot adapter | `Standalone · Mock-verified` | [WeCom](docs/modules/pa-imgateway-wecom.md) |
+| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway/tree/main/weixin) | Weixin ClawBot adapter | `Standalone · Unverified on device` | [Weixin](docs/modules/pa-imgateway-weixin.md) |
+| [pa-voice](https://github.com/Tobi1chi/pa-voice) | Voice calls and delegation | Git submodule | [Voice](docs/modules/pa-voice.md) |
 
 ### Benchmarks & Evaluation
 

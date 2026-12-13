@@ -1,6 +1,6 @@
 # DSH-OpenPA
 
-> Documentation for a personal agent built on DeepSeek Harness 0.2.2-rc.5. The agent runs on an always-on Linux host. The pa-app repository assembles the Cordis plugins.
+> Documentation for a personal agent built on DeepSeek Harness 0.2.2-rc.5. The agent runs on an always-on Linux host. This repository assembles the Cordis plugins.
 
 Start with the repository overview, agent instructions, and installation guide. Module documentation describes the current source checkout. pa-sense is part of the assembly.
 
@@ -46,20 +46,20 @@ Start with the repository overview, agent instructions, and installation guide. 
 - [pa-imgateway-telegram module](docs/modules/pa-imgateway-telegram.md): Telegram adapter.
 - [pa-imgateway-wecom module](docs/modules/pa-imgateway-wecom.md): WeCom adapter.
 - [pa-imgateway-weixin module](docs/modules/pa-imgateway-weixin.md): Weixin ClawBot adapter.
-- [pa-app README](https://github.com/Tobi1chi/pa-app/blob/main/README.md): Assembly and installation.
-- [pa-ui README](https://github.com/Tobi1chi/pa-ui/blob/main/README.md): Web UI and development.
-- [pa-agentmsg README](https://github.com/Tobi1chi/pa-agentmsg/blob/main/README.md): Messaging contracts and configuration.
-- [pa-mail README](https://github.com/Tobi1chi/pa-mail/blob/main/README.md): Mail setup and workflows.
-- [pa-browser README](https://github.com/Tobi1chi/pa-browser/blob/main/README.md): Browser host and DSH integration.
-- [pa-agenda README](https://github.com/Tobi1chi/pa-agenda/blob/main/README.md): Calendar and todo tools and service.
+- [pa-app README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md): Assembly and installation.
+- [pa-ui README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/README.md): Web UI and development.
+- [pa-agentmsg README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/README.md): Messaging contracts and configuration.
+- [pa-mail README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/README.md): Mail setup and workflows.
+- [pa-browser README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-browser/README.md): Browser host and DSH integration.
+- [pa-agenda README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/README.md): Calendar and todo tools and service.
 - [pa-mem README](https://github.com/Tobi1chi/pa-mem/blob/main/README.md): Memory design and setup.
 - [pa-mem-bench README](https://github.com/Tobi1chi/pa-mem-bench/blob/main/README.md): Benchmark runs and datasets.
-- [pa-policy README](https://github.com/Tobi1chi/pa-policy/blob/main/README.md): Ingest presets and audit behavior.
+- [pa-policy README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/README.md): Ingest presets and audit behavior.
 - [pa-policy-eval README](https://github.com/Tobi1chi/pa-policy-eval/blob/main/README.md): Dataset generation and splits.
-- [pa-sense README](https://github.com/Tobi1chi/pa-sense/blob/main/README.md): Sensing tools and connectors.
+- [pa-sense README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/README.md): Sensing tools and connectors.
 - [pa-voice README](https://github.com/Tobi1chi/pa-voice/blob/main/README.md): Voice demo and validation status.
-- [pa-imgateway README](https://github.com/Tobi1chi/pa-imgateway/blob/main/README.md): Shared channel gateway.
-- [pa-imgateway-feishu README](https://github.com/Tobi1chi/pa-imgateway-feishu/blob/main/README.md): Feishu and Lark setup.
-- [pa-imgateway-telegram README](https://github.com/Tobi1chi/pa-imgateway-telegram/blob/main/README.md): Telegram setup.
-- [pa-imgateway-wecom README](https://github.com/Tobi1chi/pa-imgateway-wecom/blob/main/README.md): WeCom setup.
-- [pa-imgateway-weixin README](https://github.com/Tobi1chi/pa-imgateway-weixin/blob/main/README.md): Weixin ClawBot setup.
+- [pa-imgateway README](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/README.md): Shared channel gateway.
+- [pa-imgateway-feishu README](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/README.md): Feishu and Lark setup.
+- [pa-imgateway-telegram README](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/README.md): Telegram setup.
+- [pa-imgateway-wecom README](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/README.md): WeCom setup.
+- [pa-imgateway-weixin README](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/README.md): Weixin ClawBot setup.

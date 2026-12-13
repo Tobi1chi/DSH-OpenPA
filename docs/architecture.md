@@ -45,7 +45,7 @@ flowchart TB
   Core -->|状态和原文| Local
 ```
 
-`pa-app` 用 `scripts/sync.mjs` 把兄弟仓库的源码同步进 `modules/`，作为 npm 工作区安装，启动时生成 `pa` profile。DSH Base 和 Web App 在前，功能 bundle 随后。发行配置 `profile/cordis.patch.yml` 由 `@pa-app/shell` 作为 bundle 层加载，写入角色、工具权限和默认模型。飞书、Telegram 有本地配置文件时才加载，其他 IM 适配器和语音可单独装入 DSH。模块仓库可以单独开发和测试，完整联调以发行 profile 为准。网页设置写进运行 profile 自己的 patch（用户层），启动和重启不会覆盖，见[设置](config.md)。
+`pa-app` 通过 npm 工作区直接安装主仓模块和四个 Git 子模块，启动时生成 `pa` profile。DSH Base 和 Web App 在前，功能 bundle 随后。发行配置 `profile/cordis.patch.yml` 由 `@pa-app/shell` 作为 bundle 层加载，写入角色、工具权限和默认模型。飞书、Telegram 有本地配置文件时才加载，手机适配器和语音由发行版加载，微信和企微可单独安装。模块仓库可以单独开发和测试，完整联调以发行 profile 为准。网页设置写进运行 profile 自己的 patch（用户层），启动和重启不会覆盖，见[设置](config.md)。
 
 ## 运行中的角色与消息
 

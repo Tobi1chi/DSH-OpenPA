@@ -1,0 +1,12 @@
+[submodule "modules/pa-mem"]
+	path = modules/pa-mem
+	url = https://github.com/Tobi1chi/pa-mem.git
+[submodule "modules/pa-voice"]
+	path = modules/pa-voice
+	url = https://github.com/Tobi1chi/pa-voice.git
+[submodule "modules/pa-remote"]
+	path = modules/pa-remote
+	url = https://github.com/Tobi1chi/pa-remote.git
+[submodule "modules/pa-imgateway"]
+	path = modules/pa-imgateway
+	url = https://github.com/Tobi1chi/pa-imgateway.git

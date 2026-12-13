@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/pa-app) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-policy.md)
+[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-policy.md)
 
 </div>
 
@@ -117,3 +117,7 @@ npm run typecheck                         # 类型检查
 ## 许可证
 
 [MIT](LICENSE)
+
+## 操作审批
+
+`paPolicy.needsApproval(action)` 供各模块查询当前的审批设置。对外邮件、提交表单与登录默认询问，删除文件默认关闭，付款始终询问。修改立即生效。邮件发送绑定草稿版本，浏览器在操作前申请审批。

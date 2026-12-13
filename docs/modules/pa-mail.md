@@ -18,7 +18,7 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 | `packages/dsh/src/plugin.ts`、`tools.ts`、`send.ts`、`presentation.ts` | 注册工具与 `paMailSource`，选择事件发布路径，接入发送审批，给模型所见的外部正文加边界并交 `paPolicy` 检查。 |
 | `packages/cli` | 账号设置、诊断、收信、搜索、草稿、确认发送与脚本化管理。 |
 
-主要类型是 `MailService`、`SearchQuery`、`MailView`、`DraftView`、`SendPreview` 和 `SendOutcome`。源码在 [core/types.ts](https://github.com/Tobi1chi/pa-mail/blob/main/packages/core/src/types.ts)。
+主要类型是 `MailService`、`SearchQuery`、`MailView`、`DraftView`、`SendPreview` 和 `SendOutcome`。源码在 [core/types.ts](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/packages/core/src/types.ts)。
 
 ## 关键流程
 
@@ -45,7 +45,7 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 
 ## 配置
 
-插件 `dataDir`（默认 `$PA_DATA_DIR/pa-mail`，pa-app 用 `PA_MAIL_DIR` 指定）、`timing`、`enabled`（默认 true）选择路径、重连与轮询间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由 pa-policy 的 `approval.externalMail` 管理，没有 pa-policy 时默认确认。[配置与协议](https://github.com/Tobi1chi/pa-mail/blob/main/docs/contract.md)
+插件 `dataDir`（默认 `$PA_DATA_DIR/pa-mail`，pa-app 用 `PA_MAIL_DIR` 指定）、`timing`、`enabled`（默认 true）选择路径、重连与轮询间隔和是否启用。账号配置含归属、IMAP/SMTP、安全方式、代理、回填与轮询、`folders.drafts` 和 `folders.sent`。`folders.drafts: "local"` 可仅留本地草稿。账号由用户运行 `bin/pa mail add` 加入。外发审批由 pa-policy 的 `approval.externalMail` 管理，没有 pa-policy 时默认确认。[配置与协议](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/docs/contract.md)
 
 ## 数据与持久化
 
@@ -53,8 +53,8 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 
 ## 测试
 
-`npm test`、`npm run typecheck`。core 测试用假 IMAP/SMTP、代理和 DNS 夹具，覆盖配置、回填、同步、归档、草稿、主人验证以及结果不明的投递；DSH 测试检查工具、内容检查、事件发布路径和发送审批；CLI 测试覆盖账号、草稿和终端确认发送。另有 [验收入口](https://github.com/Tobi1chi/pa-mail/blob/main/acceptance/run.sh)。
+`npm test`、`npm run typecheck`。core 测试用假 IMAP/SMTP、代理和 DNS 夹具，覆盖配置、回填、同步、归档、草稿、主人验证以及结果不明的投递；DSH 测试检查工具、内容检查、事件发布路径和发送审批；CLI 测试覆盖账号、草稿和终端确认发送。另有 [验收入口](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/acceptance/run.sh)。
 
 ## 已知限制与计划
 
-真实邮箱登录、不同客户端的线程与已发送文件夹行为需要按平台验证。工具仅编辑纯文本草稿，无法自己添加附件或改富文本；可发送服务器已保存的既有附件和富文本。附件只下载不解析，正文解析上限 1 MiB。某些 IMAP 服务器缺少 UIDPLUS，删除自有草稿的核对存在短暂并发窗口。[真实邮箱验收清单](https://github.com/Tobi1chi/pa-mail/blob/main/docs/real-mailbox-checklist.md)
+真实邮箱登录、不同客户端的线程与已发送文件夹行为需要按平台验证。工具仅编辑纯文本草稿，无法自己添加附件或改富文本；可发送服务器已保存的既有附件和富文本。附件只下载不解析，正文解析上限 1 MiB。某些 IMAP 服务器缺少 UIDPLUS，删除自有草稿的核对存在短暂并发窗口。[真实邮箱验收清单](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/docs/real-mailbox-checklist.md)

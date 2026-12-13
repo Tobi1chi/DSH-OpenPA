@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/pa-app) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-browser.md)
+[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-browser.md)
 
 </div>
 
@@ -77,7 +77,7 @@
 - 修改宿主配置后需重新生成单元并重启对应服务。可用 `pa-browser install --print` 预览单元内容，或用 `--runtime-dir DIR` 输出到指定目录。
 - DSH 插件提供 `paBrowser.status()` 和 `paBrowser.control(action)`：PA 网页可查看实时画面、暂停、接管或交还，接管在当前浏览器操作到达步骤边界后开放输入。
 - `pa-browser.model` 可在网页「模型分工」中修改，格式为 `provider/model`。
-- 装有通道网关时，网页表单和登录控件遵循 `approval.rules`；付款操作由浏览器固定规则拦住并交给用户。
+- 网页表单和登录审批遵循 `pa-policy.approval`；付款操作由浏览器固定规则拦住并交给用户。
 
 ## 浏览器子助理
 

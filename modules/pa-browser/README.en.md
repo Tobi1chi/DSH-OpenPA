@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/pa-app/blob/main/README.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-browser.md)
+[Overview](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/README.en.md) · [App Assembly](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.en.md) · [Module Docs](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-browser.md)
 
 </div>
 
@@ -77,7 +77,7 @@ The data directory is set via `--data-dir` (CLI) or `dataDir` (plugin). It defau
 - After changing host settings, regenerate unit files and restart the corresponding services. Preview units with `pa-browser install --print`, or write them elsewhere with `--runtime-dir DIR`.
 - The DSH plugin exposes `paBrowser.status()` and `paBrowser.control(action)`. The PA web UI can view the live screen, pause, take over, or hand back control (takeover opens input after the active browser action reaches a step boundary).
 - `pa-browser.model` can be changed in the web UI under Model Routing using `provider/model` format.
-- With a channel gateway installed, web forms and login controls respect `approval.rules`, while payments are always halted by fixed browser rules and handed over to the user.
+- Web forms and login controls respect `pa-policy.approval`, while payments are always halted by fixed browser rules and handed over to the user.
 
 ## Browser Sub-agent
 

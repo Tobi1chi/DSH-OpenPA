@@ -1,1 +1,13 @@
 .DS_Store
+node_modules/
+/run/
+.env
+.env.*
+*.local
+*.log
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+dist/
+.tmp/

@@ -19,4 +19,4 @@ private setIdentity(identity: Identity): void {
 
 自定义样式用 `var(--pa-accent)` 取主题色，文字和背景用 `--pa-ink`、`--pa-paper`、`--pa-panel`，浅色和深色主题会自动切换。
 
-[身份契约](https://github.com/Tobi1chi/pa-ui/blob/main/src/shared/identity.ts) · [主题与界面状态](https://github.com/Tobi1chi/pa-ui/blob/main/src/client/mode.ts) · [头像上传](https://github.com/Tobi1chi/pa-ui/blob/main/src/node/avatar.ts)
+[身份契约](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/shared/identity.ts) · [主题与界面状态](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/client/mode.ts) · [头像上传](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/avatar.ts)

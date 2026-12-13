@@ -14,7 +14,7 @@
 ![Status](https://img.shields.io/badge/Status-Default_Assembly-4150D6?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
-[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/pa-app) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-mail.md)
+[文档总览](https://github.com/Tobi1chi/DSH-OpenPA) · [发行组装](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) · [模块文档](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/docs/modules/pa-mail.md)
 
 </div>
 
@@ -135,7 +135,7 @@ dsh --profile pa
   - 装有 `paPolicy` 时，进入模型的外部邮件内容会先经过检查；只有单独标出的「主人写的（已验证）」可作为主人交代。
 - **来源读取与网关规则**：
   - `paMailSource.read({ id })` 支持卡片引用的 `mail:编号` 和 `thread:编号`，返回主题、发件人和正文；Gmail 邮件存在 Message-ID 时还会返回 `webUrl`。
-  - 装有通道网关时，网页 `approval.rules.externalMail` 控制普通 `mail_send` 是否请求审批；投递结果不明时的重发仍会强制确认。
+  - 装有 pa-policy 时，`pa-policy.approval.externalMail` 控制普通 `mail_send` 是否请求审批；投递结果不明时的重发仍会强制确认。
 
 > **安全边界提示**：能够运行 shell 的 agent 若拥有同账号的文件读取权限，即可读取 `secrets.json`，且能开伪终端的程序亦可模拟终端输入。请务必在 DSH 的 bash 沙箱中禁止访问整个邮件数据目录（包括通过 `PA_MAIL_DIR` 或 `--data-dir` 指定的路径）。
 
