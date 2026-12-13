@@ -807,6 +807,18 @@
       "detail": ""
     },
     {
+      "id": "GT-63",
+      "scope": [
+        "mobile_app"
+      ],
+      "text": "pa-mobile 已有 Android 21 屏基线，2026-12-10 产品设计扩至 26 屏。App 的能力、UX 和实现合同在 pa-mobile 自有架构中维护。",
+      "constraint": "主机数据分别由主 PA、手机 adapter 和所属插件持有。移动端浏览器接管、记忆管理及采集按配对身份接入，具体流程和验收见手机端架构。",
+      "source": "pa-mobile/docs/ux/mobile-contracts.md",
+      "date": "2026-12-10",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
       "id": "GT-64",
       "scope": [
         "pa_sense",

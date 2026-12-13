@@ -1,5 +1,5 @@
 {
-  "step": 135,
+  "step": 138,
   "topology": "pipeline",
   "nodes": [
     {
@@ -322,9 +322,9 @@
         }
       ],
       "entry_children": [
-        "pa_sense",
         "pa_agenda",
-        "pa_mail"
+        "pa_mail",
+        "pa_sense"
       ],
       "exit_children": [
         "pa_sense",
@@ -375,7 +375,7 @@
       "status": "super_node",
       "type": "stage",
       "stage": "",
-      "spec": "只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。\n包含：pa-imgateway · IM 网关、pa-voice · 语音、pa-ui · 网页界面、主 PA",
+      "spec": "只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。\n包含：pa-imgateway · IM 网关、pa-remote · 远程边缘、pa-voice · 语音、pa-ui · 网页界面、主 PA",
       "impl": "built",
       "file_path": "",
       "last_tag": "",
@@ -521,6 +521,24 @@
           ]
         },
         {
+          "id": "pa_remote",
+          "label": "pa-remote · 远程边缘",
+          "status": "solid",
+          "type": "plugin",
+          "stage": "交互",
+          "spec": "无 Tailscale 的 P2P 优先远程接入与媒体边缘（Go pion/webrtc sidecar + Noise IK 零知识加密）：提供桌面扫码配对与设备吊销、冷控制面多路复用、浏览器只读/租约接管桥与低带宽 WebRTC 音视频桥。\n提供服务：paRemote\n使用服务：paImGateway\n代码：modules/pa-remote",
+          "file_path": "modules/pa-remote",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "unit",
+            "date": ""
+          },
+          "refs": [
+            "modules/pa-remote"
+          ]
+        },
+        {
           "id": "pa_voice",
           "label": "pa-voice · 语音",
           "status": "super_node",
@@ -645,7 +663,7 @@
           "status": "solid",
           "type": "plugin",
           "stage": "交互",
-          "spec": "看板、事件页、设置页和网页对话；网页对话直接接主会话，看板读总线的现状卡和提醒、日程待办和各聊天渠道的状态。\n使用服务：paAgenda、paAgentmsg、paBrowser、paImGateway、paJobs、paMailSource、paSense、paVoice\n代码：modules/pa-ui",
+          "spec": "看板、事件页、设置页和网页对话；网页对话直接接主会话，看板读总线的现状卡和提醒、日程待办和各聊天渠道的状态。\n使用服务：paAgenda、paAgentmsg、paBrowser、paImGateway、paJobs、paMailSource、paRemote、paSense、paVoice\n代码：modules/pa-ui",
           "file_path": "modules/pa-ui",
           "last_tag": "",
           "impl": "built",
@@ -663,7 +681,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "交互",
-          "spec": "处理用户交办、晨报和主动联系。空闲心跳查看状态与变化摘要，按需查原文或设置 watch。被唤醒后自行决定是否行动和联系用户。\n常驻会话 pa-main\n订阅：digest.morning\n工具：im_send、send、raise、open_topic、read_topic、update_card、watch、browser、coding、send_message、web_search、pa_read、calendar、todo、memory_deep_search、memory_feedback、mail_search、mail_read、mail_draft、mail_send、source_list、source_search、source_read",
+          "spec": "处理用户交办、晨报和主动联系。空闲心跳查看状态与变化摘要，按需查原文或设置 watch。被唤醒后自行决定是否行动和联系用户。\n常驻会话 pa-main\n订阅：digest.morning\n工具：im_send、voice_call、send、raise、open_topic、read_topic、update_card、watch、browser、coding、send_message、web_search、pa_read、calendar、todo、memory_deep_search、memory_feedback、mail_search、mail_read、mail_draft、mail_send、source_list、source_search、source_read",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -703,10 +721,22 @@
           "contract": "调用 paTranscriber；调用 paVoice ⇄ 调用 paAppCalls"
         },
         {
+          "from": "pa_remote",
+          "to": "pa_imgateway",
+          "dep": true,
+          "contract": "调用 paImGateway"
+        },
+        {
           "from": "pa_ui",
           "to": "pa_imgateway",
           "dep": true,
           "contract": "调用 paImGateway"
+        },
+        {
+          "from": "pa_ui",
+          "to": "pa_remote",
+          "dep": true,
+          "contract": "调用 paRemote"
         },
         {
           "from": "pa_ui",
@@ -717,7 +747,7 @@
         {
           "from": "agent_main",
           "to": "pa_imgateway",
-          "contract": "工具 im_send"
+          "contract": "工具 im_send、voice_call"
         },
         {
           "from": "pa_ui",
@@ -1110,7 +1140,7 @@
           "status": "super_node",
           "type": "super_node",
           "stage": "底座",
-          "spec": "管理消息、话题、现状卡、主动提醒及反应。watch 支持定时、话题和事件，结构化订阅在聚合前逐条匹配。消息先落库再唤醒，处理完才算送达。\n提供服务：paAgentmsg\n使用服务：paImGateway、paPolicy、paSense\n注册工具：card_close、card_retitle、cards_review、open_topic、raise、read_topic、send、send_message、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
+          "spec": "管理消息、话题、现状卡、主动提醒及反应。watch 支持定时、话题和事件，结构化订阅在聚合前逐条匹配。消息先落库再唤醒，处理完才算送达。\n提供服务：paAgentmsg\n使用服务：paImGateway、paPolicy\n注册工具：card_close、card_retitle、cards_review、open_topic、raise、read_topic、send、send_message、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -1270,17 +1300,17 @@
       "contract": "pa-agentmsg · 消息总线 → pa-policy · 审查与审批：调用 paPolicy"
     },
     {
-      "from": "stage_base",
-      "to": "stage_sense",
-      "kind": "bidirectional",
-      "dep": true,
-      "contract": "pa-agentmsg · 消息总线 → pa-sense · 来源接入：调用 paSense；pa-shell · 组装与定时 → pa-agenda · 日程与待办：调用 paAgenda ⇄ pa-sense · 来源接入 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-mail · 邮件 → pa-agentmsg · 消息总线：调用 paAgentmsg"
-    },
-    {
       "from": "stage_interaction",
       "to": "stage_base",
       "kind": "bidirectional",
       "contract": "pa-voice · 语音 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-shell · 组装与定时：调用 paJobs；主 PA → pa-agentmsg · 消息总线：工具 send、raise、open_topic、read_topic、update_card、watch、send_message；主 PA → DeepSeek Harness：工具 coding、web_search ⇄ pa-agentmsg · 消息总线 → 主 PA：连续空闲后的心跳，或显式 watch 命中的事件和订阅备注；pa-shell · 组装与定时 → 主 PA：事件 digest.morning"
+    },
+    {
+      "from": "stage_sense",
+      "to": "stage_base",
+      "kind": "bidirectional",
+      "dep": true,
+      "contract": "pa-sense · 来源接入 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-mail · 邮件 → pa-agentmsg · 消息总线：调用 paAgentmsg ⇄ pa-shell · 组装与定时 → pa-agenda · 日程与待办：调用 paAgenda"
     },
     {
       "from": "stage_sense",

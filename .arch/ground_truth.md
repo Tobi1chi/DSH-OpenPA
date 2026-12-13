@@ -160,6 +160,11 @@
 - [GT-58] MVP 先不等眼镜，但感知来源要像 pa-imgateway 一样先做好连接器接口：通用契约 + 网关 + 契约测试，以后加来源只需写一个连接器 -> 架构约束：整理助理和注意力中枢只用 source_list / source_search / source_read 这套通用工具和 sense.* 事件，不为单个来源写专用逻辑；连接器不得提供写操作；来源的内部机制（如眼镜的说话人、同步）留在连接器里
   - 来源：用户决定 2026-12-02；参照 ~/Workspace/AI/pa-imgateway/gateway（ChannelAdapter、conformance） · 日期：2026-12-02
 
+## 作用域 · mobile_app
+
+- [GT-63] pa-mobile 已有 Android 21 屏基线，2026-12-10 产品设计扩至 26 屏。App 的能力、UX 和实现合同在 pa-mobile 自有架构中维护。 -> 架构约束：主机数据分别由主 PA、手机 adapter 和所属插件持有。移动端浏览器接管、记忆管理及采集按配对身份接入，具体流程和验收见手机端架构。
+  - 来源：pa-mobile/docs/ux/mobile-contracts.md · 日期：2026-12-10
+
 ## 作用域 · pa_sense, pa_agentmsg, agent_main
 
 - [GT-64] 心跳展示已启用感知来源的当前状态和变化摘要，重复切换聚合，主 PA 自主查明细。 -> 架构约束：用只读连接器报告观测，沿用 source_list、source_search、source_read。原始观测和订阅备注各自标明来源，避免把模型推断写成用户事实。
