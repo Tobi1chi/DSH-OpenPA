@@ -58,6 +58,11 @@ plugins:
     stage: 交互
     label: 网页界面
     purpose: 看板、事件页、设置页和网页对话；网页对话直接接主会话，看板读总线的现状卡和提醒、日程待办和各聊天渠道的状态。
+  pa-remote:
+    id: pa_remote
+    stage: 交互
+    label: 远程边缘
+    purpose: 无 Tailscale 的 P2P 优先远程接入与媒体边缘（Go pion/webrtc sidecar + Noise IK 零知识加密）：提供桌面扫码配对与设备吊销、冷控制面多路复用、浏览器只读/租约接管桥与低带宽 WebRTC 音视频桥。
   pa-voice:
     id: pa_voice
     stage: 交互

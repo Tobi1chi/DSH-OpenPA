@@ -24,6 +24,7 @@
     "modules/pa-voice/packages/dsh",
     "modules/pa-voice/packages/providers",
     "modules/pa-voice/packages/transport-ws",
+    "modules/pa-remote",
     "modules/pa-ui"
   ],
   "scripts": {

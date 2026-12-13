@@ -46,6 +46,7 @@ function env() {
     ...out, TZ: "Asia/Shanghai", DSH_HOME: home, DSH_TELEMETRY_DISABLED: "1",
     ...(proxy ? { https_proxy: proxy, NODE_USE_ENV_PROXY: "1", no_proxy: [...new Set([out.no_proxy || "127.0.0.1,localhost,api.deepseek.com", ...local])].join(",") } : {}),
     PA_DATA_DIR: data, PA_WORKSPACE: join(data, "workspace"), PA_PAIR_COMMAND: `${join(root, "bin/pa")} pair`, PA_MAIL_DIR: join(data, "pa-mail"),
+    PA_REMOTE_DSH_UPSTREAM: out.PA_REMOTE_DSH_UPSTREAM || `http://127.0.0.1:${out.PA_PORT || "8765"}`,
     PA_MEMORY_DB: join(data, "pa-mem/mem.db"), PA_DAYLOG_DIR: join(data, "pa-mem/daylog"),
     PA_RECENT_DIALOGUE_READERS: "pa-info",
     PA_PERSONA: readPersona(out.PA_PERSONA_FILE ?? join(run, "persona.md")),
@@ -55,7 +56,7 @@ function env() {
     PA_CHAT_API_KEY: out.PA_CHAT_API_KEY || out.DEEPSEEK_API_KEY || "",
   };
 }
-const bundles = ["@pa-mem/dsh", "@pa-agentmsg/dsh", "@pa-imgateway/dsh", "@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app", "@pa-voice/dsh", "@pa-browser/dsh", "@pa-sense/dsh", "@pa-mail/dsh", "@pa-policy/dsh", "@pa-agenda/dsh", "@pa-ui/dsh", "@pa-app/shell"];
+const bundles = ["@pa-mem/dsh", "@pa-agentmsg/dsh", "@pa-imgateway/dsh", "@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app", "@pa-remote/dsh", "@pa-voice/dsh", "@pa-browser/dsh", "@pa-sense/dsh", "@pa-mail/dsh", "@pa-policy/dsh", "@pa-agenda/dsh", "@pa-ui/dsh", "@pa-app/shell"];
 function setup() {
   const nm = join(profile, "node_modules"), target = join(root, "node_modules");
   const nmStat = lstatSync(nm, { throwIfNoEntry: false });
@@ -67,8 +68,10 @@ function setup() {
   const channel = name => existsSync(join(data, "pa-imgateway", name, "config.json"));
   const voiceProvider = env().PA_VOICE_PROVIDER;
   const off = new Set((process.env.PA_OFF ?? "").split(",").filter(Boolean));
+  const hasRemote = existsSync(join(root, "node_modules", "@pa-remote/dsh")) && !off.has("@pa-remote/dsh");
   const use = bundles.filter(b => existsSync(join(root, "node_modules", b)) && !off.has(b)
-    && (!["@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app"].includes(b) || channel(b.split("/")[1]))
+    && (!["@pa-imgateway/feishu", "@pa-imgateway/telegram"].includes(b) || channel(b.split("/")[1]))
+    && (b !== "@pa-imgateway/app" || channel("app") || hasRemote)
     && (b !== "@pa-voice/dsh" || voiceProvider));
   if (process.env.PA_TEST_BUNDLE) use.push(process.env.PA_TEST_BUNDLE);
   writeFileSync(join(profile, "package.json"), JSON.stringify({ name: "pa", private: true, dependencies: {}, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", ...use] } } }, null, 2));

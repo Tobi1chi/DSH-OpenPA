@@ -3,6 +3,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import Schema from "@deepseek-ai/schemastery";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type {} from "@deepseek-ai/dsh-tools";
+import * as bashTool from "@deepseek-ai/dsh-tool-bash";
 import type {} from "@deepseek-ai/dsh-agent-preset-registry";
 import type {} from "@deepseek-ai/dsh-agent-default-model";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
@@ -45,7 +46,7 @@ export const Config = Schema.object({
 });
 
 // 只给主 PA 和信息聚合用的工具，coding agent 看不到。浏览器助理自己限制。
-const paOnly = ["im_send", "send", "raise", "open_topic", "read_topic", "update_card", "watch", "browser", "coding", "calendar", "todo",
+const paOnly = ["im_send", "voice_call", "send", "raise", "open_topic", "read_topic", "update_card", "watch", "browser", "coding", "calendar", "todo",
   "memory_feedback", "mail_search", "mail_read", "mail_draft", "mail_send", ...dreamSourceTools];
 
 export function apply(ctx: Context, config: Config = {}): void {
@@ -56,8 +57,13 @@ export function apply(ctx: Context, config: Config = {}): void {
   const own = (agent: Agent) => ["pa-main", "pa-info"].includes(String(agent.session.id));
   const isBrowser = (agent: Agent) => ctx.get("agentPresets")?.composedPreset(agent.ctx) === "browser";
   const pa = (agent: Agent) => own(agent) || isBrowser(agent);
-  ctx.on("agent/created", function ({ agent }) {
+  ctx.on("agent/created", async function ({ agent }) {
+    if (String(agent.session.id) === "pa-main" && process.platform !== "win32" && !agent.ctx.tools.get("bash", agent)) {
+      await agent.ctx.plugin(bashTool);
+    }
     if (pa(agent) || ctx.get("agentPresets")?.composedPreset(agent.ctx) === "dream") return undefined;
+    const bus = ctx.get("paAgentmsg") as { isVoiceBranch?(agent: Agent): boolean } | undefined;
+    if (bus?.isVoiceBranch?.(agent)) return undefined;
     const deny = [...paOnly, "pa_read"].filter(tool => ctx.tools.get(tool));
     if (deny.length) agent.ctx.tools.restrict({ deny });
     return undefined;
