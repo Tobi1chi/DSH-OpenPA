@@ -38,10 +38,42 @@ flowchart LR
 - `paAgentmsg.publish(e: ExternalEvent): Promise<Ack>`；`userMessage(m: UserMessage): Promise<Ack>`；`userAction(a: InboundAction): Promise<Ack>`。Ack 包含 `accepted` 和 `duplicate`。
 - `paAgentmsg.setUserRecipient(r: UserRecipient): () => void` 注册送达方；`imSend(m: ImSendArgs & { session: string })` 返回稳定 key、按钮与话题，或错误。
 - `openCards(): OpenCard[]`、`closedCards(limit?)`、`cardDetail(id): CardDetail | null`、`reminders()`、`activityCounts(range)`、`recentActivity(options?)`、`pendingDigest()`、`surfacingForCall(callId)`、`attentionRules()`、`modelRoles()`、`onChange(cb)` 供网页与其他模块读取。
-- 工具 `send({ topic, body, type?, to?, refs?, reply_to?, ... })`、`raise({ reason, request?, refs?, ... })`、`open_topic({ goal, owner?, ... })`、`read_topic({ topic?, after?, limit? })`、`update_card({ topic, version, ... })`、`watch({ at?, event?, topic?, note?, cancel?, cause? })`。
+- 工具 `send({ topic, body, type?, to?, refs?, reply_to?, ... })`、`raise({ reason, request?, refs?, ... })`、`open_topic({ goal, owner?, ... })`、`read_topic({ topic?, after?, limit? })`、`update_card({ topic, version, ... })`。统一入口 `watch` 保留定时、话题、事件模式和 `cause` 参数，另支持[结构化订阅](#结构化订阅)。
 - 发行订阅：注意力中枢订阅 `sense.*`、`mail.*`、`dream.followups`，主 PA 订阅 `digest.morning`。夜间整理会话经 `mountDreamSurfacing(scope, date)` 获得 `surfacing_yesterday`、`surfacing_mark`，经 `mountDreamCards(scope)` 获得 `cards_review`、`card_close`、`card_retitle`，都由 shell 挂载。夜间整理可以给办完、过时或被取代的现状卡结案，也可以改写截断的目标；它不处理长期清单（`待看`、`attention-rules`），也不给用户承诺结案。注意力中枢用 `surfacing_recent` 查近期反应。
 
+## 结构化订阅
+
+主 PA 可以在对话、心跳或其他唤醒中决定要等什么。先用 `source_list` 确认来源可用，按它声明的事件名和字段设置条件。例如只关注编辑器接下来两小时内的第一次退出。
+
+```js
+watch({
+  source: "desktop",
+  event: "application_closed",
+  filter: { application: "ExampleEditor" },
+  note: "看看上次讨论的工程还有没有未完成的事",
+  once: true,
+  expires: "+2h"
+})
+```
+
+| 字段 | 语义 |
+| --- | --- |
+| `source` | 一个来源 ID，或多个 ID 的数组，命中任一来源即可。 |
+| `event` | 来源内的事件短名。上例对应总线上的 `sense.desktop.application_closed`。 |
+| `filter` | 可选。逐项对照事件 `data` 的一级字段，值和类型都要相等。 |
+| `note` | 订阅者写给未来自己的备注。触发时与观测内容分开呈现。 |
+| `once` | 设为 `true` 时首次命中后移除，默认持续关注。 |
+| `expires` | 可选的失效时间，支持相对时间和带时区的 ISO 时间。过期后停止匹配。 |
+
+调用 `watch()` 查询自己的订阅，用 `watch({ cancel: "w-17" })` 取消返回的编号。旧的 `watch({ at: "+30m", note: "复查进度" })`、`watch({ topic: "T-5" })` 和单独的 `event` 模式继续可用。二期计划沿用同一接口支持自然语言条件，当前只用结构化字段匹配感知事件。
+
+宿主按事件发生时间排除订阅建立前的旧记录，投递时检查是否过期。主 PA 显式订阅的感知事件可直达自己的收件箱。桌面这类观测跳过静态通配订阅，即使多次切换在心跳中合并成一项，订阅仍能命中其中的单次事件。订阅不绑定发消息或执行任务的动作。
+
 ## 配置
+
+发行配置在 `pa-agentmsg` 的 `config` 下设置 `heartbeatMinutes: 10`，设为 `0` 可关闭空闲心跳。主 PA 每轮处理结束后重新计时，用户输入优先。心跳附带[感知来源](pa-sense.md)的状态和变化摘要。此配置独立于夜间上下文整理所用的 `context.idleMinutes`。
+
+宿主按上一次实际进入主会话的心跳时间取变化，首次回看一个心跳周期。桌面按事件类型汇总，前台切换次数在 `count`，最近一次切换时间在 `latest.at`，应用名在 `latest.meta.application`。观测作为外部资料附在消息里。没有可用观测时只提供时间。需要更多细节时，由主 PA 查来源记录。
 
 `agents` 定义角色 ID、会话、工具列表、订阅和人设。`kinds`、`statuses`、`fields`、`prompt` 调整消息约定。`limits` 管合并、重试、有效期和话题容量，`context` 管上下文切换时机。`roleModels`、`quietHours` 和 `limits.dailyNotifyCap` 即时生效。免打扰时段默认关闭（启用后为 23:30–07:30），期间非紧急的主动通知改留晨报。每日主动通知上限默认 5，设 0 不限；答复主 PA 交办的消息不计入。
 

@@ -30,4 +30,14 @@ export function apply(ctx: Context) {
 - 推送来源在 `start(sink)` 之后调用 `sink.event(event)`，返回的 Promise 完成即表示事件已持久入队。重连和重启后同一事件沿用原 ID。来源原文一律按外部资料进入上下文，只有来源自己生成的状态事件才能标 `trust: "system"`。
 - 用 `@pa-sense/conformance` 的 `defineConformance` 验证契约。挂载后用 `source_list`、`source_read` 工具核对状态和原文。推送事件的类型是 `sense.<来源>.<kind>`，要进入注意力筛选，检查目标角色订阅了对应的 `sense.*`。写操作交给单独的工具，走它自己的审批。
 
+## 让主 PA 能主动关注来源
+
+在 `capabilities` 中声明来源能提供的观测和事件，保持事件短名与 `sink.event` 发送的 `kind` 一致。把可筛选值写进 `data` 一级字段，保持字段名和类型稳定。例如桌面应用退出时发送 `kind: "application_closed"` 和 `data: { application: "ExampleEditor" }`。PA 先用 `source_list` 发现来源，再根据需要建立[结构化订阅](../modules/pa-agentmsg.md#结构化订阅)。
+
+连接器要保留能复查的观测依据。心跳可以汇总一段时间内的重复变化，订阅需要对每条原始事件独立判断。请分开记录事件的发生时间、外部文本与助理自己的推断，避免把“窗口切换”直接标成“用户已忙完”。
+
+在 `capabilities.observations` 列出状态字段名，在 `capabilities.events` 列出事件短名。可选的 `observe(since?)` 同步读取本地缓存，无样本时返回 `undefined`。不传时间时返回 `{ at, state }`，供 `source_list` 展示。传入 ISO 时间时还可附 `changes: [{ event, count, latest }]`，其中 `latest` 为带引用的 `SourceItem`。心跳通过 `paSense.observations(since)` 读取。单个连接器读取失败时，其余来源仍可查询。
+
+实现 `observe` 的连接器发布的事件会被标为 `observation: true`，跳过静态通配订阅以免频繁唤醒助理。保留原先需要常规注意力筛选的推送来源时，可将高频观测单独注册为另一个来源。
+
 [连接器契约](https://github.com/Tobi1chi/pa-sense/blob/main/packages/core/src/index.ts) · [日程连接器源码](https://github.com/Tobi1chi/pa-sense/blob/main/packages/connectors/src/calendar.ts) · [DSH 挂载器](https://github.com/Tobi1chi/pa-sense/blob/main/packages/dsh/src/plugin.ts)

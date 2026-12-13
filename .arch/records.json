@@ -805,6 +805,36 @@
       "date": "2026-12-02",
       "supersedes": [],
       "detail": ""
+    },
+    {
+      "id": "GT-64",
+      "scope": [
+        "pa_sense",
+        "pa_agentmsg",
+        "agent_main"
+      ],
+      "text": "心跳展示已启用感知来源的当前状态和变化摘要，重复切换聚合，主 PA 自主查明细。",
+      "constraint": "用只读连接器报告观测，沿用 source_list、source_search、source_read。原始观测和订阅备注各自标明来源，避免把模型推断写成用户事实。",
+      "source": "docs/architecture.md#空闲心跳与事件订阅",
+      "date": "2026-12-13",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-65",
+      "scope": [
+        "pa_agentmsg",
+        "agent_main",
+        "agent_info"
+      ],
+      "text": "注意力中枢负责常规外部消息筛选。主 PA 可以通过统一 watch 显式订阅感知事件，先实现结构化匹配，语义条件留作二期。",
+      "constraint": "结构化条件在心跳聚合前逐条匹配，命中只唤醒订阅者，延续定时、话题、列举和取消能力。主 PA 决定是否联系用户。注意力中枢仍按 GT-26 判断常规信息的重要性，不直接发消息给用户或对外写入。",
+      "source": "docs/modules/pa-agentmsg.md#结构化订阅",
+      "date": "2026-12-13",
+      "supersedes": [
+        "GT-41"
+      ],
+      "detail": ""
     }
   ],
   "graveyard": [

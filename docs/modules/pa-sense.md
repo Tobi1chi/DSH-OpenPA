@@ -2,7 +2,7 @@
 
 ## 定位
 
-pa-sense 把多种信息源映射为统一的只读条目和可选推送事件。主 PA、注意力中枢用它查证原文，夜间整理用它补出处。内置邮件、「日程和待办」与「RSS 订阅」三个来源，新来源沿用同一套查询与事件契约。
+pa-sense 把多种信息源映射为统一的只读条目和可选推送事件。主 PA、注意力中枢用它查证原文，夜间整理用它补出处。内置来源包括邮件、日程和待办、RSS 订阅，以及需单独启用的桌面感知。新来源沿用[连接器契约](../extend/sources.md)。
 
 ## 设计思路
 
@@ -14,6 +14,7 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 | --- | --- |
 | `packages/core/src/index.ts` | `SourceConnector`、`SourceRange`、`SourceItem`、`SourceEvent`、`SourceSink` 等契约。 |
 | `packages/connectors/src/mail.ts`、`calendar.ts`、`rss.ts`、`rss-parser.ts` | 把 `paMailSource`、`paAgenda` 和 RSS/Atom 订阅适配为统一读模型。邮件与 RSS 支持推送，日程/待办供查询。 |
+| `packages/connectors/src/desktop.ts` | 接收桌面快照，比较相邻样本，保存可回读的变化，按类型统计心跳摘要。 |
 | `packages/dsh/src/gateway.ts` | 来源生命周期、查找、SQLite 待投递队列、投递与诊断。 |
 | dsh 包的 `plugin.ts`、`tools.ts`、`settings.ts` | 注册 Cordis 服务和三个读工具，按服务可用性挂内置来源，处理数据目录与停用开关。 |
 | `packages/conformance` | 提供假来源和可复用的连接器一致性测试。 |
@@ -34,6 +35,39 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 - `source_list({ since? })`；`source_search({ query, source?, from?, to?, limit? })`；`source_read({ ref, around? })`。时间用带时区 ISO，起点包含，终点排除。搜索最多 50 项，邻近读取最多前后各 5 项。
 - 内置的 `sense.mail.new` 带新信引用；`sense.mail.account` 承载邮箱登录状态提醒；`sense.rss.item` 承载新增 RSS/Atom 条目（首次抓取仅归档不推送）。邮件引用形如 `mail:12`，日程和待办引用形如 `calendar:e3`、`calendar:t7`，RSS 引用形如 `rss:<16位哈希>`。
 - `bin/pa sense status` 查看各来源状态和总线拒绝的事件；`bin/pa sense rss list|add|remove|enable|disable|test` 管理 RSS 订阅。[扩展示例](../extend/sources.md)
+
+## 桌面感知
+
+桌面连接器 `desktop` 默认关闭。启用后，应用名和切换时间可能进入模型上下文。主 PA 在空闲心跳里看到当前观测和变化摘要，例如某个应用多次进入前台。需要核对某次变化时可按时间调用 `source_search` 并用 `source_read` 回读引用。对需要及时处理的变化，可设置 [watch](pa-agentmsg.md#结构化订阅)。
+
+**启用。** 在 PA 主机已同步的 `pa-app` 目录启用桌面来源，重启宿主后配置生效。
+
+```sh
+bin/pa sense desktop enable
+bin/pa restart
+```
+
+采集程序在登录图形桌面的 Mac 上运行。PA 也运行在这台 Mac 上时，直接用管道将采样交给主机进程。
+
+```sh
+bin/pa sense desktop capture | bin/pa sense desktop ingest
+```
+
+PA 在另一台机器上时，将标准输出通过已认证的通道传给主机的 `ingest`。例如将下方主机名和目录替换为实际值，确保远端非交互会话可用 Node.js 24.9 或更高版本。
+
+```sh
+bin/pa sense desktop capture | ssh my-pa /path/to/pa-app/bin/pa sense desktop ingest
+```
+
+采集程序每约 5 秒输出一行 JSON，只包括采样时间、前台应用名和正在运行的常规应用名列表，不读取窗口内容。两台机器需要对时。每个数据目录使用一条采集流，以免将两台设备的应用列表当作同一台的前后变化。
+
+```json
+{"at":"2026-12-13T08:30:00.000Z","application":"ExampleEditor","running":["Finder","ExampleEditor"]}
+```
+
+**核对。** 在主机运行 `bin/pa sense status`，也可让主 PA 调用 `source_list` 查看最近的 `application`。首个样本建立基线。后续样本按应用名比较，变化对应 `active_application_changed`（切到前台的应用）、`application_started` 和 `application_closed`。三者都用 `data.application` 表示应用名。不会捕获两次采样之间已经恢复原状的变化。超过 30 秒没有新样本时，过期的应用名不再作为当前状态提供，恢复采样后重新建立基线。
+
+**停止。** 终止采集管道，再在主机执行 `bin/pa sense desktop disable` 和 `bin/pa restart`。停止采集不会擦除历史。连接器在主机的 `pa-sense/desktop/desktop.sqlite` 中保存最近快照和变化记录，运行期间每分钟检查一次并清理超过七天的记录。已经交给消息总线、会话或模型的内容另按各自的保留规则处理。
 
 ## 配置
 
