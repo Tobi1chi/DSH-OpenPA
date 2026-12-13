@@ -44,7 +44,7 @@ const ownerText = (u: UserMessage) => u.text.trim() ? u.text
 interface Payload { payload: string }
 interface Claim { at: number; message?: number; topic?: number }
 interface TopicRow { seq: number; key: string | null; card: string; due: number; total: number; progress: number; limited: number; hop_alert: number | null }
-interface InboxRow extends Payload { seq: number; state: string; wake: number; urgent: number; due: number; attempt: number; redelivered: number; caught: number; first_claim: string | null; taken_step: number | null; carried: "pending" | "dead" | null; is_request?: number }
+interface InboxRow extends Payload { seq: number; state: string; wake: number; urgent: number; due: number; attempt: number; redelivered: number; caught: number; first_claim: string | null; taken_step: number | null; carried: "pending" | "dead" | null; is_request?: number; watch_note?: string | null }
 interface OwnerRow extends Payload { seq: number; id: string; state: string; turn: number | null; redelivered: number; first_claim: string | null; taken_step: number | null }
 interface DeliveryRow extends Payload { key: string; attempt: number; sender: string | null }
 type StoredDelivery = UserDelivery & { im?: true; onlyChannel?: string };
@@ -1069,8 +1069,23 @@ export function createCore(o: CoreOptions): Core {
     },
     watch(from, a) {
       requireAgent(from);
+      if ("condition" in a) refuse("unsupported_condition", "暂不支持语义订阅，请使用 source、event 和 filter。");
+      const { source, filter, once, expires } = a;
+      const structured = source !== undefined || filter !== undefined || once !== undefined || expires !== undefined;
+      if (structured) {
+        const sources = Array.isArray(source) ? source : [source];
+        if (!sources.length || !sources.every(s => typeof s === "string" && /^[a-z0-9][a-z0-9_-]*$/.test(s))
+          || !a.event || !/^[\w-]+(?:\.[\w-]+)*$/.test(a.event) || a.topic || a.at || a.cancel) {
+          refuse("bad_watch", "感知订阅需要来源 ID 和确切事件名，不能与定时、话题或取消混用。");
+        }
+        if (filter !== undefined && (!filter || typeof filter !== "object" || Array.isArray(filter)
+          || Object.values(filter).some(v => v !== null && !["string", "number", "boolean"].includes(typeof v)))) {
+          refuse("bad_filter", "filter 只支持一级字段，值用字符串、数字、布尔或 null。");
+        }
+      }
       let timerChanged = false;
       const result = tx(() => {
+        run("DELETE FROM watches WHERE expires<=?", now());
         if (a.cancel) {
           const row = get<{ due: number | null; topic: string | null }>(
             "DELETE FROM watches WHERE seq=? AND agent=? RETURNING due,topic", seq(a.cancel, "w"), from);
@@ -1079,9 +1094,10 @@ export function createCore(o: CoreOptions): Core {
           return { id: a.cancel, cancelled: !!row };
         }
         if (!a.at && !a.event && !a.topic) {
-          return { watches: all<{ seq: number; event: string | null; topic: string | null; at: string | null; note: string | null }>(
-            "SELECT seq,event,topic,at,note FROM watches WHERE agent=? ORDER BY seq", from).map(({ seq, ...r }): Watch => ({
+          return { watches: all<{ seq: number; selector: string | null; expires: number | null }>(
+            "SELECT seq,event,topic,at,note,selector,expires FROM watches WHERE agent=? ORDER BY seq", from).map(({ seq, selector, expires, ...r }): Watch => ({
               id: `w-${seq}`, ...Object.fromEntries(Object.entries(r).filter(([, value]) => value !== null)),
+              ...(selector ? parse<{ rule: Watch }>(selector).rule : {}), ...(expires === null ? {} : { expires: date(expires) }),
             })) };
         }
         const watched = a.topic ? requireTopic(a.topic).card : undefined;
@@ -1091,8 +1107,11 @@ export function createCore(o: CoreOptions): Core {
             from, watched.id, due, a.at ?? null);
           if (existing) return { id: `w-${existing.seq}` };
         }
-        const row = run("INSERT INTO watches(agent,event,topic,due,note,at) VALUES(?,?,?,?,?,?)",
-          from, a.event ?? null, a.topic ?? null, due, a.note ?? null, a.at ?? null);
+        const expiry = expires === undefined ? null : deadline(expires, now());
+        if (expiry !== null && expiry <= now()) refuse("watch_expired", "到期时间须晚于当前时间。");
+        const row = run("INSERT INTO watches(agent,event,topic,due,note,at,selector,expires) VALUES(?,?,?,?,?,?,?,?)",
+          from, a.event ?? null, a.topic ?? null, due, a.note ?? null, a.at ?? null,
+          structured ? JSON.stringify({ since: now(), rule: { source, filter, once: once ?? false } }) : null, expiry);
         timerChanged = due !== null;
         catchRaises(from);
         recordAttentionAction(attentionCause(from, a.cause, watched?.id));
@@ -1143,14 +1162,32 @@ export function createCore(o: CoreOptions): Core {
         const c = e.topic ? card(e.topic) : null;
         const topic = c && !c.closed ? c.id : null;
         const fields = [e.kind, e.source, `${e.source}:${e.kind}`];
-        const patterns = all<{ event: string; agent: string }>("SELECT event,agent FROM watches WHERE event IS NOT NULL");
+        const patterns = all<{ seq: number; event: string; agent: string; selector: string | null; note: string | null }>(
+          "SELECT seq,event,agent,selector,note FROM watches WHERE event IS NOT NULL AND (expires IS NULL OR expires>?)", now());
+        const matches = new Map<string, string[]>();
         const targets = new Set<string>();
         if (followups) {
           if (agents.has(attention) && attention !== main) targets.add(attention);
         } else if (!directStatus) {
-          for (const a of agents.values()) if (a.subscribes?.some(p => glob(p, fields))) targets.add(a.id);
-          for (const w of patterns) if (glob(w.event, fields)) targets.add(w.agent);
+          if (!e.observation) for (const a of agents.values()) if (a.subscribes?.some(p => glob(p, fields))) targets.add(a.id);
+          for (const w of patterns) if (!w.selector && glob(w.event, fields)) targets.add(w.agent);
           if (dream || sensed) targets.delete(main);
+          // Only explicit connector subscriptions can bypass the normal sense -> info route.
+          if (senseEvent && !e.asked && e.source.startsWith("pa-sense:")) {
+            const source = e.source.slice("pa-sense:".length);
+            for (const w of patterns) {
+              if (!w.selector || !agents.has(w.agent) || e.kind !== `sense.${source}.${w.event}`) continue;
+              const { rule, since } = parse<{ rule: Watch; since: number }>(w.selector);
+              if (!(Date.parse(e.occurredAt) >= since)) continue;
+              if (Array.isArray(rule.source) ? !rule.source.includes(source) : rule.source !== source) continue;
+              if (!Object.entries(rule.filter ?? {}).every(([key, value]) => e.data && Object.hasOwn(e.data, key) && e.data[key] === value)) continue;
+              const notes = matches.get(w.agent) ?? [];
+              notes.push(`w-${w.seq}${w.note ? " 订阅备注：" + w.note : ""}`);
+              matches.set(w.agent, notes);
+              targets.add(w.agent);
+              if (rule.once) run("DELETE FROM watches WHERE seq=?", w.seq);
+            }
+          }
         }
         const eventTime = Date.parse(e.occurredAt);
         const at = Number.isFinite(eventTime) ? eventTime : undefined;
@@ -1164,6 +1201,10 @@ export function createCore(o: CoreOptions): Core {
         run("INSERT INTO inputs(kind,id,seq) VALUES('event',?,?)", nativeMailId ?? e.id, seq(m.id));
         const quiet = !e.asked && (o.quietKinds ?? ["voice.ended"]).some(pattern => glob(pattern, [e.kind]));
         for (const agent of targets) if (!e.asked || agent !== main) enqueue(m, agent, !e.asked && !quiet);
+        for (const [agent, notes] of matches) {
+          const header = `【Watch 触发】${e.kind} · ${e.occurredAt}\n${notes.join("\n").slice(0, 1000)}\n`;
+          run("UPDATE inbox SET watch_note=? WHERE seq=? AND agent=?", header, seq(m.id), agent);
+        }
         if (!e.asked && !targets.size && !dream && !followups && !sensed) enqueue(m, main, false);
         if (c && !c.closed && !quiet) recordActivity(c, false);
         if (e.asked && imGateway()) enqueue(m, main, true);
@@ -1370,7 +1411,7 @@ export function createCore(o: CoreOptions): Core {
           const replay = row.redelivered && !(row.m.type === "system" && row.m.body.startsWith("用户这句「"))
             ? replayText(agent, row.m, parse<Claim>(first)) : "";
           const parked = row.state === "parked" ? "（上次被打断，先确认再继续）" : "";
-          const line = messageText(row.m, agent, name, clock, now());
+          const line = (row.watch_note ?? "") + messageText(row.m, agent, name, clock, now());
           const room = 12_000 - used - headerCost(row.m.topic) - replay.length - parked.length - 1;
           if (room < 60 || (messageIds.length && line.length > room)) break;
           add(row.m, (line.length > room ? line.slice(0, room - 35) + "…（用 read_topic 查看全文）" : line) + replay + parked);

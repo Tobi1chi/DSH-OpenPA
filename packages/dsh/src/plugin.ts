@@ -14,6 +14,7 @@ import { defaultDataDir, watchSpool } from "./spool.ts";
 import { registerInfoMessenger, registerTools } from "./tools.ts";
 import { installSurfacingCapture, mountDreamSurfacing, registerRecentSurfacings } from "./reaction.ts";
 import { mountDreamCards } from "./review.ts";
+import { heartbeat } from "./host.ts";
 
 export const name = "pa-agentmsg";
 export const inject = ["tools", "agents", "systemPrompt", "agentDefaultModel", "sessions"];
@@ -30,6 +31,7 @@ export interface Config extends MessageFormat {
   quietHours?: QuietHours;
   roleModels?: Record<string, string>;
   context?: ContextOptions;
+  heartbeatMinutes?: number;
 }
 type LiveValue<T> = T | { get(): T | undefined };
 const value = <T>(field: LiveValue<T> | undefined): T | undefined =>
@@ -41,6 +43,7 @@ const nonnegative = () => Schema.number().min(0);
 const positive = () => Schema.natural().min(1);
 export const Config = Schema.object({
   dataDir: Schema.string(),
+  heartbeatMinutes: nonnegative().default(0),
   cwd: Schema.string(),
   timeZone: Schema.string(),
   roleModels: Schema.dict(Schema.string()).default({}).volatile(),
@@ -94,6 +97,7 @@ interface Live {
   source: ContextSource;
   prompt: () => void;
   settle?: Promise<void>;
+  heartbeat?: ReturnType<typeof setTimeout>;
   detaching: boolean;
   restoring: boolean;
   stale: boolean;
@@ -221,6 +225,8 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   db.exec("PRAGMA busy_timeout=5000");
   const ownerState = db.prepare("SELECT state FROM owner_inbox WHERE id=?");
   const ownerRecovery = db.prepare("SELECT 1 FROM owner_inbox WHERE state='recover' LIMIT 1");
+  const pendingUser = db.prepare("SELECT 1 FROM owner_inbox WHERE state NOT IN ('done','cancelled') LIMIT 1");
+  let lastObservedAt: string | undefined;
   const contexts = createContextManager({
     path: dbPath, agents: configs.map(a => a.id), main, core, timeZone,
     config: { ...config.context, timeZone: config.context?.timeZone || "Asia/Shanghai" },
@@ -247,6 +253,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
       for (const event of history(agent.session)) {
         if (event.type !== "user/message") continue;
         const source = event.data.source;
+        if (id === main && source.kind === "pa-agentmsg" && source.observedAt) lastObservedAt ??= source.observedAt;
         const owner = ownerId(source);
         if (owner !== undefined) seenIds.push(owner);
         if (id === main && source.kind === "pa-agentmsg" && source.weeklyReports) seenReports.push(...source.weeklyReports);
@@ -260,6 +267,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   }
 
   function release(id: string, state: Live) {
+    clearTimeout(state.heartbeat);
     state.conversion?.abort.abort();
     byId.delete(id);
     byAgent.delete(state.agent);
@@ -310,6 +318,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     contextSources.set(String(session), source);
     try {
       recover(c.id, state);
+      if (c.id === main) armHeartbeat(state);
     } catch (error) {
       release(c.id, state);
       await handle?.dispose();
@@ -331,12 +340,30 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     for (const userId of state.discarded) core.userDiscarded(id, userId, cause);
     state.discarded.clear();
   }
+  function armHeartbeat(state: Live) {
+    const minutes = config.heartbeatMinutes;
+    if (!minutes || state.agent.status !== "idle" || state.heartbeat) return;
+    state.heartbeat = setTimeout(() => {
+      state.heartbeat = undefined;
+      const { agent } = state;
+      if (live(main) !== state || agent.status !== "idle") return;
+      if (state.settle || state.conversion || agent.inbox.nextStep.length || agent.inbox.nextTurn.length || pendingUser.get()) {
+        armHeartbeat(state);
+        return;
+      }
+      const observedAt = new Date().toISOString();
+      const since = lastObservedAt ?? new Date(Date.now() - minutes * 60_000).toISOString();
+      const sense = ctx.get("paSense") as { observations?(since: string): unknown[] } | undefined;
+      heartbeat(agent, timeZone, observedAt, sense?.observations?.(since) ?? []);
+    }, minutes * 60_000).unref();
+  }
   async function onIdle(id: string, state: Live) {
     await state.settle;
     if (abort.signal.aborted || live(id) !== state || state.agent.status !== "idle") return;
     if (state.discarded.size) discard(id, state, "lost");
     if (id === main && ownerRecovery.get()) recover(id, state);
     core.idle(id);
+    if (id === main) armHeartbeat(state);
     if (state.stale) {
       state.stale = false;
       if (state.agent.status === "idle" && (state.agent.inbox.nextTurn.length || state.agent.inbox.nextStep.length)) wake(state.agent, "steer");
@@ -416,6 +443,10 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     const id = identify(agent);
     const state = id && byId.get(id);
     if (state && status === "idle") idle(id, state);
+    else if (state) {
+      clearTimeout(state.heartbeat);
+      state.heartbeat = undefined;
+    }
   });
   ctx.on("agent/disposed", ({ agent }) => {
     const id = identify(agent);
@@ -433,6 +464,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     if (event.type === "compaction/end" && !event.data.error) core.contextReset(id);
     if (id === main && event.type === "user/message") {
       const { source, content } = event.data;
+      if (source.kind === "pa-agentmsg" && source.observedAt) lastObservedAt = source.observedAt;
       if (source.kind === "user" && !ownerId(source)) {
         core.recordSurfacingReply({ ref: `session:${session.id}:${event.data.id}`, at: event.time, text: textOf(content) });
       }

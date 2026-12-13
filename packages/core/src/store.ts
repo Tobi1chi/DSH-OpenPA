@@ -16,7 +16,7 @@ export function openStore(path: string) {
   }
   tx(() => {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (typeof version !== "number" || version < 0 || version > 8) throw new Error(`不支持的收件箱数据库版本：${version}`);
+    if (typeof version !== "number" || version < 0 || version > 9) throw new Error(`不支持的收件箱数据库版本：${version}`);
     if (version === 0) db.exec(`
       CREATE TABLE topics (
         seq INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT, card TEXT NOT NULL,
@@ -108,6 +108,11 @@ export function openStore(path: string) {
         root INTEGER NOT NULL, origin INTEGER, work INTEGER, trail TEXT NOT NULL, payload TEXT NOT NULL
       );
     `);
+    if (version < 9 && !db.prepare("SELECT 1 FROM pragma_table_info('watches') WHERE name='selector'").get()) db.exec(`
+      ALTER TABLE watches ADD COLUMN selector TEXT;
+      ALTER TABLE watches ADD COLUMN expires INTEGER;
+      ALTER TABLE inbox ADD COLUMN watch_note TEXT;
+    `);
     db.exec(`
       CREATE TABLE IF NOT EXISTS notify_quota (day TEXT PRIMARY KEY, used INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attention_actions (seq INTEGER PRIMARY KEY REFERENCES messages(seq) ON DELETE CASCADE);
@@ -133,7 +138,7 @@ export function openStore(path: string) {
         through TEXT PRIMARY KEY, body TEXT NOT NULL, presented INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS reaction_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-      PRAGMA user_version=8;
+      PRAGMA user_version=9;
     `);
     if (version < 8) db.exec(`
       CREATE TABLE IF NOT EXISTS activity (at INTEGER PRIMARY KEY, count INTEGER NOT NULL);

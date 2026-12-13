@@ -115,6 +115,22 @@ prompt: |
 
 </details>
 
+## 心跳与感知订阅
+
+发行版设置 `heartbeatMinutes: 10`，主 PA 连续空闲十分钟后获得一次心跳。设为 `0` 关闭。它与夜间换上下文的 `context.idleMinutes` 分开计时。启用感知来源后，心跳带当前观测和变化摘要，主 PA 可用 `source_search` 和 `source_read` 核对明细。
+
+如果希望在某个变化发生时提前醒来，先用 `source_list` 确认来源和可订阅的事件。例如等待编辑器在两小时内首次退出。
+
+```js
+watch({ source: "desktop", event: "application_closed",
+  filter: { application: "ExampleEditor" }, once: true, expires: "+2h",
+  note: "核对之前的工程是否还有未完成的事" })
+```
+
+`source` 可用单个来源 ID 或 ID 数组。`event` 是来源内的事件短名。`filter` 的一级字段逐项与事件 `data` 比较，类型和值都相同才算匹配，支持字符串、数字、布尔值和 `null`。默认持续订阅，`expires` 也可用带时区的 ISO 时间。匹配在心跳聚合之前逐条执行，命中后只唤醒订阅者。备注与观测分开呈现。
+
+用 `watch()` 列出自己的订阅，`watch({ cancel: "w-17" })` 按返回的编号取消。既有定时、话题和事件模式继续可用。首次升级会迁移 `agentmsg.db`，如需回退请提前备份。
+
 ## Cordis 服务接口（`ctx.get("paAgentmsg")`）
 
 前三个写接口返回 `{ accepted, duplicate }`；重试时请沿用原 `id`，收到任一标记为 `true` 即可确认收件。

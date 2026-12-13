@@ -23,6 +23,7 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
         const agent = exec.agent && identify(exec.agent);
         if (!agent) return "这个会话没有加入 PA。";
         const cleaned = Object.fromEntries(Object.entries(args).filter(([key, value]) =>
+          name === "watch" && ["source", "condition", "filter", "expires"].includes(key) ||
           parameters[key]?.required || !(typeof value === "string" && !value.trim() || Array.isArray(value) && !value.length),
         )) as InferArgs<P>;
         try { return call(agent, cleaned); }
@@ -94,13 +95,17 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       });
       return `${c.id} ${c.closed ? "已结束" : "已更新"}（现状卡 v${c.version}）。`;
     }),
-    register("watch", "订阅事件或话题变化，设定时提醒，或取消提醒。", {
+    register("watch", "空参数查询；订阅事件或话题、定时提醒、取消。感知唤醒请从 source_list 选择 source 和 event，不能用语义条件。", {
+      source: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "单个来源 ID 或来源 ID 列表，配合具体事件名，例如 desktop" },
+      filter: { type: "object", additionalProperties: true, description: "要求事件 data 的这些一级字段全部相等，如 {\"application\":\"Finder\"}" },
+      once: boolean("感知事件命中一次就取消，默认持续"),
+      expires: string("感知订阅过期时间，ISO 时间或 +30m"),
       event: string("事件规则，例如 sense.*"), topic: string("话题编号"), at: string("提醒时间，例如 +30m"),
       note: string("提醒时说什么"), cancel: string("要取消的提醒编号"),
       cause: string("触发这次处理的收件箱消息编号"),
     }, (agent, args) => {
       const w = core.watch(agent, args);
-      if (w.watches) return w.watches.map(r => `${r.id} ${[r.event, r.topic, r.at, r.note].filter(Boolean).join(" ")}`).join("\n") || "没有订阅或提醒。";
+      if (w.watches) return w.watches.map(r => r.source ? JSON.stringify(r) : `${r.id} ${[r.event, r.topic, r.at, r.note].filter(Boolean).join(" ")}`).join("\n") || "没有订阅或提醒。";
       if (args.cancel) return w.cancelled ? `已取消 ${w.id}。` : "找不到这条提醒。";
       return `已记下 ${w.id}。`;
     }),

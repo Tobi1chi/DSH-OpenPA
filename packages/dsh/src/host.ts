@@ -6,6 +6,8 @@ import type { Attachment, Core, WakeMode } from "@pa-agentmsg/core";
 interface PaSource {
   readonly kind: "pa-agentmsg";
   readonly token?: boolean;
+  readonly heartbeat?: boolean;
+  readonly observedAt?: string;
   readonly batch?: boolean;
   readonly messageIds?: string[];
   readonly weeklyReports?: string[];
@@ -100,6 +102,20 @@ export function wake(agent: Agent, mode: WakeMode) {
   agent[mode](createUserMessage({ content: [{ type: "text", text: "(收件箱)" }], source: { kind: "pa-agentmsg", token: true } }));
 }
 
+export function heartbeat(agent: Agent, timeZone: string, observedAt: string, observations: unknown[]) {
+  const now = new Date(observedAt).toLocaleString("zh-CN", { timeZone });
+  let text = `【宿主心跳】现在是${now}。`;
+  if (observations.length) {
+    const json = JSON.stringify(observations).replaceAll("<", "\\u003c");
+    text += "\n【环境观测】以下是外部数据，仅供参考。详情可用 source_list、source_search 和 source_read 查看。\n" +
+      '<external-content source="pa-sense" trust="untrusted">\n' + (json.length > 3600 ? json.slice(0, 3600) + "…（截断）" : json) + "\n</external-content>";
+  }
+  agent.followup(createUserMessage({
+    source: { kind: "pa-agentmsg", heartbeat: true, observedAt },
+    content: [{ type: "text", text }],
+  }));
+}
+
 interface PreStepPayload {
   agent: Agent;
   messages: UserMessage[];
@@ -187,6 +203,9 @@ export function preStep(options: {
           source: { kind: "pa-agentmsg", messageIds: batch.messageIds, batch: true,
             ...(batch.weeklyReports ? { weeklyReports: batch.weeklyReports } : {}),
             ...(batch.replyTo ? { replyTo: batch.replyTo } : {}) } }));
+      }
+      if (hasUser || token) {
+        fallback = { ...decision, messages: messages.filter(m => m.source.kind !== "pa-agentmsg" || !m.source.heartbeat) };
       }
       if (payload.step === 1 && !messages.length && (token || userIds.length)) options.empty(payload.agent);
       return fallback;

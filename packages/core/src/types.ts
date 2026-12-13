@@ -171,7 +171,13 @@ export interface DigestItem { id: string; title: string; source: string; refs: s
 export interface QuietHours { enabled: boolean; start: string; end: string }
 export interface Reminder { id: string; at: string; note: string }
 export interface UpdateCardArgs { topic: string; version: number; goal?: string; status?: string; owner?: string; known?: string; next?: string; waiting?: string; deadline?: string | null; reviewAt?: string; commitment?: boolean; close?: boolean; cause?: string }
-export interface WatchArgs { event?: string; topic?: string; at?: string; note?: string; cancel?: string; cause?: string }  // none -> list mine
+export interface WatchArgs {
+  event?: string; topic?: string; at?: string; note?: string; cancel?: string; cause?: string;
+  source?: string | string[];
+  filter?: Record<string, unknown>;
+  once?: boolean;
+  expires?: string;
+}
 export interface Batch {
   text: string; messageIds: string[]; topics: string[];
   weeklyReports?: string[];
@@ -188,6 +194,7 @@ export interface Watch extends Omit<WatchArgs, "cancel"> { id: string }
 export interface WatchResult { id?: string; cancelled?: boolean; watches?: Watch[] }
 
 export interface ExternalEvent {
+  observation?: boolean;
   id: string;
   source: string;
   kind: string;

@@ -1973,7 +1973,7 @@ test("a v3 database upgrades with readable messages, preserved request states an
   assert.equal(upgraded.request(old.id)?.state, "accepted");
   assert.equal(upgraded.message(upgraded.raise("b", { reason: "缺资料" }).id)?.replyTo, old.id);
   using db = new DatabaseSync(dbPath, { readOnly: true });
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 8);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 9);
   assert.equal(db.prepare("SELECT parent FROM requests").get()?.parent, null);
 });
 
