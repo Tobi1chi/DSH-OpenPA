@@ -606,11 +606,12 @@ function installBrowser(ctx, options) {
   const reconcile = (lease) => {
     if (!lease.remote || !lease.timer || lease !== control) return Promise.resolve();
     const remote = lease.remote.service;
-    return lease.reconciling ??= (async () => {
+    lease.reconciling ??= (async () => {
       if (!await remote.hasBrowserTakeover(lease.token)) await handBack(lease);
     })().finally(() => {
       lease.reconciling = void 0;
     });
+    return lease.reconciling;
   };
   const files = (res, service, pathname) => {
     if (!pathname.startsWith(path + "/assets/")) return json2(res, 404, { error: "\u9875\u9762\u4E0D\u5B58\u5728" });
@@ -667,7 +668,8 @@ function installBrowser(ctx, options) {
           }
           if (control) return json2(res, 409, { error: "\u6D4F\u89C8\u5668\u6B63\u5728\u88AB\u63A5\u7BA1" });
           if (action === "takeOver") {
-            const lease = control = { token: randomUUID2(), service, remote: mobile };
+            const lease = { token: randomUUID2(), service, remote: mobile };
+            control = lease;
             try {
               if (mobile && (!mobile.service.reserveBrowserTakeover(mobile.deviceId, mobile.sessionId, lease.token) || !await mobile.service.hasBrowserTakeover(lease.token))) {
                 await mobile.service.releaseBrowserTakeover(lease.token);

@@ -178,7 +178,7 @@ async function stop(scope) {
   if (state.running) await runCli(scope, ['--stop']);
   await delay(250);
   const leftovers = await procRows(scope.dir);
-  leftovers.forEach(row => process.kill(row.pid, 'SIGTERM'));
+  leftovers.forEach(row => { process.kill(row.pid, 'SIGTERM'); });
 }
 
 async function lifecycle(signal, idleSeconds = 6) {
@@ -194,7 +194,8 @@ async function lifecycle(signal, idleSeconds = 6) {
     const idleBefore = await summary(scope);
     await delay(idleSeconds * 1000);
     const idleAfter = await summary(scope);
-    const endAction = signal === 'graceful' ? await runCli(scope, ['--stop']) : (process.kill(before.pid, signal), null);
+    const endAction = signal === 'graceful' ? await runCli(scope, ['--stop']) : null;
+    if (signal !== 'graceful') process.kill(before.pid, signal);
     await waitForMainGone(scope, before.pid);
     const singletonAfterExit = await lockPid(scope);
     const after = await call(scope, inSpace('retention', `${goto('/status')} ${observe()}`));

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.4.3/schema.json",
+  "files": {
+    "includes": [
+      "**/*.{ts,tsx,js,mjs,cjs,jsx,css}",
+      "!!**/node_modules", "!!**/dist", "!!**/.tmp", "!!**/.arch", "!!run",
+      "!!modules/pa-ui/lib", "!!modules/pa-imgateway/gateway/packages/*/lib",
+      "!!modules/pa-imgateway/feishu/lib", "!!modules/pa-imgateway/wecom/lib"
+    ]
+  },
+  "linter": { "enabled": true, "rules": { "recommended": true } }
+}

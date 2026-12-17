@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { AgentmsgError, createCore, morningTopicPrefix } from "../src/index.ts";
+import { type AgentmsgError, morningTopicPrefix } from "../src/index.ts";
 
-const timestamp = (wall: string) => Date.parse(`${wall}+08:00`);
+import { reviewFixture, timestamp } from "./review-fixture.ts";
 function setup(t: TestContext) {
-  let now = timestamp("2026-12-03T08:00:00");
-  const core = createCore({
-    dbPath: ":memory:", now: () => now, timeZone: "Asia/Shanghai", imGateway: () => true,
-    agents: [{ id: "main", name: "主PA", main: true, subscribes: ["digest.morning"] },
-      { id: "info", name: "注意力中枢", subscribes: ["sense.*"] }],
-    limits: { mergeWindowMs: 0 },
-    transport: { status: () => "idle", wake() {}, sendUser() {} },
-  });
-  t.after(() => core.close());
-  return { core, move: (wall: string) => { now = timestamp(wall); } };
+  return reviewFixture(t, "2026-12-03T08:00:00");
 }
 
 test("the nightly review lists cards whose work may be over and leaves standing lists out", t => {

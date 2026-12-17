@@ -171,7 +171,7 @@ async function startWebProxy() {
     upstream.end();
   });
   await listen(proxy, ports.webProxy);
-  return { server: proxy, requests: states, closeSockets: () => connections.forEach((socket) => socket.destroy()) };
+  return { server: proxy, requests: states, closeSockets: () => connections.forEach((socket) => { socket.destroy(); }) };
 }
 
 function connectProxy(remoteAddress) {
@@ -337,7 +337,7 @@ async function pageFor(viewer, signedUrl) {
     const path = new URL(socket.url()).pathname;
     requests.push({ phase, path, state: 'websocket' });
     const duplex = { sent: 0, received: 0, cleanClose: false };
-    (reports.browserSocketFrames ??= []).push(duplex);
+    reports.browserSocketFrames ??= []; reports.browserSocketFrames.push(duplex);
     socket.on('framesent', () => duplex.sent++);
     socket.on('framereceived', () => duplex.received++);
     socket.on('close', () => duplex.cleanClose = true);
@@ -349,9 +349,9 @@ async function pageFor(viewer, signedUrl) {
   });
   page.on('console', (entry) => {
     if (entry.type() !== 'error' && entry.type() !== 'warning') return;
-    (reports.browserConsole ??= []).push(sanitise(entry.text()).slice(0, 180));
+    reports.browserConsole ??= []; reports.browserConsole.push(sanitise(entry.text()).slice(0, 180));
   });
-  page.on('pageerror', (error) => (reports.browserConsole ??= []).push(sanitise(error).slice(0, 180)));
+  page.on('pageerror', (error) => { reports.browserConsole ??= []; reports.browserConsole.push(sanitise(error).slice(0, 180)); });
   await page.goto(signedUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1250);
   const confirm = page.getByRole('button', { name: /^(继续|Continue)$/ });
@@ -444,13 +444,13 @@ async function snapshotExternal(label, owner, siblings, initialArgv, initialUA, 
 }
 
 const report = { date: '2026-11-29', host: 'ubuntu-rx7800xt', ports, stages, reports };
-let fixture, relay, tls, xvfb, owner, viewer, dshChild, observer;
+let fixture, relay, tls, owner, viewer, dshChild, observer;
 try {
   begin('external-before-dsh');
   fixture = await startFixture();
   tls = await startWebProxy();
   await listen(fakeModel, ports.model);
-  xvfb = launch('xvfb', join(x11, 'bin/Xvfb'), [display, '-screen', '0', '1280x900x24', '-nolisten', 'tcp', '-fp', 'built-ins']);
+  launch('xvfb', join(x11, 'bin/Xvfb'), [display, '-screen', '0', '1280x900x24', '-nolisten', 'tcp', '-fp', 'built-ins']);
   if (!(await until(() => existsSync('/tmp/.X11-unix/X' + display.slice(1))))) throw new Error('Xvfb not ready');
   owner = launch('chrome', chrome, args);
   const sibling = await until(() => targetFor('/sibling'), 11_000);
@@ -459,7 +459,8 @@ try {
   const initialArgv = readArgv(owner.pid);
   const initialUA = version['User-Agent'];
   const initialFp = await evaluateTarget('/sibling', '[navigator.webdriver, innerWidth, innerHeight, devicePixelRatio]');
-  const snapshots = reports.external = [];
+  const snapshots = [];
+  reports.external = snapshots;
   const siblings = new Map([['/sibling', sibling.id]]);
   const recordExternal = async (label) => snapshots.push(await snapshotExternal(label, owner, siblings, initialArgv, initialUA, initialFp));
   await recordExternal('before plugin mounted');

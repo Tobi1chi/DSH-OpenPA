@@ -5,7 +5,7 @@ const SRC = process.env.PA_BROWSER_SRC; const { createBrowser } = await import(S
 const sctl = (...a) => spawnSync('systemctl', ['--user', ...a], { encoding: 'utf8' });
 const names = ['display', 'chrome', 'view'].map(n => 'pabtest-' + n);
 const base = V + '/tmp/life-' + process.pid, data = base + '/data', units = base + '/units'; mkdirSync(data, { recursive: true }); mkdirSync(base + '/home', { recursive: true });
-const cookies = []; const srv = createServer((q, r) => { if (q.url === '/set') r.setHeader('set-cookie', ['keep=1; Max-Age=864000; Path=/', 'sess=1; Path=/']); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(`<title>生命周期 ${q.url}</title><h1>cookie：${q.headers.cookie ?? '无'}</h1>`); }).listen(0, '127.0.0.1'); await new Promise(r => srv.once('listening', r)); const U = `http://127.0.0.1:${srv.address().port}`;
+const srv = createServer((q, r) => { if (q.url === '/set') r.setHeader('set-cookie', ['keep=1; Max-Age=864000; Path=/', 'sess=1; Path=/']); r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(`<title>生命周期 ${q.url}</title><h1>cookie：${q.headers.cookie ?? '无'}</h1>`); }).listen(0, '127.0.0.1'); await new Promise(r => srv.once('listening', r)); const U = `http://127.0.0.1:${srv.address().port}`;
 const n = 6100 + process.pid % 500;
 writeFileSync(data + '/config.json', JSON.stringify({ display: n, rfbPort: 20000 + n, viewPort: 30000 + n, cdpPort: 40000 + n, chrome: R + '/opt/google/chrome/chrome', xvnc: V + '/bin/Xtigervnc', websockify: V + '/bin/websockify', novncDir: R + '/usr/share/novnc', chromeArgs: ['--no-sandbox'] }));
 const cli = (...a) => execFileSync(process.execPath, [SRC + '/packages/dsh/bin/pa-browser.mjs', '--data-dir', data, ...a], { encoding: 'utf8' });
@@ -23,7 +23,7 @@ function up(which) {
   const r = spawnSync('systemd-run', ['--user', '--unit=pabtest-' + which, ...props, ...args], { encoding: 'utf8' }); if (r.status) console.log('systemd-run', which, r.stderr);
 }
 const upAll = () => ['display', 'chrome', 'view'].forEach(up);
-const down = () => { const t0 = Date.now(); sctl('stop', 'pabtest-view', 'pabtest-chrome', 'pabtest-display'); names.forEach(x => sctl('reset-failed', x)); return Date.now() - t0; };
+const down = () => { const t0 = Date.now(); sctl('stop', 'pabtest-view', 'pabtest-chrome', 'pabtest-display'); names.forEach(x => { sctl('reset-failed', x); }); return Date.now() - t0; };
 const port = 40000 + n, ready = async (ms = 25000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { await browserSocket(port); return Date.now() - t0; } catch { await sleep(200); } } throw new Error('Chrome 没起来'); };
 const main = () => Number(sctl('show', 'pabtest-chrome', '-p', 'MainPID', '--value').stdout.trim());
 const b = createBrowser({ dataDir: data, cdpPort: port, display: n }); let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? 'OK ' : 'NO ', m, x); };
@@ -36,11 +36,11 @@ try {
   const ms = down(); ok(ms < 30000, '正常停 ms', ms); try { readlinkSync(data + '/profile/SingletonLock'); console.log('SingletonLock 还在'); } catch { console.log('SingletonLock 已清'); }
   await sleep(1000); upAll(); await ready(); await sleep(1500); w = await who(); ok(w.keep, '正常停启后持久登录在', w.keep); console.log('   会话 cookie 在？', w.sess, '| 工具说：', w.o.replace(/\n/g, ' / ')); if (!w.sess) { await s.open({ url: U + '/set' }); }
   // 2 崩溃：登录后 40s 再 SIGKILL
-  await s.open({ url: U + '/set' }); await sleep(40000); let p0 = main(); process.kill(p0, 'SIGKILL'); await sleep(500); const back = await ready(); await sleep(1500); ok(main() !== p0 && main() > 0, 'SIGKILL 后自动拉起 ms', back); ok(sctl('is-active', 'pabtest-display').stdout.trim() === 'active', '显示器没被带倒'); w = await who(); ok(w.keep, '崩溃（40s 后）持久登录在'); console.log('   会话 cookie 在？', w.sess, '| 工具说：', w.o.replace(/\n/g, ' / '));
+  await s.open({ url: U + '/set' }); await sleep(40000); const p0 = main(); process.kill(p0, 'SIGKILL'); await sleep(500); const back = await ready(); await sleep(1500); ok(main() !== p0 && main() > 0, 'SIGKILL 后自动拉起 ms', back); ok(sctl('is-active', 'pabtest-display').stdout.trim() === 'active', '显示器没被带倒'); w = await who(); ok(w.keep, '崩溃（40s 后）持久登录在'); console.log('   会话 cookie 在？', w.sess, '| 工具说：', w.o.replace(/\n/g, ' / '));
   // 3 崩溃：刚登录 2s 就 SIGKILL
   await s.open({ url: U + '/who' }); { const ws = await browserSocket(port); const c = new CDP(ws); await c.call('Storage.clearCookies').catch(() => {}); c.close(); } await s.open({ url: U + '/set' }); await sleep(2000); process.kill(main(), 'SIGKILL'); await sleep(500); await ready(); await sleep(1500); w = await who(); console.log('如实：登录后 2s 崩溃，持久 cookie 在？', w.keep, '会话 cookie 在？', w.sess);
   // 4 拔电：三个服务全 SIGKILL 再起
-  await s.open({ url: U + '/set' }); await sleep(40000); for (const x of names) sctl('kill', '-s', 'KILL', '--kill-whom=all', x); names.forEach(x => sctl('stop', x)); names.forEach(x => sctl('reset-failed', x)); await sleep(1000); upAll(); await ready(); await sleep(1500); w = await who(); ok(w.keep, '断电式重启后持久登录在'); console.log('   会话 cookie 在？', w.sess, '| 工具说：', w.o.replace(/\n/g, ' / '));
+  await s.open({ url: U + '/set' }); await sleep(40000); for (const x of names) sctl('kill', '-s', 'KILL', '--kill-whom=all', x); names.forEach(x => { sctl('stop', x); }); names.forEach(x => { sctl('reset-failed', x); }); await sleep(1000); upAll(); await ready(); await sleep(1500); w = await who(); ok(w.keep, '断电式重启后持久登录在'); console.log('   会话 cookie 在？', w.sess, '| 工具说：', w.o.replace(/\n/g, ' / '));
   // 5 显示器崩
   const dp = Number(sctl('show', 'pabtest-display', '-p', 'MainPID', '--value').stdout.trim()); process.kill(dp, 'SIGKILL'); await sleep(9000); await ready(); await sleep(2000); w = await who(); ok(w.keep, '显示器被杀后整套自己回来');
   // 6 noVNC

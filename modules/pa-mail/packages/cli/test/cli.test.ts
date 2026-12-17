@@ -29,7 +29,7 @@ function capture(child: ChildProcessWithoutNullStreams) {
 
 // macOS 的 script 要对 stdin 调 tcgetattr，而 Node 的 pipe 在 macOS 上是 socket，会直接报错退出；
 // 换成真管道后它又要等 stdin 结束才退出。所以 macOS 用 Python 的 pty.spawn，Linux 用 script。
-const ptyCommand = process.platform === "darwin" ? "python3" : process.platform === "linux" ? "script" : undefined;
+const ptyCommand = process.platform === "darwin" ? "uv" : process.platform === "linux" ? "script" : undefined;
 const hasPty = !!ptyCommand && spawnSync("sh", ["-c", "command -v " + ptyCommand], { stdio: "ignore" }).status === 0;
 const pythonPty = "import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))";
 const ptyTest = { skip: !hasPty, timeout: 15_000 };
@@ -38,8 +38,8 @@ const secondPrompt = "请再输入「发送」：";
 function terminal(t: TestContext, dir: string, ...steps: string[]) {
   const args = [process.execPath, executable, "--data-dir", dir, ...steps];
   const quoted = args.map(arg => "'" + arg.replaceAll("'", "'\\''") + "'").join(" ");
-  const ptyArgs = ptyCommand === "python3" ? ["-c", pythonPty, ...args] : ["-qefc", "exec " + quoted, "/dev/null"];
-  const child = spawn(ptyCommand!, ptyArgs, { stdio: "pipe", env: { ...process.env, TERM: "dumb" } });
+  const ptyArgs = ptyCommand === "uv" ? ["run", "--no-project", "--offline", "python", "-c", pythonPty, ...args] : ["-qefc", "exec " + quoted, "/dev/null"];
+  const child = spawn((ptyCommand ?? assert.fail("Expected ptyCommand")), ptyArgs, { stdio: "pipe", env: { ...process.env, TERM: "dumb" } });
   const result = capture(child);
   t.after(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill();
@@ -231,7 +231,8 @@ test("send 草稿被 App 改、发、删时显示原因；审批期间改动也�
   const service = f.create({ mode: "client" });
   const input = { account: "main", to: ["recipient@example.test"], subject: "App race", body: "original content" };
   const changed = await service.draft(input);
-  const item = f.imap.box("Drafts").items.at(-1)!;
+  const item = f.imap.box("Drafts").items.at(-1);
+  assert.ok(item != null);
   const replace = (body: string) => {
     item.raw = Buffer.concat([item.raw.subarray(0, item.raw.indexOf("\r\n\r\n") + 4), Buffer.from(body + "\r\n")]);
   };
@@ -248,12 +249,13 @@ test("send 草稿被 App 改、发、删时显示原因；审批期间改动也�
   assert.match(raced.stdout, /邮件未发出.*第 3 版.*App content v3/s);
 
   const sent = await service.draft({ ...input, subject: "App sent" });
-  const appSent = f.imap.box("Drafts").items.at(-1)!;
+  const appSent = f.imap.box("Drafts").items.at(-1);
+  assert.ok(appSent != null);
   f.imap.add("Sent", { raw: appSent.raw });
   f.imap.remove("Drafts", appSent.uid);
   assert.match((await terminal(t, f.dir, "send", sent.draftId).done).stdout, /已在已发送文件夹找到/);
   const gone = await service.draft({ ...input, subject: "App deleted" });
-  f.imap.remove("Drafts", f.imap.box("Drafts").items.at(-1)!.uid);
+  f.imap.remove("Drafts", (f.imap.box("Drafts").items.at(-1) ?? assert.fail("Expected f.imap.box")).uid);
   assert.match((await terminal(t, f.dir, "send", gone.draftId).done).stdout, /找不到这份草稿/);
   assert.equal(f.smtp.messages.length, 0);
 });

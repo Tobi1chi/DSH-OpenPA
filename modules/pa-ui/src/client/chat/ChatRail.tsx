@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import type { Card } from '../../shared/types.ts'
-import { readCard } from '../api.ts'
+import type { ReactNode } from 'react'
+import { useCard } from '../events/useCard.ts'
 import { CardBadge, CardFacts } from '../events/CardFacts.tsx'
 import { groupCards } from '../events/cards.ts'
 import type { PaController } from '../mode.ts'
@@ -18,14 +17,8 @@ export function ChatRail({ controller, sessionId, agentName, userTitle, referenc
   const { active } = groupCards(data?.cards ?? [])
   const byId = new Map(active.map(card => [card.id, card]))
   const summary = references.map(id => byId.get(id)).find(Boolean) ?? active[0]
-  const [detail, setDetail] = useState<Card>()
   const id = summary?.id
-  useEffect(() => {
-    if (!id) return
-    const abort = new AbortController()
-    void readCard(id, abort.signal).then(card => { if (!abort.signal.aborted) setDetail(card) }, () => {})
-    return () => { abort.abort() }
-  }, [id, data?.now])
+  const detail = useCard(id, data?.now)?.card
   const card = detail && detail.id === id ? detail : summary
   const openEvents = (id?: string) => { controller.openEvents(id) }
   return <aside className={css.rail} aria-label="相关事件">

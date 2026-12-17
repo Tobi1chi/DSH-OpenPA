@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 import { useEffect, useState } from 'react'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import type { UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session/client'
@@ -128,9 +129,9 @@ export function BoardPage({ controller, usePa, useWidgets, useSessionStatus, use
         <div className={css.widgetTools}>
           {boardEditing && row ? <>
             <button className="pa-mini" type="button" aria-label={`前移${title}`} disabled={saving || position <= 0}
-              onClick={() => { setRows(movePlacement(rows, live, row.id, live[position - 1]!.id)) }}>↑</button>
+              onClick={() => { setRows(movePlacement(rows, live, row.id, (live[position - 1] ?? invariantFailure("Expected live")).id)) }}>↑</button>
             <button className="pa-mini" type="button" aria-label={`后移${title}`} disabled={saving || position >= live.length - 1}
-              onClick={() => { setRows(movePlacement(rows, live, row.id, live[position + 1]!.id)) }}>↓</button>
+              onClick={() => { setRows(movePlacement(rows, live, row.id, (live[position + 1] ?? invariantFailure("Expected live")).id)) }}>↓</button>
             <button className="pa-mini" type="button" aria-label={`改${title}的宽度`} disabled={saving}
               onClick={() => { update(row.id, { span: cycleSpan(row.span, widget.minSpan) }) }}>{row.span}/12</button>
             <button className="pa-mini" type="button" aria-label={`从看板移除${title}`} disabled={saving}
@@ -165,10 +166,10 @@ export function BoardPage({ controller, usePa, useWidgets, useSessionStatus, use
     </> : <div className={css.scroll}>
       <div className={css.inner}>
         <header className={css.pageHeader}>
-          <div aria-label="看板">
+          <section aria-label="看板">
             <h1>{Number(date.slice(5, 7))} 月 {Number(date.slice(8))} 日</h1>
             <span>{weekday(date)} · {clock(now, zone)}</span>
-          </div>
+          </section>
           <div className={css.pageActions}>
             {phone && !boardEditing && <button type="button" className="pa-btn" onClick={() => { controller.setBoardFull(false) }}>返回首页</button>}
             <button type="button" className="pa-btn" aria-label="前一天" onClick={() => { selectDate(addDays(date, -1)) }}>‹</button>
@@ -184,12 +185,12 @@ export function BoardPage({ controller, usePa, useWidgets, useSessionStatus, use
         {boardEditing && <div className={css.library}>
           <strong>添加组件</strong>
           {hidden.map(({ id }) => <button className="pa-btn" type="button" key={id} disabled={saving}
-            onClick={() => { update(id, { on: true }) }}>＋ {widgetTitle(available.get(id)!, props)}</button>)}
+            onClick={() => { update(id, { on: true }) }}>＋ {widgetTitle((available.get(id) ?? invariantFailure("Expected available.get")), props)}</button>)}
           {!hidden.length && <span className="pa-meta">全在看板上了</span>}
           <button type="button" className="pa-btn" disabled={saving} onClick={() => { setRows(mergeLayout(DEFAULT_BOARD, widgets)) }}>恢复默认</button>
         </div>}
         {report && <p className="pa-error" role="alert">{report}</p>}
-        <div className={css.grid}>{live.map((row, i) => renderWidget(available.get(row.id)!, row, i))}</div>
+        <div className={css.grid}>{live.map((row, i) => renderWidget((available.get(row.id) ?? invariantFailure("Expected available.get")), row, i))}</div>
       </div>
     </div>}
     <PhoneTabs active="board" agentName={identity.agentName} controller={controller} />

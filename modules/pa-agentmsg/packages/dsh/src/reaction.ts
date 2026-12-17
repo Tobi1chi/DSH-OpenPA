@@ -31,7 +31,7 @@ export function mountDreamSurfacing(scope: Context, core: Pick<Core, "yesterdayS
   }));
 }
 
-export function registerRecentSurfacings(ctx: Context, core: Pick<Core, "recentSurfacings">, identify: (agent: Agent) => string | undefined) {
+export function registerRecentSurfacings(ctx: Context, core: Pick<Core, "recentSurfacings">, identify: (agent: Agent) => string | undefined,owner="info") {
   ctx.tools.register(Object.assign(defineTool({
     name: "surfacing_recent", description: "查最近的主动消息和用户反应。默认最近 14 个本地日，可以按关键词查相似事项。",
     parameters: {
@@ -39,18 +39,20 @@ export function registerRecentSurfacings(ctx: Context, core: Pick<Core, "recentS
       query: { ...string, description: "按消息、理由或来源引用查找" },
     }, output,
     async execute({ days, query }) { return historical(core.recentSurfacings({ days, query })); },
-  }), { readOnly: true }), { when: ({ agent }) => identify(agent) === "info" });
+  }), { readOnly: true }), { when: ({ agent }) => identify(agent)===owner });
 }
 
 export function installSurfacingCapture(ctx: Context, core: Pick<Core, "recordSurfacing">, mainSession: string) {
   const active = new AsyncLocalStorage<Surfacing[]>();
   ctx.on("tools/execute", async (exec, next) => {
     if (exec.name !== "im_send" || String(exec.agent?.session.id) !== mainSession) return next();
+    if ((exec.arguments as { to?: string } | undefined)?.to?.trim()) return next();
     const candidates: Surfacing[] = [];
     const result = await active.run(candidates, next);
     if (!result.isError) {
+      const confirmed = typeof result.value === "string" && /^(?:已送达|已显示在网页)/.test(result.value);
       for (const record of candidates) {
-        try { core.recordSurfacing({ ...record, callId: exec.callId }); }
+        try { core.recordSurfacing({ ...record, ...(record.watchTitle ? {confirmed} : {}), callId: exec.callId }); }
         catch { ctx.logger("pa-agentmsg").warn("主动消息已发出，但反应记录未能保存。"); }
       }
     }

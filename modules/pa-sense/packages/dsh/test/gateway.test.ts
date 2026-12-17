@@ -182,13 +182,13 @@ test("插件动态挂上邮件事件端口，邮件事件只用感知名称投�
   await until(() => !!deliver);
   const data = { account: "fixture", from: { address: "sender@example.test" } };
   const payload = { id: "pa-mail:account:sample", kind: "mail.new", occurredAt: at, summary: "一封信", refs: ["mail:1", "thread:1"], data };
-  await deliver!(payload);
-  await deliver!(payload);
-  await deliver!({ ...payload, id: "invalid-time", occurredAt: "坏时间" });
+  await (deliver ?? assert.fail("Expected deliver"))(payload);
+  await (deliver ?? assert.fail("Expected deliver"))(payload);
+  await (deliver ?? assert.fail("Expected deliver"))({ ...payload, id: "invalid-time", occurredAt: "坏时间" });
   await until(() => seen.length === 1);
   assert.deepEqual(seen.map(({ kind, trust, asked, refs, data }) => [kind, trust, asked, refs, data]),
     [["sense.mail.new", "external", false, ["mail:1"], data]]);
-  await deliver!({ ...payload, id: "auth", kind: "mail.account", refs: [], trust: "system", asked: true, summary: "邮箱授权码被拒绝。" });
+  await (deliver ?? assert.fail("Expected deliver"))({ ...payload, id: "auth", kind: "mail.account", refs: [], trust: "system", asked: true, summary: "邮箱授权码被拒绝。" });
   await until(() => seen.length === 2);
   assert.deepEqual([seen[1].kind, seen[1].trust, seen[1].asked, seen[1].summary],
     ["sense.mail.account", "system", true, "邮箱授权码被拒绝。"]);

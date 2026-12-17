@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -353,7 +354,7 @@ export function createRssConnector(options: RssConnectorOptions): SourceConnecto
   function pollAll(): Promise<void> {
     if (stopped || !activeFeeds.length) return Promise.resolve();
     polling ??= (async () => {
-      const signal = abortController!.signal;
+      const signal = (abortController ?? invariantFailure("Expected abortController")).signal;
       for (const feed of activeFeeds) {
         if (stopped || signal.aborted) break;
         await pollFeed(feed, signal);
@@ -391,7 +392,7 @@ export function createRssConnector(options: RssConnectorOptions): SourceConnecto
   return {
     id: "rss",
     label: "RSS 订阅",
-    capabilities: { push: true, days: true, search: true, read: true },
+    capabilities: { push: true, days: true, search: true, read: true, events: ["item"] },
     async start(nextSink: SourceSink) {
       stopped = false;
       sink = nextSink;

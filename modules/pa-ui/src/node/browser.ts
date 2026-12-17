@@ -71,9 +71,10 @@ export function installBrowser(ctx: Context, options: {
   const reconcile = (lease: Control): Promise<void> => {
     if (!lease.remote || !lease.timer || lease !== control) return Promise.resolve()
     const remote = lease.remote.service
-    return lease.reconciling ??= (async () => {
+    lease.reconciling ??= (async () => {
       if (!await remote.hasBrowserTakeover(lease.token)) await handBack(lease)
     })().finally(() => { lease.reconciling = undefined })
+    return lease.reconciling
   }
   const files = (res: ServerResponse, service: BrowserService, pathname: string) => {
     if (!pathname.startsWith(path + '/assets/')) return json(res, 404, { error: '页面不存在' })
@@ -125,7 +126,8 @@ export function installBrowser(ctx: Context, options: {
           }
           if (control) return json(res, 409, { error: '浏览器正在被接管' })
           if (action === 'takeOver') {
-            const lease: Control = control = { token: randomUUID(), service, remote: mobile }
+            const lease: Control = { token: randomUUID(), service, remote: mobile }
+            control = lease
             try {
               if (mobile && (!mobile.service.reserveBrowserTakeover(mobile.deviceId, mobile.sessionId, lease.token) ||
                   !await mobile.service.hasBrowserTakeover(lease.token))) {

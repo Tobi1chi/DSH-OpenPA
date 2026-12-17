@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { Context } from "@deepseek-ai/cordis";
 import { defineTool, type ToolExecution } from "@deepseek-ai/dsh-tools";
 import type { SendInput, SendPreview } from "@pa-mail/core";
@@ -57,7 +58,7 @@ export function registerSend(ctx: Context, access: MailAccess): () => void {
     pending.set(key, { exec, proof: { draftId: draft.draftId, revision: draft.revision, contentHash: draft.contentHash,
       resendUnknown: args.resend_unknown }, signal: exec.signal, abort });
     seen.add(key);
-    if (seen.size > 2048) seen.delete(seen.values().next().value!);
+    if (seen.size > 2048) seen.delete((seen.values().next().value ?? invariantFailure("Expected seen.values")));
     exec.signal.addEventListener("abort", abort, { once: true });
     return ask ? { kind: "ask", reason: zh, displayReason: { zh, en } } : downstream;
   });

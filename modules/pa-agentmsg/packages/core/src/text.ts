@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { Card, Message } from "./types.ts";
 
 export class AgentmsgError extends Error {
@@ -16,7 +17,7 @@ export function refuse(code: string, text: string): never {
 export function parseDeadline(text: string, now: number): number | null {
   const relative = /^\+(\d+)([mhd])$/.exec(text);
   const at = relative
-    ? now + Number(relative[1]) * ({ m: 60_000, h: 3_600_000, d: 86_400_000 }[relative[2]]!)
+    ? now + Number(relative[1]) * (({ m: 60_000, h: 3_600_000, d: 86_400_000 }[relative[2]] ?? invariantFailure("Expected value")))
     : /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/i.test(text) ? Date.parse(text.replace(" ", "T")) : NaN; // 没写时区按本机时区
   return Number.isFinite(at) && Math.abs(at) <= 8.64e15 ? at : null;
 }

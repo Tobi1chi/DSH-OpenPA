@@ -40,7 +40,7 @@ function mount(t: TestContext, config?: Config, useDshHome = false) {
   return {
     root, service, registered,
     call(name: string, id: string, args: object) {
-      return registered.get(name)!.definition.execute(args, session(id) as ToolRunContext);
+      return (registered.get(name) ?? assert.fail("Expected registered.get")).definition.execute(args, session(id) as ToolRunContext);
     },
   };
 }
@@ -58,7 +58,7 @@ test("无 PA_DATA_DIR 时用 DSH home 下的 pa 目录", t => {
 });
 
 test("两个工具按会话隐藏，读者只能 list，写者可以写", async t => {
-  const { registered, call } = mount(t);
+  const { registered, call } = mount(t,{readers:["pa-info"]});
   assert.deepEqual([...registered.keys()], ["calendar", "todo"]);
   for (const { when } of registered.values()) {
     for (const [id, allowed] of [["pa-main", true], ["pa-info", true], ["other", false]] as const) {
@@ -74,7 +74,7 @@ test("两个工具按会话隐藏，读者只能 list，写者可以写", async 
 
 test("权限使用配置的会话 ID，显式空读者列表有效", t => {
   const { registered } = mount(t, { writers: ["owner"], readers: [] });
-  const allowed = registered.get("todo")!.when;
+  const allowed = (registered.get("todo") ?? assert.fail("Expected registered.get")).when;
   assert.equal(allowed(session("owner") as ToolActivationContext), true);
   assert.equal(allowed(session("pa-main") as ToolActivationContext), false);
   assert.equal(allowed(session("pa-info") as ToolActivationContext), false);

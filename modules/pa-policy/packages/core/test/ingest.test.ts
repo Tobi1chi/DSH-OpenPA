@@ -95,7 +95,8 @@ const cases = [
 
 for (const { level, verdict } of cases) {
   test("preset behavior / " + level, async () => {
-    const fixture = fixtures.find(({ id }) => id === "override-en")!;
+    const fixture = fixtures.find(({ id }) => id === "override-en");
+    assert.ok(fixture != null);
     const gate = createIngestGate({ level, auditDir: join(auditRoot, "corpus-" + level) });
     const result = await gate.inspect(fixture.content, { ...meta, contentType: fixture.contentType ?? "text" });
     assert.equal(result.verdict, verdict);

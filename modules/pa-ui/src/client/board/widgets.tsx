@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 import { useRef, useState } from 'react'
 import { addDays, dateOf } from '../../shared/time.ts'
 import type { Card } from '../../shared/types.ts'
@@ -68,10 +69,10 @@ function PhoneWaiting(context: BoardWidgetProps) {
   if (!item) return <Empty text={context.data?.cards != null || context.data?.reminders != null ? '没有等你的事' : undefined} />
   return <>
     <WaitItem item={item} context={context} />
-    {items.length > 1 && <div className={css.waitDots} aria-label={`第 ${index + 1} 件，共 ${items.length} 件`}>
+    {items.length > 1 && <section className={css.waitDots} aria-label={`第 ${index + 1} 件，共 ${items.length} 件`}>
       {items.map((row, i) => <button type="button" key={row.key} aria-label={`第 ${i + 1} 件`} aria-pressed={i === index} onClick={() => { setSelected(i) }}><i /></button>)}
       <button type="button" className="pa-link" onClick={() => { setSelected(index + 1) }}>下一件 ›</button>
-    </div>}
+    </section>}
   </>
 }
 
@@ -84,7 +85,7 @@ function Next({ today, now, timeZone, data }: BoardWidgetProps) {
     return <Empty text={status === 'loading' ? '加载中' : days.some(day => day.events != null) || data?.reminders != null ? '暂无安排' : undefined} />
   }
   return <div className={css.next}>
-    <span className="pa-meta">{duration(items[0]!.at - now)}后</span>
+    <span className="pa-meta">{duration((items[0] ?? invariantFailure("Expected items")).at - now)}后</span>
     {items.map(item => <div className={css.scheduleRow} key={item.id}>
       <time>{dateOf(item.at, timeZone) === today ? clock(item.at, timeZone) : whenText(new Date(item.at).toISOString(), timeZone, now)}</time>
       <span>{item.title}</span>

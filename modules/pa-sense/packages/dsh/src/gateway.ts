@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -29,6 +30,7 @@ interface SourceStatus extends SourceState {
 
 type Entry = { status: SourceStatus; connector?: SourceConnector; started?: Promise<void> };
 interface Options {
+  observe?(event: object): void;
   dataDir: string;
   bus(): AgentmsgBus | undefined;
   retryMs?: number;
@@ -68,12 +70,12 @@ export function readStatus(db: DatabaseSync): SourceStatus[] {
 
 export function readRejected(db: DatabaseSync) {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('outgoing') WHERE name='rejected'").get()) return { count: 0, recent: [] };
-  const count = Number(db.prepare("SELECT count(*) AS n FROM outgoing WHERE rejected=1").get()!.n);
+  const count = Number((db.prepare("SELECT count(*) AS n FROM outgoing WHERE rejected=1").get() ?? invariantFailure("Expected db.prepare")).n);
   const recent = db.prepare("SELECT id, source, at FROM outgoing WHERE rejected=1 ORDER BY seq DESC LIMIT 20").all();
   return { count, recent };
 }
 
-export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, warn }: Options) {
+export function createGateway({ dataDir, bus, observe: remember, retryMs = 5_000, now = Date.now, warn }: Options) {
   const timestamp = () => new Date(now()).toISOString();
   const file = dbPath(dataDir);
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -143,18 +145,20 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
       let event: ExternalEvent;
       try { event = JSON.parse(String(row.payload)); }
       catch {
-        reject.run(row.id!);
+        reject.run(row.id);
         continue;
       }
       try {
         const ack = await publisher.publish(event);
         if (closed) return;
         if (!ack.accepted && !ack.duplicate) {
-          reject.run(row.id!);
+          reject.run(row.id);
           continue;
         }
+        remember?.({ source: event.source, event: event.id, at: event.occurredAt, author: event.source,
+          trust: event.trust, text: event.summary.slice(0, 300), origin: event.refs[0] });
         // Retain only the id and clock so retries of accepted events cannot wake the bus again.
-        complete.run(timestamp(), row.id!);
+        complete.run(timestamp(), row.id);
       } catch {
         if (!closed) warn?.("感知事件暂时无法投递，稍后重试。");
         return;
@@ -208,9 +212,26 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
 
   return {
     register, flush,
+    capabilities(id: string) {
+      const entry = entries.get(id);
+      const caps = entry?.connector?.capabilities;
+      return caps && entry?.status.status === "failed" ? {...caps, search:false, read:false} : caps;
+    },
+    // Local, pull-only agenda. Keep descriptions and locations out of Watch.
+    async calendarIndex() {
+      const entry = entries.get("calendar");
+      const calendar = entry?.connector;
+      if (!calendar?.days || entry?.status.status !== "connected" || !calendar.capabilities.read || !calendar.capabilities.search) return [];
+      const from = now();
+      const rows = await calendar.days({from:new Date(from).toISOString(),to:new Date(from+dayMs).toISOString()});
+      if (entries.get("calendar") !== entry) return [];
+      return rows.flatMap(item=>item.kind === "event" && item.title
+        ? [{ref:item.ref,title:item.title,at:item.at}] : []);
+    },
     observations(since: string) {
       return [...entries.values()].flatMap(entry => {
         const sample = observe(entry, since);
+        for (const { latest } of sample?.changes ?? []) remember?.({ source: "sense:"+entry.status.id, event: latest.ref+":"+latest.at, at: latest.at, author: entry.status.id, trust: "external", text:(latest.title || latest.kind || "观测").slice(0,180), origin:latest.ref });
         return sample ? [{ source: entry.status.id, ...sample }] : [];
       });
     },
@@ -226,7 +247,7 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
         const sample = observe(entry);
         const status = sample ? { ...entry.status, observation: sample } : entry.status;
         if (!after) return status;
-        const row = pushed.get(status.id, after)!;
+        const row = pushed.get(status.id, after) ?? invariantFailure("Expected pushed.get");
         const to = timestamp();
         const range = { from: after, to };
         let items: SourceItem[] = [];
@@ -243,7 +264,7 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
     },
     async search(source: string | undefined, query: string, range: SourceRange, limit: number) {
       if (source && !entries.has(source)) throw new Error(`找不到来源 ${source}。`);
-      const selected = source ? [[source, entries.get(source)!] as const] : [...entries];
+      const selected = source ? [[source, (entries.get(source) ?? invariantFailure("Expected entries.get"))] as const] : [...entries];
       const errors: { source: string; detail: string }[] = [];
       const results = await Promise.all(selected.map(async ([id, { status, connector }]) => {
         if (!connector?.capabilities.search || !connector.search || status.status === "failed") {
@@ -264,7 +285,10 @@ export function createGateway({ dataDir, bus, retryMs = 5_000, now = Date.now, w
       if (!entry?.connector?.capabilities.read || !entry.connector.read || entry.status.status === "failed") {
         throw new Error("找不到可读取这条引用的来源。");
       }
-      return { items: await entry.connector.read(ref, around) };
+      const items = await entry.connector.read(ref, around);
+      for (const item of items) remember?.({ source: "sense:" + id, event: item.ref + ":" + item.at,
+        at: item.at, author: id, trust: "external", text: (item.title || item.kind || "观测").slice(0, 180), origin: item.ref });
+      return { items };
     },
     async close() {
       if (closed) return;

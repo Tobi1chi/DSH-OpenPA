@@ -20,7 +20,7 @@ export function MailDrawer({ cardId, reference, zone, now, close }: {
     return () => { abort.abort() }
   }, [cardId, reference])
   return <dialog ref={dialog} aria-label="邮件" className={css.drawer} onCancel={close}
-    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    onPointerDown={event => { if (event.target === event.currentTarget) close() }}>
     <div className={css.drawerBody}>
       <header><h2>邮件</h2><button type="button" className="pa-mini" aria-label="关闭邮件" onClick={close}>×</button></header>
       {error && <p className="pa-error" role="alert">{error}</p>}

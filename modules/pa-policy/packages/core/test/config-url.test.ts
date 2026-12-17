@@ -47,7 +47,7 @@ test("the pure URL policy blocks internal literals and special hostnames", () =>
 
 test("URL provenance binds the HTTP resource and honors a domain boundary", () => {
   const strict = resolvePolicy({ level: "strict", trustedDomains: ["Library.Example."] });
-  const known = new Set([provenanceKey(parseHttpUrl("https://user.example/about?lang=en#top")!)]);
+  const known = new Set([provenanceKey((parseHttpUrl("https://user.example/about?lang=en#top") ?? assert.fail("Expected parseHttpUrl")))]);
   assert.equal(checkUrl("https://user.example/about?lang=en#top", strict, known).kind, "allow");
   assert.equal(checkUrl("https://user.example/about?lang=en#hours", strict, known).kind, "ask");
   assert.equal(checkUrl("https://user.example/about?lang=es", strict, known).kind, "ask");

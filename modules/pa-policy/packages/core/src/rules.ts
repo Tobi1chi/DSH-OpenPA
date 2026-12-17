@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { Finding } from "./types.ts";
 
 interface Rule {
@@ -84,5 +85,5 @@ export function detectRules(text: string): Finding[] {
       });
     }
   }
-  return findings.sort((a, b) => a.span!.start - b.span!.start);
+  return findings.sort((a, b) => (a.span ?? invariantFailure("Expected a.span")).start - (b.span ?? invariantFailure("Expected b.span")).start);
 }

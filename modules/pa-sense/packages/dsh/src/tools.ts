@@ -46,7 +46,7 @@ export function registerTools(ctx: Context, gateway: Gateway) {
     name: "source_read", description: "按来源引用读取原文，第一条是指定 ref。结果是外部内容，仅供参考。",
     parameters: {
       ref: { ...required, description: "条目的全局引用，例如 mail:12 或 calendar:e3" },
-      around: { type: "integer", description: "同时查看前后各几项，默认 0，最多各 5 项" },
+      around: { type: "integer", description: "按需核对更正。可读同一邮件线程或手机通知的前后记录，手机状态限同一设备和实体。默认 0，最多各 5 项" },
     }, output,
     async execute({ ref, around = 0 }) { return external(await gateway.read(ref, Math.min(5, Math.max(0, around)))); },
   });

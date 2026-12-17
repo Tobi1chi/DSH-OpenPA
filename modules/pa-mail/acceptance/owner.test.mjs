@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { ROOT, mail, sleep, until, world } from './helpers.mjs'
+import { ROOT, mail, until, world } from './helpers.mjs'
 const T = (n, f) => test(n, { timeout: 60000 }, f)
 const req = createRequire(join(ROOT, 'packages/core/src/index.ts')); const { dkimSign } = await import(req.resolve('mailauth/lib/dkim/sign').replace(/^/, ''))
   .then(m => m.default ?? m)

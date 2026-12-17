@@ -12,7 +12,7 @@ import css from './board.module.css'
 export const Timeline = (props: BoardWidgetProps) => <TimelineView key={props.date} {...props} />
 
 function TimelineView(props: BoardWidgetProps) {
-  const { date, today, now, timeZone, selectDate, editEvent, data } = props
+  const { date, today, selectDate, editEvent, data } = props
   const phone = usePhone()
   const [window, setWindow] = useState(() => timelineWindow(date))
   const box = useRef<HTMLDivElement>(null)
@@ -23,7 +23,7 @@ function TimelineView(props: BoardWidgetProps) {
   const beforeUpdate = useCallback(() => { height.current = box.current?.scrollHeight ?? 0 }, [])
   const { days, status, reload } = useAgenda(window, beforeUpdate)
 
-  const jump = (smooth: boolean) => {
+  const jump = useCallback((smooth: boolean) => {
     const element = box.current
     const target = element?.querySelector<HTMLElement>(date === today ? '[data-now]' : '[data-selected-day]')
     if (!element || !target) return
@@ -33,7 +33,7 @@ function TimelineView(props: BoardWidgetProps) {
     }
     element.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - 80),
       behavior: smooth ? 'smooth' : 'instant' })
-  }
+  }, [date, today, phone])
   useLayoutEffect(() => {
     const start = days[0]?.date
     if (!start) return
@@ -42,8 +42,8 @@ function TimelineView(props: BoardWidgetProps) {
       box.current.scrollTop += box.current.scrollHeight - height.current
     }
     first.current = start
-  }, [days])
-  useLayoutEffect(() => { if (status !== 'loading') paging.current = false }, [status, days])
+  }, [days, jump])
+  useLayoutEffect(() => { if (status !== 'loading') paging.current = false }, [status])
 
   const page = (direction: 'older' | 'newer') => {
     if (paging.current || status !== 'ready') return
@@ -57,7 +57,7 @@ function TimelineView(props: BoardWidgetProps) {
       <button type="button" className="pa-mini" onClick={() => { if (date === today) jump(true); else selectDate(today) }}>回到现在</button>
       {data?.events != null && <button type="button" className="pa-mini" onClick={() => { editEvent() }}>＋ 日程</button>}
     </div>
-    <div className={css.timeline} ref={box} tabIndex={0} aria-label="时间线"
+    <div className={css.timeline} ref={box} role="feed" aria-label="时间线"
       onScroll={phone ? undefined : event => {
         const element = event.currentTarget
         if (element.scrollTop <= 8) page('older')
@@ -69,7 +69,7 @@ function TimelineView(props: BoardWidgetProps) {
       }}>
       <button type="button" className={css.pageMore} disabled={status !== 'ready'} onClick={() => { page('older') }}>更早</button>
       {days.map(day => <TimelineDay key={day.date} {...props} day={day} />)}
-      {status === 'loading' && <p className="pa-meta" role="status">加载中</p>}
+      {status === 'loading' && <output className="pa-meta">加载中</output>}
       {status === 'error' && <button type="button" className="pa-mini" onClick={reload}>重试</button>}
       <button type="button" className={css.pageMore} disabled={status !== 'ready'} onClick={() => { page('newer') }}>之后</button>
     </div>
@@ -86,7 +86,7 @@ function TimelineDay({ day, date, today, now, timeZone, editEvent, data, identit
   ].sort((a, b) => a.at - b.at)
   const index = rows.findIndex(row => row.at > now)
   const marker = (position: number) => day.date === today && (index < 0 ? rows.length : index) === position
-    ? <div className={css.now} data-now="" role="separator" aria-label={`现在 ${clock(now, timeZone)}`}>{clock(now, timeZone)}<i /></div> : null
+    ? <time className={css.now} data-now="" title={`现在 ${clock(now, timeZone)}`}>{clock(now, timeZone)}<i /></time> : null
 
   return <section className={css.timelineDay} data-selected-day={date === day.date || undefined}>
     <h3>{dayTitle(day.date, today)} <small>{shortDate(day.date, today)} · {weekday(day.date)}</small></h3>

@@ -32,7 +32,7 @@ PA 常驻在一台 Linux 主机上，替你盯着要紧的事，并在重要动�
 ```mermaid
 flowchart LR
   Sources["外部来源<br/>pa-sense · pa-mail · pa-agenda"] --> Policy["内容检查<br/>pa-policy"]
-  Policy --> Bus["注意力中枢与消息总线<br/>pa-agentmsg"]
+  Policy --> Bus["Watch与消息总线<br/>pa-agentmsg"]
   Bus --> PA["主 PA · 长期记忆与整理<br/>DSH · pa-mem"]
   PA --> Browser["独立 Chrome 接管<br/>pa-browser"]
   PA --> Gate["审批边界与日预算控制<br/>DSH 审批 · 静默跟进"]

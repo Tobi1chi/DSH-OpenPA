@@ -1,0 +1,26 @@
+name: OpenPA checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: modules/pa-remote/sidecar/go.mod
+          cache-dependency-path: modules/pa-remote/sidecar/go.sum
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg util-linux
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: go mod download
+        working-directory: modules/pa-remote/sidecar
+      - run: npm run check

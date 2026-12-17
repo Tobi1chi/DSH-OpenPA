@@ -1,11 +1,10 @@
 // OI-09 probes. Usage: node driver.mjs <workroot with node_modules>
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, } from 'node:child_process'
 import { mkdirSync, writeFileSync, rmSync, symlinkSync, existsSync, readFileSync, appendFileSync, watch, renameSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 const here = dirname(fileURLToPath(import.meta.url)), root = process.argv[2]
-const only = process.argv[3]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const home = join(root, 'home'), ws = join(root, 'workspace'), LOG = join(root, 'probe.jsonl'), LLM = join(root, 'llm.jsonl')
 rmSync(home, { recursive: true, force: true }); for (const f of [LOG, LLM]) rmSync(f, { force: true })
@@ -89,6 +88,6 @@ try {
   { const db = join(root, 'n.db'); rmSync(db, { force: true }); const d = new DatabaseSync(db); d.exec('PRAGMA journal_mode=WAL; CREATE TABLE ev(id INTEGER PRIMARY KEY, at INTEGER)'); const dv = d.prepare('PRAGMA data_version'); const xs = []; let last = dv.get().data_version; const sel = d.prepare('SELECT max(id) m, max(at) at FROM ev'); let seen = 0
     for (let i = 0; i < 15; i++) { const p = spawn('node', ['-e', `const{DatabaseSync:D}=require('node:sqlite');const d=new D(${JSON.stringify(db)});d.prepare('INSERT INTO ev(at) VALUES(?)').run(Date.now())`], { stdio: 'ignore' }); while (true) { await sleep(250); const v = dv.get().data_version; if (v !== last) { last = v; const r = sel.get(); if (r.m > seen) { seen = r.m; xs.push(Date.now() - r.at); break } } } await new Promise(r => p.exitCode !== null ? r() : p.once('exit', r)) }
     const t0 = performance.now(); for (let i = 0; i < 10000; i++) dv.get(); const us = (performance.now() - t0) / 10
-    const dir = join(root, 'spool'); mkdirSync(dir, { recursive: true }); const ys = []; let cb; const w = watch(dir, (e, f) => f?.endsWith('.json') && cb?.()); for (let i = 0; i < 15; i++) { const got = new Promise(r => cb = () => r(Date.now())); const p = join(dir, i + '.tmp'); writeFileSync(p, '{}'); const at = Date.now(); renameSync(p, join(dir, i + '.json')); ys.push(await got - at) } w.close()
+    const dir = join(root, 'spool'); mkdirSync(dir, { recursive: true }); const ys = []; let cb; const w = watch(dir, (_event, f) => f?.endsWith('.json') && cb?.()); for (let i = 0; i < 15; i++) { const got = new Promise(r => cb = () => r(Date.now())); const p = join(dir, i + '.tmp'); writeFileSync(p, '{}'); const at = Date.now(); renameSync(p, join(dir, i + '.json')); ys.push(await got - at) } w.close()
     show('11 CLI->process: sqlite data_version poll 250ms / fs.watch spool', { sqliteMs: pct(xs), pollCostUs: us, spoolMs: pct(ys) }) }
 } catch (e) { console.log('FAILED', e.stack) } finally { try { child.kill('SIGKILL') } catch {} llm.kill() }

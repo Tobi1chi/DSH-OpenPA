@@ -73,7 +73,7 @@ test("pa dream and digest reach the running owner process", { timeout: 5000 }, a
   const owner = spawn(process.execPath, ["--input-type=module", "-e", script, "--", "--profile", "pa"],
     { stdio: ["ignore", "pipe", "inherit"] });
   t.after(async () => { if (owner.exitCode === null && owner.signalCode === null) { owner.kill(); await once(owner, "exit"); } });
-  assert.match(String((await once(owner.stdout!, "data"))[0]), /ready/);
+  assert.match(String((await once(owner.stdout, "data"))[0]), /ready/);
   writeFileSync(join(dir.path, "pa.pid"), String(owner.pid));
   for (const [job, event] of [["dream", "dream.done"], ["digest", "digest.morning"]]) {
     const child = spawnSync(process.execPath, [new URL("../../../bin/pa.mjs", import.meta.url).pathname, job],

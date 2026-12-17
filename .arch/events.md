@@ -9,18 +9,22 @@
 | 事件 | 发布方 | 唤醒 | 阶段 |
 |---|---|---|---|
 | `digest.morning` | pa-shell | 主 PA（订阅 `digest.morning`） | 底座 → 交互 |
+| `dream.done` | pa-agentmsg，代夜间整理发布 | 没有助理订阅 | 整理 |
 | `dream.done` | pa-shell，代夜间整理发布 | 没有助理订阅 | 整理 |
 | `dream.failed` | pa-shell，代夜间整理发布 | 没有助理订阅 | 整理 |
-| `dream.followups` | pa-shell，代夜间整理发布 | 注意力中枢（订阅 `dream.followups`） | 整理 → 注意力 |
-| `mail.account` | pa-mail | 注意力中枢（订阅 `mail.*`） | 感知 → 注意力 |
-| `mail.new` | pa-mail | 注意力中枢（订阅 `mail.*`） | 感知 → 注意力 |
+| `dream.followups` | pa-shell，代夜间整理发布 | 没有助理订阅 | 整理 |
+| `mail.account` | pa-mail | 没有助理订阅 | 感知 |
+| `mail.new` | pa-mail | 没有助理订阅 | 感知 |
 | `mobile.sample` | pa-remote | 没有助理订阅 | 交互 |
-| `sense.*` | pa-sense | 注意力中枢（订阅 `sense.*`） | 感知 → 注意力 |
+| `sense.*` | pa-sense | 没有助理订阅 | 感知 |
 | `voice.ended` | pa-voice | 没有助理订阅 | 交互 |
 | `voice.undelivered` | pa-voice | 没有助理订阅 | 交互 |
 
 ## 不走事件的消息
 
 - 用户的话：pa-imgateway 调用总线，直接进主 PA 的收件箱。
-- 注意力中枢 → 主 PA：用 send 转交要告诉用户的事
+- Watch → 主 PA：宿主验证判断后入队
+- 自主探索 → 主 PA：仅经免打扰和配额检查的建议，由主 PA 判断是否联系用户
+- Recall → 主 PA：仅同一轮下一次推理前交付有效引用
+- 夜间整理 → 主 PA：成功事务保存周期边界、静态双文档和反思，dream.done 仅通知批次
 - 主 PA → 子助理：用 `browser`、`coding`、`send_message` 委派任务

@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 /** 消息归类：谁说的、该怎么显示。只看数据，不碰界面。 */
 
 import { INBOX_HEAD } from './inbox.ts'
@@ -106,7 +107,7 @@ export function replyView(facts: TurnFacts, closed: boolean): ReplyView {
 export function replyAfter(order: readonly string[], get: (key: string) => NodeLike | undefined, saySeq: number): string | undefined {
   let reply: string | undefined
   for (let i = order.length - 1; i >= 0; i--) {
-    const node = get(order[i]!)
+    const node = get((order[i] ?? invariantFailure("Expected order")))
     if (!node) continue
     if (node.anchorSeq <= saySeq) break
     if (node.kind === 'user' || node.kind === 'steering') {

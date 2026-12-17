@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { Store } from "./store.ts";
 import { MailError, type DraftState, type DraftView, type SendOutcome } from "./types.ts";
 
@@ -82,7 +83,7 @@ export class DraftStore {
   }
   stage(view: StoredDraftView, raw: Buffer, id: string, reply: string | null, now: number, previous?: DraftRow): void {
     this.db.prepare(`INSERT INTO draft_uploads(id,account,folder,raw,base_revision,created,view,message_id,in_reply_to)
-      VALUES(?,?,?,?,?,?,?,?,?)`).run(view.draftId, view.account, view.folder!, raw, previous?.revision ?? null, now, JSON.stringify(view), id, reply);
+      VALUES(?,?,?,?,?,?,?,?,?)`).run(view.draftId, view.account, (view.folder ?? invariantFailure("Expected view.folder")), raw, previous?.revision ?? null, now, JSON.stringify(view), id, reply);
   }
   upload(id: string): UploadRow | undefined {
     return this.db.prepare("SELECT * FROM draft_uploads WHERE id=?").get(id) as unknown as UploadRow | undefined;
@@ -114,7 +115,7 @@ export class DraftStore {
     return this.db.prepare("SELECT * FROM deliveries WHERE draft=?").get(id) as unknown as Delivery | undefined;
   }
   outcome(id: string): SendOutcome {
-    const d = this.delivery(id)!;
+    const d = this.delivery(id) ?? invariantFailure("Expected this.delivery");
     return { status: "sent", messageId: d.message_id, rejected: JSON.parse(d.rejected), savedToSent: d.save_state,
       draftRemoved: !!d.removed, message: "邮件已发送。" };
   }

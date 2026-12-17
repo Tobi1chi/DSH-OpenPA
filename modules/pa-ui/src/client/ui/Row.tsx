@@ -1,3 +1,4 @@
+
 /** 一行淡色说明，可展开看原文。 */
 import { useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -24,4 +25,4 @@ export function Row({ icon, title, summary, running, defaultOpen = false, childr
   )
 }
 
-export const firstLine = (text: string): string => text.trim().split('\n', 1)[0]!.replaceAll('**', '').replace(/^(#+|[-*])\s+/, '')
+export const firstLine = (text: string): string => (text.trim().split('\n', 1)[0] ?? '').replaceAll('**', '').replace(/^(#+|[-*])\s+/, '')

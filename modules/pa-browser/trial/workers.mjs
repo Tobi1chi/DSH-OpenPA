@@ -98,7 +98,7 @@ export async function relayCdp(endpoint, worker, audit, observeCommand) {
       const upstream = new WebSocket(endpoint.replace(/^http:/, 'ws:') + request.url);
       upstreams.add(upstream);
       const queued = [];
-      upstream.on('open', () => queued.splice(0).forEach((packet) => upstream.send(packet)));
+      upstream.on('open', () => queued.splice(0).forEach((packet) => { upstream.send(packet); }));
       upstream.on('message', (packet) => {
         if (client.readyState === WebSocket.OPEN) client.send(packet.toString());
       });

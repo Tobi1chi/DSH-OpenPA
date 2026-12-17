@@ -3,7 +3,7 @@ const NAMES: Record<string, string> = {
   mail: '邮件', email: '邮件', 'pa-mail': '邮件', rss: 'RSS 订阅', browser: '浏览器', 'pa-browser': '浏览器', web: '网页', voice: '语音',
   feishu: '飞书', lark: '飞书', telegram: 'Telegram', discord: 'Discord', whatsapp: 'WhatsApp',
   imessage: 'iMessage', wechat: '微信', weixin: '微信', wecom: '企业微信', qq: 'QQ', slack: 'Slack', sms: '短信',
-  info: '信息', 'pa-shell': '定时任务', 'pa-sense': '信息', '用户': '你', user: '你', system: '系统', webhook: '外部通知',
+  'pa-shell': '定时任务', 'pa-sense': '信息', '用户': '你', user: '你', system: '系统', webhook: '外部通知',
 }
 
 let dynamicLabels: Record<string, string> = {}

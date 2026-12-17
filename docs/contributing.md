@@ -2,11 +2,25 @@
 
 按[安装指南](install.md#安装)递归克隆，在主仓根目录构建。核心模块在 `modules/` 直接编辑。pa-mem、pa-voice、pa-imgateway 和 pa-remote 是 Git 子模块。修改时先在子模块创建开发分支并推送，再在主仓提交对应路径的版本更新。网关和五个适配器共用一个仓库，分别在 `gateway/` 和各适配器目录执行下表命令。可用启动环境变量 `PA_RUN` 和 `PA_ENV` 指定联调数据和配置。
 
+## 根目录检查
+
+递归检出四个子模块后，在根目录安装一次依赖。CI 用 Node 24.15.0 和 Go 1.26.0。完整检查需要 FFmpeg、Go、可用的本机回环端口及 Unix socket。Linux 邮件终端测试用 util-linux 的 script，macOS 用 uv 和本机 Python。
+
+~~~sh
+npm ci --ignore-scripts
+(cd modules/pa-remote/sidecar && go mod download)
+npm run check
+~~~
+
+push、PR 和本地使用相同入口。Biome 错误和警告都会阻断检查。单项命令为 `npm run lint`、`npm run typecheck`（含 go vet）、`npm test`（含编译临时 sidecar 和 go test）及 `npm run build`。只查主仓 Shell 和架构时用 `npm run test:root`。根测试进程使用独立 HOME 和环境白名单。默认离线回归不启动真 Chrome，也不读取独立评测数据。
+
+`npm run test:integration` 先构建，再运行使用假服务的 DSH、邮件和 IM 联调。邮件验收还需要 OpenSSL 与可离线使用的 uv Python。真机、外部账号和独立模型评测分开运行。详见[测试清单与实测记录](design/test-ci-rollout.md)。
+
 ## 仓库验证入口
 
 | 仓库 | 在对应模块目录运行 |
 | --- | --- |
-| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | `npm test`、`npm run build` |
+| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | `npm run check`、`npm run test:integration` |
 | [pa-ui](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-ui) | `npm run check`，含类型检查、单测、构建。联调用 `test/fixtures/` 的假模型和假服务 |
 | [pa-agentmsg](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agentmsg) | `npm test`、`npm run typecheck` |
 | [pa-mail](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-mail) | `npm test`、`npm run typecheck`。假 IMAP/SMTP 验收入口见 `acceptance/` |
@@ -19,6 +33,8 @@
 | [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | `npm test`、`npm run typecheck` |
 | [pa-voice](https://github.com/Tobi1chi/pa-voice) | `npm test`、`npm run typecheck`、`npm run demo` |
 | [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration` |
+| pa-remote | 在模块目录执行 npm run build:sidecar、npm test、npm run test:sidecar。Worker 类型检查使用根目录依赖 |
+| pa-imgateway/app | 运行 npm test 和 npm run typecheck。手机 App 模拟器与网关共享一致性套件 |
 | [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway/tree/main/feishu) | `npm test`、`npm run typecheck`，先构建通道和网关再跑 `npm run test:integration` |
 | [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway/tree/main/telegram) | `npm test`、`npm run typecheck`，测试使用假 Bot API 和本地代理 |
 | [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway/tree/main/wecom) | `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`，集成测试用 `WECOM_DSH_BIN` 指定 DSH |

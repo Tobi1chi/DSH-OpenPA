@@ -9,7 +9,9 @@ export function CardBadge({ card }: { card: Card }) {
 
 export function CardFacts({ card, compact = false, userTitle = '' }: { card: Card; compact?: boolean; userTitle?: string }) {
   const facts = [
-    ['已知', card.known],
+    [card.discussion?'主帖':'已知', card.known],
+    ['未读',card.unread===undefined?undefined:String(card.unread)],
+    ['复查',card.reviewAt],
     ['下一步', card.next],
     ['在等你', card.waiting?.replace(/^(?:用户|user)(?=$|[：:\s])/i, userTitle || '你')],
   ] as const

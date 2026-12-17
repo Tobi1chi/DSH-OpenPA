@@ -26,7 +26,7 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 ## 配置
 
-`timeZone` 默认取环境变量 `TZ`，再退到 `Asia/Shanghai`。工具权限：`writers` 默认 `["pa-main"]`，`readers` 默认 `["pa-info"]`，读者只能 list，其他会话看不到这两个工具。数据根取 `PA_DATA_DIR`，否则为 DSH home 下的 `pa/`。
+`timeZone` 默认取环境变量 `TZ`，再退到 `Asia/Shanghai`。工具权限：`writers` 默认 `["pa-main"]`，`readers` 默认 `[]`，读者只能 list，其他会话看不到这两个工具。数据根取 `PA_DATA_DIR`，否则为 DSH home 下的 `pa/`。
 
 ## 数据与持久化
 

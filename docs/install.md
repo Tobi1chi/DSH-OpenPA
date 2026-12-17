@@ -17,7 +17,7 @@ test -e .env || cp env.example .env
 chmod 600 .env
 ```
 
-手机配对和远程连接需要 Go 1.26 或更新版本。在目标主机上运行 `npm run build:sidecar --prefix modules/pa-remote`，更新远程模块后重新构建。微信和企微按需在各自的适配器目录安装依赖，见[网关说明](https://github.com/Tobi1chi/pa-imgateway)。
+手机配对和远程连接需要 Go 1.26 或更新版本。在目标主机上运行 `npm run build:sidecar --prefix modules/pa-remote`，更新远程模块后重新构建。微信和企微的依赖包含在根目录安装中，见[网关说明](https://github.com/Tobi1chi/pa-imgateway)。
 
 用户在主机上编辑新建的 `.env`，填入 `DEEPSEEK_API_KEY`。代码也允许仅设置 `OPENAI_API_KEY` 启动，此时主 PA 的默认模型会改用 OpenAI，部分记忆相关调用仍需按[记忆模块](modules/pa-mem.md)配置。已有 `.env` 时保留现有文件。
 

@@ -31,6 +31,9 @@ export interface MessageFormat {
   prompt?: string | null;
 }
 export interface CoreOptions extends MessageFormat {
+  background?:boolean;
+  heartbeatMinutes?:number;
+  idleAllowed?:()=>boolean;
   dbPath: string;               // ":memory:" allowed
   agents: AgentCard[];          // exactly one main
   transport: Transport;
@@ -46,6 +49,10 @@ export interface CoreOptions extends MessageFormat {
 }
 
 export interface Core {
+  forum:ReturnType<typeof import("./forum.ts").forum>;
+  scheduler:ReturnType<typeof import("./watch.ts").scheduler>;
+  brief(day:string,body?:string,items?:string[]):unknown;
+  morningReceipt(key:string,confirmed:boolean,items?:string[]):void;
   joinTemporary(agent: AgentCard, topic: string): () => void;
   endVoice(topic: string, from: string, transcript: string): void;
   finishVoice(topic: string, summary?: string): void;
@@ -134,6 +141,9 @@ export interface ImSendResult { key: string; buttons?: Button[]; topic?: string;
 export type SurfacingCause = "notify" | "reminder" | "morning";
 export type SurfacingOutcome = "useful" | "neutral" | "annoyed" | "redundant";
 export interface Surfacing {
+  watchTitle?: string;
+  observedAt?: number;
+  confirmed?: boolean;
   id: string;
   at: number;
   text: string;
@@ -158,24 +168,25 @@ export interface WeeklyStats {
   completed: number;
 }
 export interface RaiseArgs { kind?: string; reason: string; need?: string; done?: string; refs?: string[]; request?: string }
-export interface OpenTopicArgs { goal: string; with?: string[]; owner?: string; key?: string; known?: string; next?: string; waiting?: string; deadline?: string; force?: boolean; commitment?: boolean; cause?: string }
+export interface OpenTopicArgs { refs?:string[];goal: string; with?: string[]; owner?: string; key?: string; known?: string; next?: string; waiting?: string; deadline?: string; force?: boolean; commitment?: boolean; cause?: string }
 export interface OpenTopicResult { topic: string; existing: boolean; card: Card; unnotified?: true }
 export interface ReadTopicArgs { topic?: string; after?: string; limit?: number }   // no topic -> list open topics of this agent
-export interface Card { id: string; goal: string; status: string; owner: string; known: string; next: string; waiting: string; deadline: string | null; version: number; closed: boolean; closedAt?: string; participants: string[]; updatedAt: string; commitment?: true }
+export interface Card { exploration?:true;refs?:string[];cause?:string;reviewAt?:string;id: string; goal: string; status: string; owner: string; known: string; next: string; waiting: string; deadline: string | null; version: number; closed: boolean; closedAt?: string; participants: string[]; updatedAt: string; commitment?: true }
 export type OpenCard = Pick<Card, "id" | "goal" | "status" | "owner" | "next" | "waiting" | "deadline" | "updatedAt">;
 export type ClosedCard = OpenCard & { closed: true; closedAt: string };
 export type CardMessage = Pick<Message, "id" | "from" | "body" | "createdAt" | "refs"> & { summary?: string };
-export type CardDetail = Card & { history: CardMessage[]; refs: string[] };
+export type CardDetail = Card & { history: CardMessage[]; refs: string[]; discussion?: boolean; unread?: number };
 export type ReviewCard = Omit<Card, "participants" | "closed" | "closedAt" | "version"> & {
   openedAt: string; messages: number; recent: { id: string; from: string; at: string; body: string }[];
 };
 export interface ActivityItem { id: string; at: number; title: string; source: string; cardId?: string }
-export interface DigestItem { id: string; title: string; source: string; refs: string[] }
+export interface DigestItem { id: string; title: string; source: string; refs: string[]; observedAt?: number }
 export interface QuietHours { enabled: boolean; start: string; end: string }
 export interface Reminder { id: string; at: string; note: string }
-export interface UpdateCardArgs { topic: string; version: number; goal?: string; status?: string; owner?: string; known?: string; next?: string; waiting?: string; deadline?: string | null; reviewAt?: string; commitment?: boolean; close?: boolean; cause?: string }
+export interface UpdateCardArgs { refs?:string[];topic: string; version: number; goal?: string; status?: string; owner?: string; known?: string; next?: string; waiting?: string; deadline?: string | null; reviewAt?: string; commitment?: boolean; close?: boolean; cause?: string }
 export interface WatchArgs {
-  event?: string; topic?: string; at?: string; note?: string; cancel?: string; cause?: string;
+  target?:string;task?:string;every?:number;idle?:boolean;edit?:string;paused?:boolean;context?:string;
+  event?: string; topic?: string; at?: string; note?: string; cancel?: string; cause?: string; commitmentId?: string;
   source?: string | string[];
   filter?: Record<string, unknown>;
   once?: boolean;
@@ -189,7 +200,7 @@ export interface Batch {
   /** highest hops among items; used as cause for messages the agent sends this turn */
   hops: number;
 }
-export interface Message { id: string; topic: string | null; from: string; to: string | null; type: string; status?: string; fields?: Record<string, string>; answered?: boolean; asked?: true; body: string; eventSummary?: string; eventKind?: string; attentionItem?: true; surfacingCause?: SurfacingCause; userInitiated?: true; refs: string[]; replyTo: string | null; deadline: number | null; causedBy: string | null; hops: number; urgent: boolean; createdAt: number }
+export interface Message { id: string; topic: string | null; from: string; to: string | null; type: string; status?: string; fields?: Record<string, string>; answered?: boolean; asked?: true; body: string; eventSummary?: string; evidenceText?: string; revised?: true; eventKind?: string; attentionItem?: true; surfacingCause?: SurfacingCause; userInitiated?: true; refs: string[]; replyTo: string | null; deadline: number | null; causedBy: string | null; hops: number; urgent: boolean; createdAt: number }
 
 export interface TopicView { card: Card; messages: Message[] }
 export interface TopicList { topics: Card[] }

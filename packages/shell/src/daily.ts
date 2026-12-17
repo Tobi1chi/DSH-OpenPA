@@ -36,7 +36,7 @@ export function daily(path: string, jobs: Job[], now = () => Date.now()) {
       try {
         const result = await job.run(date);
         if (result.ok && date <= parts(now())[0]) {
-          if (done[name]! < date) { done[name] = date; save(); }
+          if (done[name] < date) { done[name] = date; save(); }
           wait.delete(name);
         } else if (!result.ok && date === parts(now())[0]) wait.set(name, now() + 1_800_000);
         return result;
@@ -55,16 +55,16 @@ export function daily(path: string, jobs: Job[], now = () => Date.now()) {
     if (!at) return;
     const [today] = parts(now());
     const next = new Date(today + "T00:00:00Z");
-    if (done.digest! >= today) next.setUTCDate(next.getUTCDate() + 1);
+    if (done.digest >= today) next.setUTCDate(next.getUTCDate() + 1);
     return next.toISOString().slice(0, 10) + "T" + at + ":00+08:00";
   };
   async function tick() {
     const [date, time] = parts(now());
-    for (const job of jobs) {
+    await Promise.all(jobs.map(async job=>{
       const at = atOf(job);
-      if (!at || done[job.name]! >= date || time < at || (wait.get(job.name) ?? 0) > now()) continue;
+      if (!at || done[job.name] >= date || time < at || (wait.get(job.name) ?? 0) > now()) return;
       await run(job.name, date);
-    }
+    }));
   }
   return Object.assign(tick, { run, nextDigestAt });
 }

@@ -1,5 +1,5 @@
 // 启动真 TigerVNC + 官方 Chrome（抽取版，--no-sandbox 只在测试里用）
-import { spawn } from 'node:child_process'; import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { randomInt } from 'node:crypto';
+import { spawn } from 'node:child_process'; import { mkdirSync, existsSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { randomInt } from 'node:crypto';
 export const V = '/data/pa-work/pa-browser/v1', R = V + '/root', L = R + '/usr/lib/x86_64-linux-gnu';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function startDisplay() { const n = randomInt(2000, 6000); const p = spawn(R + '/usr/bin/Xtigervnc', [':' + n, '-localhost', '-rfbport', String(20000 + n), '-SecurityTypes', 'None', '-nolisten', 'tcp', '-ac', '-geometry', '1440x900', '-depth', '24', '-rendernode', '/dev/dri/renderD128'], { env: { ...process.env, LD_LIBRARY_PATH: L }, stdio: 'ignore' }); await sleep(1200); return { display: ':' + n, rfb: 20000 + n, stop: () => p.kill() }; }

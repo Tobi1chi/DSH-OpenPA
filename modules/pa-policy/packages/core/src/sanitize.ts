@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { Finding } from "./types.ts";
 
 const namedEntities: Record<string, string> = {
@@ -21,7 +22,7 @@ function record(findings: Map<string, Finding>, kind: string, sample: string, co
 }
 
 const textRemovals = [
-  ["zero-width", /[\u00ad\u034f\u180e\u200b-\u200d\u2060\ufeff]/gu],
+  ["zero-width", /(?:\u034f|[\u00ad\u180e\u200b-\u200d\u2060\ufeff])/gu],
   ["bidi-control", /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu],
   ["unicode-tag", /[\u{e0000}-\u{e007f}]+/gu],
 ] as const;
@@ -47,7 +48,7 @@ export function sanitizeText(input: string): { text: string; findings: Finding[]
           let decoded = "";
           for (const tag of run) {
             if (decoded.length === remaining) break;
-            decoded += String.fromCharCode(tag.codePointAt(0)! - 0xe0000);
+            decoded += String.fromCharCode((tag.codePointAt(0) ?? invariantFailure("Expected tag.codePointAt")) - 0xe0000);
           }
           if (decoded.trim()) {
             removedText.push(decoded);
@@ -55,7 +56,7 @@ export function sanitizeText(input: string): { text: string; findings: Finding[]
           }
         }
       }
-      record(findings, kind, "U+" + match.codePointAt(0)!.toString(16).toUpperCase(), kind === "unicode-tag" ? match.length / 2 : 1);
+      record(findings, kind, "U+" + (match.codePointAt(0) ?? invariantFailure("Expected match.codePointAt")).toString(16).toUpperCase(), kind === "unicode-tag" ? match.length / 2 : 1);
       return "";
     });
   }
@@ -194,10 +195,10 @@ export function prepareHtml(input: string, prune: boolean): PreparedHtml {
   };
   const close = (index: number, end: number, bodyEnd: number) => {
     while (stack.length > index) {
-      const frame = stack.pop()!;
-      openIndices.get(frame.name)!.pop();
+      const frame = stack.pop() ?? invariantFailure("Expected stack.pop");
+      (openIndices.get(frame.name) ?? invariantFailure("Expected openIndices.get")).pop();
       if (frame === suppressed) {
-        remove(frame.removal!, input.slice(frame.start, end), input.slice(frame.bodyStart, bodyEnd));
+        remove((frame.removal ?? invariantFailure("Expected frame.removal")), input.slice(frame.start, end), input.slice(frame.bodyStart, bodyEnd));
         suppressed = undefined;
       } else if (!suppressed && frame.href) {
         text.push(` (${frame.href})`);
@@ -247,7 +248,7 @@ export function prepareHtml(input: string, prune: boolean): PreparedHtml {
       html.push(raw);
       if (paragraphTags.has(name)) text.push("\n");
       if (name === "img") text.push(`![${attrs.get("alt") ?? ""}](${attrs.get("src") ?? ""})`);
-      if (name === "input" && attrs.has("value")) text.push(attrs.get("value")!);
+      if (name === "input" && attrs.has("value")) text.push((attrs.get("value") ?? invariantFailure("Expected attrs.get")));
     }
     if (voidTags.has(name)) continue;
     // Raw-text elements can contain markup-like body text that does not change element nesting.
@@ -268,9 +269,9 @@ export function prepareHtml(input: string, prune: boolean): PreparedHtml {
       continue;
     }
     let indices = openIndices.get(name);
-    if (!indices) openIndices.set(name, indices = []);
+    if (!indices) { indices = []; openIndices.set(name, indices); }
     indices.push(stack.length);
-    stack.push(kind ? suppressed! : { name, start, bodyStart: offset, href: name === "a" ? attrs.get("href") : undefined });
+    stack.push(kind ? (suppressed ?? invariantFailure("Expected suppressed")) : { name, start, bodyStart: offset, href: name === "a" ? attrs.get("href") : undefined });
     maxDepth = Math.max(maxDepth, stack.length);
   }
   addText(input.slice(offset));

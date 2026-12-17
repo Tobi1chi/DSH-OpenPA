@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { ImapFlow } from "imapflow";
 import type { Account } from "./config.ts";
 import { subjectKey } from "./archive.ts";
@@ -31,7 +32,7 @@ async function candidate(client: ImapFlow, uid: number, validity: string, includ
 }
 
 export async function findDraft(client: ImapFlow, row: DraftRow): Promise<RemoteDraft | undefined> {
-  const box = await client.mailboxOpen(row.folder!, { readOnly: true }).catch(error => {
+  const box = await client.mailboxOpen((row.folder ?? invariantFailure("Expected row.folder")), { readOnly: true }).catch(error => {
     if ((error as { mailboxMissing?: boolean }).mailboxMissing) return undefined;
     throw error;
   });
@@ -89,7 +90,7 @@ export async function sentMessage(client: ImapFlow, path: string, id: string, pr
   const matches = await headerSearch(client, "Message-ID", id);
   for (const uid of matches) {
     const result = await client.fetchOne(String(uid), { headers: ["message-id"], flags: true }, uidOptions);
-    if (result && result.headers) {
+    if (result !== false && result.headers) {
       if (messageId(first(parseHeaders(result.headers), "message-id")) === id) return true;
     } else {
       const existing = await client.search({ uid: String(uid) }, uidOptions);

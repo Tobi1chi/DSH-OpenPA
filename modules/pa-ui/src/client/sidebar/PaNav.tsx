@@ -36,7 +36,7 @@ export function PaNav({ wide, controller, usePa, useSessions, useSessionStatus, 
   const active = activeIds ? catalog.filter(t => activeIds.split('\n').includes(t.id)).reverse() : EMPTY
   const slot = useAvatarSlot(useSessionStatus, mainId)
   return (
-    <div className={css.nav} data-wide={wide || undefined} role="navigation" aria-label={agentName}>
+    <nav className={css.nav} data-wide={wide || undefined} aria-label={agentName}>
       <Item wide={wide} label="看板" current={panel === BOARD_PANEL} icon={<BoardIcon size={18} />} onClick={() => { controller.openBoard() }} />
       <Item wide={wide} label={agentName} current={panel === null && current === mainId} icon={<ChatIcon size={18} />}
         badge={slot === 'waiting' ? '等你' : undefined} running={slot === 'busy'} onClick={() => { controller.openChat() }} />
@@ -50,7 +50,7 @@ export function PaNav({ wide, controller, usePa, useSessions, useSessionStatus, 
         ))}
         <SidebarChannels />
       </>}
-    </div>
+    </nav>
   )
 }
 

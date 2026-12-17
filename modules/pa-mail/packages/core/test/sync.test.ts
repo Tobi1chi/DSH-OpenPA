@@ -159,7 +159,8 @@ test("只有持有 SQLite 租约的 daemon 收信，standby 仍可查询并可�
 
 test("备用 daemon 没有主进程账号状态时显示 standby", async t => {
   const f = await setup(t);
-  const lock = tryLease(f.dir)!;
+  const lock = tryLease(f.dir);
+  assert.ok(lock != null);
   const standby = f.create();
   try {
     await standby.start();

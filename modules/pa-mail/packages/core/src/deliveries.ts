@@ -16,7 +16,8 @@ export class Deliveries {
     const db = this.drafts.db;
     if (job.kind === "sending") {
       this.drafts.finishSend(id, { status: "unknown" }, now());
-      job = this.drafts.delivery(id)!;
+      job = this.drafts.delivery(id);
+      if (!job) return;
     }
     const row = this.drafts.get(id);
     const current = job;

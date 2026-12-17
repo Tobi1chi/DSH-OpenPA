@@ -10,6 +10,10 @@ import { executeToolBatch, ToolExecutionPipeline } from "@deepseek-ai/dsh-tools/
 import type { WebFetchResult } from "@deepseek-ai/dsh-web";
 import { apply, Config, createInspector, removesFiles } from "../src/plugin.ts";
 
+// Only the mocked reviewer may opt in.
+delete process.env.OPENAI_API_KEY;
+delete process.env.PA_OPENAI_BASE_URL;
+
 type Level = NonNullable<Config["level"]>;
 const signal = new AbortController().signal;
 const page = "https://docs.example/visit";
@@ -91,10 +95,10 @@ test("pa_read uses the DSH pipeline and web seam, renders visible HTML, and audi
 
   const privateRead = await call("pa_read", { url: "http://127.0.0.1/about" });
   assert.equal(privateRead.isError, true);
-  assert.match(privateRead.error!.message, /private-network/);
+  assert.match(privateRead.error.message, /private-network/);
   const legacy = await call("web_fetch", {});
   assert.equal(legacy.isError, true);
-  assert.match(legacy.error!.message, /Use pa_read/);
+  assert.match(legacy.error.message, /Use pa_read/);
   assert.deepEqual(requests, [page]);
   const audit = await readFile(join(auditDir, "audit.jsonl"), "utf8");
   assert.match(audit, /"verdict":"marked"/);
@@ -111,7 +115,7 @@ test("strict routes unknown reads through DSH approval and remembers URLs from t
   rejectApproval();
   const rejected = await call("pa_read", { url: "https://other.example/no" });
   assert.equal(rejected.isError, true);
-  assert.match(rejected.error!.message, /rejected/);
+  assert.match(rejected.error.message, /rejected/);
   assert.deepEqual(requests, [page]);
 
   const userPage = "https://user.example/details?lang=zh";

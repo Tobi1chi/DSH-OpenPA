@@ -17,7 +17,8 @@ let lport, gwOn = false, realGw = false
 const mode = m => fetch(`http://127.0.0.1:${lport}/mode`, { method: 'POST', body: JSON.stringify(m) })
 function setup(name, extra = {}, prov = '', gateway = '') {
   const d = join(root, name); rmSync(d, { recursive: true, force: true }); home = join(d, 'home'); ws = join(d, 'ws'); data = join(d, 'data'); LOG = join(d, 'ev.jsonl'); LLM = join(d, 'llm.jsonl')
-  port = 20000 + Math.floor(Math.random() * 12000); const lp = lport = port + 1; const prof = join(home, 'profiles/v')
+  port = 20000 + Math.floor(Math.random() * 12000); const lp = port + 1;
+  lport = lp; const prof = join(home, 'profiles/v')
   mkdirSync(join(prof, 'node_modules/@pa-agentmsg'), { recursive: true }); mkdirSync(ws, { recursive: true }); mkdirSync(data, { recursive: true })
   symlinkSync(join(here, 'bundle'), join(prof, 'node_modules/vert-bundle')); symlinkSync(join(repo, 'packages/dsh'), join(prof, 'node_modules/@pa-agentmsg/dsh'))
   if (gateway) { mkdirSync(join(prof, 'node_modules/@pa-imgateway'), { recursive: true }); symlinkSync(join(gateway, 'packages/dsh'), join(prof, 'node_modules/@pa-imgateway/dsh')) }
@@ -47,7 +48,6 @@ const mail = (id = 'pa-mail:a:881') => ({ id, source: 'pa-mail', kind: 'mail.new
 const um = (id, text, o = {}) => ({ id, channel: 'feishu', conversation: 'c', at: new Date().toISOString(), text, attachments: [], ...o })
 const quiet = async (ms = 1500) => { let n = -1; while (true) { const m = reqs().length + ev().length; if (m === n) return; n = m; await sleep(ms) } }
 const tools = n => ev().filter(e => e.ev === 'tool' && e.n === n)
-const row = (e, a) => ({ ...e, a })
 const only = process.env.ONLY && new RegExp(process.env.ONLY)
 async function scenario(name, f) { if (only && !only.test(name)) return; console.log(`\n=== ${name}`); try { await f() } catch (e) { check(name + ' threw', false, e.message); const f = join(dirname(LOG), 'dsh.log'); if (existsSync(f)) console.log(readFileSync(f, 'utf8').slice(-1500)) } finally { try { await stop('SIGKILL') } catch {} } }
 
@@ -57,7 +57,7 @@ await scenario('V1 happy path', async () => {
   const ps = ev().find(e => e.ev === 'pre-step' && e.agent === 'pa-info'); check('wake latency <1s', ps.at - t0 < 1000, `publish→info pre-step ${ps.at - t0}ms; publish→user ${d.at - t0}ms`)
   check('user text in PA voice w/ topic, buttons', /老王/.test(d.d.text) && /^T-\d+$/.test(d.d.topic) && d.d.buttons?.length === 2, d.d)
   check('main not woken by it', !ev().some(e => e.ev === 'pre-step' && e.agent === 'pa-main'))
-  const n1 = reqs().length; const t1 = Date.now(); await op({ op: 'user', m: um('fs:1', '发吧', { replyToKey: d.d.key }) })
+  const t1 = Date.now(); await op({ op: 'user', m: um('fs:1', '发吧', { replyToKey: d.d.key }) })
   const p2 = await until(() => ev().find(e => e.ev === 'pre-step' && e.agent === 'pa-main'), 'main pre-step'); await until(() => ev().some(e => e.ev === 'assistant' && /发了/.test(e.text)), 'main answer'); await quiet()
   check('user→main latency <300ms', p2.at - t1 < 300, `${p2.at - t1}ms`)
   check('owner words raw, kind user + paMessage', p2.out.some(([s, t]) => s.kind === 'user' && s.paMessage?.id === 'fs:1' && t === '发吧'))
@@ -68,7 +68,7 @@ await scenario('V1 happy path', async () => {
   check('tools visible only as configured', reqs().find(r => r.who === 'web') === undefined && !reqs()[0].tools.includes('send_mail') && reqs()[0].tools.includes('send'), reqs()[0].tools)
   console.log('tokens per model step (est):', JSON.stringify(reqs().map(r => [r.who, r.out.tool?.[0] ?? 'text', r.estTokens]))); console.log('INFO BATCH:\n' + reqs().find(r => r.who === 'info').msgs.filter(m => m[0] === 'user' && !m[1].includes('system-reminder')).map(m => m[1]).join('\n---\n')); console.log('tool schema est tokens', JSON.stringify(reqs()[0].toolCost), 'system est', reqs()[0].sysCost)
   console.log('SYSTEM (info):\n' + reqs()[0].msgs[0][1].slice(-1800))
-  const pre = reqs().filter(r => r.who === 'info'); check('system prompt stable across turns', new Set(reqs().filter(r => r.who === 'main').map(r => r.msgs[0][1])).size === 1)
+  check('system prompt stable across turns', new Set(reqs().filter(r => r.who === 'main').map(r => r.msgs[0][1])).size === 1)
   // duplicates
   const k = reqs().length; const dup = await op({ op: 'publish', event: mail() }); const du = await op({ op: 'user', m: um('fs:1', '发吧') }); await quiet(); check('duplicate publish / user message do nothing', dup.duplicate && du.duplicate && reqs().length === k)
   // restart after done: nothing re-runs
@@ -148,7 +148,7 @@ await scenario('V15 100 idle wakes latency', async () => {
 })
 await scenario('V16 crash inside send: model is told, no double', async () => {
   for (const delay of [1010, 1060, 1100, 1140]) { setup('v16-' + delay); await boot(); await op({ op: 'publish', event: mail() }); await sleep(delay); await stop('SIGKILL'); await boot(); await until(() => ev().some(e => e.ev === 'deliver'), 'd', 20000).catch(() => 0); await quiet(2500)
-    const ks = ev().filter(e => e.ev === 'deliver').map(e => e.d.key), ds = new Set(ev().filter(e => e.ev === 'deliver').map(e => e.d.text)); const re = reqs().flatMap(r => r.msgs.map(m => m[1])).find(t => /重发/.test(t)); check('SIGKILL@' + delay + ' one key', new Set(ks).size === 1, { ks, note: re?.slice(re.indexOf('（重发'), re.indexOf('（重发') + 120) }); await stop('SIGKILL') }
+    const ks = ev().filter(e => e.ev === 'deliver').map(e => e.d.key); const re = reqs().flatMap(r => r.msgs.map(m => m[1])).find(t => /重发/.test(t)); check('SIGKILL@' + delay + ' one key', new Set(ks).size === 1, { ks, note: re?.slice(re.indexOf('（重发'), re.indexOf('（重发') + 120) }); await stop('SIGKILL') }
 })
 await scenario('V17 stays asleep while idle', async () => {
   setup('v17'); await boot(); await op({ op: 'publish', event: { ...mail('vv'), kind: 'voice.ended', source: 'pa-voice', summary: '通话结束', trust: 'system' } }); await quiet(4000); check('voice.ended does not call the model', reqs().length === 0, reqs().length); await op({ op: 'user', m: um('q1', '停一下') }); await quiet(); check('but main sees it next time', reqs().some(r => r.who === 'main' && JSON.stringify(r.msgs).includes('通话结束')))

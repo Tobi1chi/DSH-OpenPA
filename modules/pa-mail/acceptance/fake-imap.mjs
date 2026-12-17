@@ -42,7 +42,7 @@ export class FakeImap {
   remove(name, uid) {
     const b = this.box(name); const i = b.msgs.findIndex(m => m.uid === uid); if (i < 0) return
     b.msgs.splice(i, 1)
-    for (const c of this.conns) if (c.box === b) (c.pendingExpunge ??= []).push(i + 1)
+    for (const c of this.conns) if (c.box === b) { c.pendingExpunge ??= []; c.pendingExpunge.push(i + 1) }
   }
   /** Simulate server-side rebuild: new UIDVALIDITY, all UIDs renumbered. */
   rebuild(name, startUid = 1) { const b = this.box(name); b.uidvalidity += 77; let u = startUid; for (const m of b.msgs) m.uid = u++; b.uidnext = u; this.dropAll() }
@@ -155,14 +155,14 @@ export class FakeImap {
       case 'STORE': {
         if (conn.readOnly) return no('[READ-ONLY] nope')
         const op = this.str(t[1]).toUpperCase(); const fl = (Array.isArray(t[2]) ? t[2] : [t[2]]).map(x => this.str(x))
-        for (const m of this.set(conn.box, this.str(t[0]), uid)) { if (op.startsWith('+')) fl.forEach(f => m.flags.add(f)); else if (op.startsWith('-')) fl.forEach(f => m.flags.delete(f)); else m.flags = new Set(fl); if (!op.includes('SILENT')) conn.write(`* ${conn.box.msgs.indexOf(m) + 1} FETCH (UID ${m.uid} FLAGS (${[...m.flags].join(' ')}))\r\n`) }
+        for (const m of this.set(conn.box, this.str(t[0]), uid)) { if (op.startsWith('+')) fl.forEach(f => { m.flags.add(f); }); else if (op.startsWith('-')) fl.forEach(f => { m.flags.delete(f); }); else m.flags = new Set(fl); if (!op.includes('SILENT')) conn.write(`* ${conn.box.msgs.indexOf(m) + 1} FETCH (UID ${m.uid} FLAGS (${[...m.flags].join(' ')}))\r\n`) }
         return ok()
       }
       case 'EXPUNGE': {
         if (conn.readOnly) return no('[READ-ONLY] nope')
         if (uid && !this.caps.uidplus) return conn.write(`${tag} BAD no uidplus\r\n`)
         const only = uid ? new Set(this.set(conn.box, this.str(t[0]), true)) : undefined
-        for (let i = 0; i < conn.box.msgs.length;) { const m = conn.box.msgs[i]; if (m.flags.has('\\Deleted') && (!only || only.has(m))) { conn.box.msgs.splice(i, 1); (this.expunged ??= []).push({ box: conn.box.name, m }); conn.write(`* ${i + 1} EXPUNGE\r\n`) } else i++ }
+        for (let i = 0; i < conn.box.msgs.length;) { const m = conn.box.msgs[i]; if (m.flags.has('\\Deleted') && (!only || only.has(m))) { conn.box.msgs.splice(i, 1); this.expunged ??= []; this.expunged.push({ box: conn.box.name, m }); conn.write(`* ${i + 1} EXPUNGE\r\n`) } else i++ }
         return ok()
       }
       case 'APPEND': {
@@ -171,7 +171,7 @@ export class FakeImap {
         const ds = t.slice(1, -1).find(x => x instanceof Raw)
         let data = raw; if (this.rewriteAppend) data = this.rewriteAppend(raw, b.name)
         const m = this.deliver(b.name, data, { flags: flags.map(x => this.str(x)), date: ds ? parseIdate(this.str(ds)) : new Date() })
-        ;(this.appended ??= []).push({ box: b.name, raw, uid: m.uid })
+        ;this.appended ??= []; this.appended.push({ box: b.name, raw, uid: m.uid })
         return ok(this.caps.uidplus ? `[APPENDUID ${b.uidvalidity} ${m.uid}] done` : 'done')
       }
       case 'CREATE': this.box(this.str(t[0])); return ok()
@@ -185,7 +185,7 @@ export class FakeImap {
   }
   auth(conn, tag, b64) { const [, u, p] = Buffer.from(b64, 'base64').toString().split('\0'); return this.login(conn, tag, u, p) }
   login(conn, tag, u, p) {
-    (this.logins ??= []).push({ user: u, at: Date.now(), conn: conn.id })
+    this.logins ??= []; this.logins.push({ user: u, at: Date.now(), conn: conn.id })
     const e = this.loginError?.(u, p)
     if (e) return conn.write(`${tag} ${e}\r\n`)
     if (this.users[u] !== p) return conn.write(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)\r\n`)
@@ -210,7 +210,7 @@ export class FakeImap {
         case 'BEFORE': { const d = parseDay(this.str(it.shift())); return m => m.date.getTime() < d }
         case 'SENTSINCE': { const d = parseDay(this.str(it.shift())); return m => Date.parse(hdr(m, 'date')) >= d }
         case 'SENTBEFORE': { const d = parseDay(this.str(it.shift())); return m => Date.parse(hdr(m, 'date')) < d }
-        case 'HEADER': { const n = this.str(it.shift()), v = this.str(it.shift()).toLowerCase(); return m => { const h = hdr(m, n); return h !== undefined && h.toLowerCase().includes(v) } }
+        case 'HEADER': { const n = this.str(it.shift()), v = this.str(it.shift()).toLowerCase(); return m => { const h = hdr(m, n); return h?.toLowerCase().includes(v) } }
         case 'SUBJECT': { const v = this.str(it.shift()).toLowerCase(); return m => (hdr(m, 'subject') ?? '').toLowerCase().includes(v) }
         case 'FROM': { const v = this.str(it.shift()).toLowerCase(); return m => (hdr(m, 'from') ?? '').toLowerCase().includes(v) }
         case 'TO': { const v = this.str(it.shift()).toLowerCase(); return m => (hdr(m, 'to') ?? '').toLowerCase().includes(v) }
@@ -245,7 +245,7 @@ export class FakeImap {
     const disp = n.disp ? `(${this.nstr(n.disp.type)} ${this.plist(n.disp.params)})` : 'NIL'
     if (n.children) return `(${n.children.map(c => this.structure(c)).join('')} ${this.nstr(s)} ${this.plist(n.params)} ${disp} NIL NIL)`
     const lines = t === 'text' ? ' ' + (n.body.toString('latin1').split('\r\n').length - 1) : ''
-    let extra = ''
+    const extra = ''
     return `(${this.nstr(t)} ${this.nstr(s || 'plain')} ${this.plist(n.params)} ${this.nstr(n.id)} NIL ${this.nstr(n.enc)} ${n.body.length}${lines}${extra} NIL ${disp} NIL NIL)`
   }
   fetchOne(conn, m, items, uid) {
@@ -265,7 +265,7 @@ export class FakeImap {
       else {
         const mm = /^(BODY|BODY\.PEEK)\[([^\]]*)\](?:<(\d+)\.(\d+)>)?$/i.exec(it)
         if (!mm) throw new Error('fetch item ' + it)
-        if (!/PEEK/i.test(mm[1])) { (this.nonPeek ??= []).push(it); if (!conn.readOnly) m.flags.add('\\Seen') }
+        if (!/PEEK/i.test(mm[1])) { this.nonPeek ??= []; this.nonPeek.push(it); if (!conn.readOnly) m.flags.add('\\Seen') }
         const sec = mm[2]; let data
         const pm = /^([\d.]*?)\.?(HEADER\.FIELDS(?:\.NOT)?\s*\((.*)\)|HEADER|TEXT|MIME)?$/i.exec(sec)
         const path = pm[1] ? pm[1].split('.').map(Number) : []

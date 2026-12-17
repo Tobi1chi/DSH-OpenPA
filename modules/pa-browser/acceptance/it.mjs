@@ -88,7 +88,7 @@ await sc('10 购物页一路到提交订单', async () => {
 });
 await sc('11 只开 http 和 https', async () => {
   const { refuse } = await import('./url.mjs'); const tabs = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(p => p.type === 'page'); const local = async () => (await tabs()).filter(p => !/^(https?:|about:blank|chrome:\/\/new)/.test(p.url)).map(p => p.url);
-  await s.open({ url: S + '/orders' }); const n0 = (await tabs()).length; let bad = [], moved = [];
+  await s.open({ url: S + '/orders' }); const n0 = (await tabs()).length; const bad = [], moved = [];
   for (const url of refuse) { const t = await s.open({ url }).catch(e => 'ERR ' + e.message); if (t.trim() !== '只能打开 http 或 https 网页。') bad.push([url, t]); }
   let t = await s.read(); check('全部拒绝且只有那句话', !bad.length, bad); check('没有导航', /YL-1001/.test(t), t);
   for (const url of ['file:///etc/hosts', 'data:,x', 'chrome://version']) { t = await s.open({ url, newWindow: true }); if (t.trim() !== '只能打开 http 或 https 网页。') moved.push(t); }

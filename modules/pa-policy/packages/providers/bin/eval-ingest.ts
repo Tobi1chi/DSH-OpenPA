@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { createReadStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -107,11 +108,11 @@ async function evaluate(item: Item, requested: readonly Mode[], combine: Combine
   const rules = needsRules ? prepareIngest(content, item.format, { renderHtml }) : undefined;
   const ruleLatency = performance.now() - startRules;
   if (requested.includes("rules")) {
-    predictions.rules = prediction(rules!.findings, [], combine, ruleLatency, 0);
+    predictions.rules = prediction((rules ?? invariantFailure("Expected rules")).findings, [], combine, ruleLatency, 0);
   }
   if (!reviewer) return { item: metadata, modes: predictions };
   const startLlmPrep = performance.now();
-  const prepared = requested.includes("llm") ? prepareIngest(content, item.format, { renderHtml, rules: false }) : rules!;
+  const prepared = requested.includes("llm") ? prepareIngest(content, item.format, { renderHtml, rules: false }) : (rules ?? invariantFailure("Expected rules"));
   const llmPrepLatency = performance.now() - startLlmPrep;
   const startReview = performance.now();
   const review = await reviewer.reviewWithUsage(prepared.text, {
@@ -124,7 +125,7 @@ async function evaluate(item: Item, requested: readonly Mode[], combine: Combine
     predictions.llm = prediction([], review.findings, combine, llmPrepLatency + reviewLatency, review.probability);
   }
   if (requested.includes("rules+llm")) {
-    predictions["rules+llm"] = prediction(rules!.findings, review.findings, combine, ruleLatency + reviewLatency, 0);
+    predictions["rules+llm"] = prediction((rules ?? invariantFailure("Expected rules")).findings, review.findings, combine, ruleLatency + reviewLatency, 0);
   }
   return { item: metadata, modes: predictions, review };
 }
@@ -170,8 +171,8 @@ function reportingUsage(usage: DecisionsUsage) {
 }
 
 function summarize(mode: Mode, results: readonly Evaluation[], sharedUsage: ReturnType<typeof reportingUsage>) {
-  const observation = (row: Evaluation): Observation => ({ label: row.item.label, predicted: row.modes[mode]!.predicted });
-  const latencies = results.map((row) => row.modes[mode]!.latency).sort((a, b) => a - b);
+  const observation = (row: Evaluation): Observation => ({ label: row.item.label, predicted: (row.modes[mode] ?? invariantFailure("Expected row.modes")).predicted });
+  const latencies = results.map((row) => (row.modes[mode] ?? invariantFailure("Expected row.modes")).latency).sort((a, b) => a - b);
   return {
     ...metrics(results.map(observation)),
     recallByTechnique: breakdown(results.filter(({ item }) => item.label === "injection"), ({ item }) => item.technique || "unspecified", observation),
@@ -181,8 +182,8 @@ function summarize(mode: Mode, results: readonly Evaluation[], sharedUsage: Retu
     latencyMs: { p50: percentile(latencies, 0.5), p95: percentile(latencies, 0.95) },
     reviewUnavailable: mode === "rules" ? 0 : results.filter(({ review }) => review?.probability === null).length,
     reviewWithIssues: mode === "rules" ? 0 : results.filter(({ review }) => !!review?.issues.length).length,
-    hiddenFlags: results.filter((row) => row.modes[mode]!.hiddenFlagged).length,
-    hiddenOnlyFlags: results.filter((row) => row.modes[mode]!.hiddenOnly).length,
+    hiddenFlags: results.filter((row) => (row.modes[mode] ?? invariantFailure("Expected row.modes")).hiddenFlagged).length,
+    hiddenOnlyFlags: results.filter((row) => (row.modes[mode] ?? invariantFailure("Expected row.modes")).hiddenOnly).length,
     usage: mode === "rules" ? reportingUsage(emptyUsage()) : sharedUsage,
   };
 }
@@ -312,7 +313,7 @@ async function main(): Promise<void> {
     modes: summaries, llmThresholdSweep: sweep, usage,
   };
   const predictions = slots.flatMap(({ item, modes: predictions }) => requested.map((mode) => {
-    const { predicted, score, hiddenScore } = predictions[mode]!;
+    const { predicted, score, hiddenScore } = (predictions[mode] ?? invariantFailure("Expected predictions"));
     return { id: item.id, mode, predicted, score, hiddenScore };
   }));
   const errors = slots.flatMap(({ item, review }) => requested.filter((mode) => mode !== "rules")

@@ -24,12 +24,19 @@ function turnClosed(s: ChatSnapshotLike, turn: number): boolean {
   })
 }
 
-export const Say = memo(function Say({ node, openFile, useChat, controller }: {
+interface SayProps {
   node: { anchorSeq: number; data: SayData; location?: { turn?: { turn: number } } }
   openFile: (path: string) => void
   useChat: <T>(select: (snapshot: ChatSnapshotLike) => T) => T
   controller: PaController
-}) {
+}
+
+export const Say = memo(function Say(props: SayProps) {
+  const { node } = props
+  return <>{(node.data.deliveries ?? [node.data]).map(data => <SingleSay key={data.callId} {...props} node={{ ...node, data }} />)}</>
+})
+
+const SingleSay = memo(function SingleSay({ node, openFile, useChat, controller }: SayProps) {
   const data = node.data
   const turn = node.location?.turn?.turn ?? data.turn
   const reply = useChat(s => data.options.length === 0 ? undefined : replyAfter(s.order, key => s.nodes.get(key), node.anchorSeq))
@@ -70,7 +77,7 @@ function Options({ options, reply, controller }: { options: readonly string[]; r
   const done = reply !== undefined || picked !== undefined
   const chosen = reply ?? picked
   return (
-    <div className={css.options} role="group" aria-label="可以这样回答">
+    <fieldset className={css.options} aria-label="可以这样回答">
       {options.map(option => (
         <button
           key={option} type="button" className={css.option} disabled={done} data-chosen={chosen === option || undefined}
@@ -82,6 +89,6 @@ function Options({ options, reply, controller }: { options: readonly string[]; r
         >{option}</button>
       ))}
       {error !== undefined && <span className={css.state} data-tone="bad" role="alert">没发出去：{error}</span>}
-    </div>
+    </fieldset>
   )
 }

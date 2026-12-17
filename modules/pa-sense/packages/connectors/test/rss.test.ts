@@ -184,7 +184,7 @@ test("RSS 首次抓取只归档不刷屏，后续增量推送并支持 ETag 304 
   const first = createRssConnector({ dataDir: dir, config: { feeds: [{ url: feedUrl, name: "技术博客" }] }, fetch: fetchImpl, pollOnStart: "await" });
   await first.start(sink);
   assert.equal(events.length, 0);
-  const initialHits = await first.search!("历史", {}, 10);
+  const initialHits = await (first.search ?? assert.fail("Expected first.search")).bind(first)("历史", {}, 10);
   assert.equal(initialHits.length, 1);
   assert.equal(initialHits[0].meta?.url, "https://example.test/old-1");
   await first.stop();
@@ -197,7 +197,7 @@ test("RSS 首次抓取只归档不刷屏，后续增量推送并支持 ETag 304 
   assert.equal(events[0].kind, "item");
   assert.deepEqual(events[0].refs, [rssItemRef(feedUrl, "new-2")]);
   assert.equal(events[0].data?.url, "https://example.test/new-2");
-  const [full] = await second.read!(events[0].refs[0], 1);
+  const [full] = await (second.read ?? assert.fail("Expected second.read")).bind(second)(events[0].refs[0], 1);
   assert.equal(full.text, "新正文");
   await second.stop();
 

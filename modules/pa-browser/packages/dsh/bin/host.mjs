@@ -103,8 +103,10 @@ export function prepare(dataDir, chromeRunning) {
   const path = join(dir, "Preferences");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const prefs = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-  (prefs.session ??= {}).restore_on_startup = 1;
-  (prefs.intl ??= {}).accept_languages = "zh-CN,zh,en-US,en";
+  prefs.session ??= {};
+  prefs.session.restore_on_startup = 1;
+  prefs.intl ??= {};
+  prefs.intl.accept_languages = "zh-CN,zh,en-US,en";
   const temporary = path + ".pa-browser-" + process.pid;
   writeFileSync(temporary, JSON.stringify(prefs), { mode: 0o600 });
   renameSync(temporary, path);

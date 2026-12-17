@@ -2,8 +2,8 @@
 // Cordis services provided and used, tools registered, event kinds published, and the agents in the profile.
 // node scripts/arch/extract.mjs  prints the facts as JSON.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { parse, parseDocument } from "yaml";
+import { join, relative, resolve } from "node:path";
+import { parseDocument } from "yaml";
 
 export const root = resolve(import.meta.dirname, "../..");
 
@@ -43,7 +43,7 @@ function bundles() {
 /** Group workspace packages by module, keeping the shell separate. */
 function moduleOf(dir) {
   const parts = dir.split("/");
-  return parts[0] === "modules" ? { id: parts[1], dir: join("modules", parts[1]) } : { id: "pa-shell", dir };
+  return parts[0] === "modules" ? { id: parts[1], dir: join("modules", parts[1]) } : { id: "pa-" + parts[1], dir };
 }
 
 function sourceFiles(dir) {
@@ -134,7 +134,7 @@ export function extract() {
     modules: [...modules.values()].map(({ id, dir, bundles, packages, provides, uses, tools, publishes }) =>
       ({ id, dir, bundles, packages, provides, uses, tools, publishes })),
     agents,
-    dream: { preset: !!entry("preset-dream"), extraTools: shell.dreamExtraTools ?? [] },
+    dream: { fork: modules.has("pa-fork"), extraTools: shell.dreamExtraTools ?? [] },
     delegateTools: bus.delegateTools ?? [],
     /** Tools registered by specific files, for agents whose tools are mounted rather than listed. */
     toolsInFiles(moduleId, files) {

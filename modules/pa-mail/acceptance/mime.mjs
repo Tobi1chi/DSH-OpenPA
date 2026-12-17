@@ -1,6 +1,6 @@
 // Minimal MIME parsing used by the fake IMAP server and assertions (bytes in, bytes out).
 export function splitHeader(raw) {
-  let i = raw.indexOf('\r\n\r\n')
+  const i = raw.indexOf('\r\n\r\n')
   if (raw.subarray(0, 2).toString() === '\r\n') return [raw.subarray(0, 0), raw.subarray(2)]
   if (i < 0) return [raw, Buffer.alloc(0)]
   return [raw.subarray(0, i + 2), raw.subarray(i + 4)]
@@ -20,8 +20,7 @@ export function getAll(hs, name) { return hs.filter(([k]) => k.toLowerCase() ===
 function params(v) {
   const out = {}
   const re = /;\s*([^=;\s]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g
-  let m
-  while ((m = re.exec(v))) out[m[1].toLowerCase()] = m[2].trim().replace(/^"|"$/g, '').replace(/\\(.)/g, '$1')
+  for (const m of v.matchAll(re)) out[m[1].toLowerCase()] = m[2].trim().replace(/^"|"$/g, '').replace(/\\(.)/g, '$1')
   return out
 }
 export function parse(raw, depth = 0) {

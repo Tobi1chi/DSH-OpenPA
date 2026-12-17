@@ -4,26 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { createCore, morningTopicPrefix, printWeeklyStats, readWeeklyStats, type ExternalEvent } from "../src/index.ts";
+import { morningTopicPrefix, printWeeklyStats, readWeeklyStats, type ExternalEvent } from "../src/index.ts";
 
-const timestamp = (wall: string) => Date.parse(`${wall}+08:00`);
+import { reviewFixture, timestamp } from "./review-fixture.ts";
 const iso = (wall: string) => new Date(timestamp(wall)).toISOString();
 function setup(t: TestContext, dbPath = ":memory:") {
-  let now = timestamp("2026-11-29T15:00:00");
-  const wakes: string[] = [];
-  const core = createCore({
-    dbPath, now: () => now, timeZone: "Asia/Shanghai", imGateway: () => true,
-    agents: [{ id: "main", name: "主 PA", main: true, subscribes: ["digest.morning"] },
-      { id: "info", name: "注意力中枢", subscribes: ["sense.*"] }],
-    kinds: { notify: { wake: true, wakeOwner: true } }, limits: { mergeWindowMs: 0 },
-    transport: { status: () => "idle", wake(agent) { wakes.push(agent); }, sendUser() {} },
-  });
-  t.after(() => core.close());
+  const fixture = reviewFixture(t, "2026-11-29T15:00:00", dbPath, "主 PA");
+  const { core } = fixture;
   return {
-    core, wakes, move: (wall: string) => { now = timestamp(wall); },
+    ...fixture,
     take: (agent: string, turn: number, extra: { token?: boolean; hasUser?: boolean; userIds?: string[] } = {}) =>
       core.take(agent, { turn, step: 1, token: true, ...extra }),
-    sendEvent: (event: Partial<ExternalEvent> = {}) => core.publish({ id: "weekly-test-event", occurredAt: new Date(now).toISOString(),
+    sendEvent: (event: Partial<ExternalEvent> = {}) => core.publish({ id: "weekly-test-event", occurredAt: new Date(fixture.time()).toISOString(),
       source: "pa-shell", kind: "digest.morning", trust: "system", asked: false, refs: [], summary: "准备晨报", ...event }),
     done: (agent: string, turn: number) => core.settle(agent, { turn, outcome: "completed" }),
   };

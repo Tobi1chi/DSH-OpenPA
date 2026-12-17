@@ -38,7 +38,8 @@ export class CDP extends EventTarget {
 
   constructor(url: string) {
     super();
-    const socket = this.socket = new WebSocket(url);
+    const socket = new WebSocket(url);
+    this.socket = socket;
     this.#ready = new Promise((resolve, reject) => {
       socket.addEventListener("open", () => resolve(), { once: true });
       socket.addEventListener("error", () => reject(new Error(chromeUnavailable)), { once: true });

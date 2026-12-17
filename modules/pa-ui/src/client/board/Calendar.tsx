@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 import { useState } from 'react'
 import { shortDate, weekday } from '../today/timeline.ts'
 import type { BoardWidgetProps } from './contract.ts'
@@ -10,7 +11,7 @@ const WEEK = ['一', '二', '三', '四', '五', '六', '日']
 export function Calendar({ date, today, data, selectDate }: BoardWidgetProps) {
   const [month, setMonth] = useState(true)
   const cells = calendarDays(date, month)
-  const { days, status, reload } = useAgenda({ from: cells[0]!, to: cells[cells.length - 1]! })
+  const { days, status, reload } = useAgenda({ from: (cells[0] ?? invariantFailure("Expected cells")), to: (cells[cells.length - 1] ?? invariantFailure("Expected cells")) })
   const events = new Map(days.map(day => [day.date, day.events]))
   const selected = events.get(date) ?? (data?.date === date ? data.events : null)
 
@@ -19,10 +20,10 @@ export function Calendar({ date, today, data, selectDate }: BoardWidgetProps) {
       <button className="pa-mini" type="button" aria-label={month ? '上个月' : '上一周'} onClick={() => { selectDate(changeCalendarDate(date, month, -1)) }}>‹</button>
       <strong>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月</strong>
       <button className="pa-mini" type="button" aria-label={month ? '下个月' : '下一周'} onClick={() => { selectDate(changeCalendarDate(date, month, 1)) }}>›</button>
-      <div className="pa-segment" aria-label="日历范围" role="group">
+      <fieldset className="pa-segment" aria-label="日历范围">
         <button type="button" aria-pressed={month} onClick={() => { setMonth(true) }}>月</button>
         <button type="button" aria-pressed={!month} onClick={() => { setMonth(false) }}>周</button>
-      </div>
+      </fieldset>
     </div>
     <div className={css.calendarGrid}>
       {WEEK.map(day => <span key={day} className="pa-meta">{day}</span>)}

@@ -7,7 +7,7 @@ import { agendaWindows, type DateWindow } from './dates.ts'
 export function useAgenda({ from, to }: DateWindow, beforeUpdate?: () => void) {
   const [days, setDays] = useState<AgendaDay[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [retry, setRetry] = useState(0)
+  const retry = useRef<() => void>()
   const loaded = useRef<{ range: DateWindow; days: AgendaDay[] }>()
   useEffect(() => {
     let request = 0
@@ -31,10 +31,10 @@ export function useAgenda({ from, to }: DateWindow, beforeUpdate?: () => void) {
         if (active && request === id) setStatus('error')
       })
     }
-    setStatus('loading')
-    load()
+    retry.current = () => { setStatus('loading'); load() }
+    retry.current()
     const stop = watchDay(() => { load(true) })
-    return () => { active = false; stop() }
-  }, [from, to, retry, beforeUpdate])
-  return { days, status, reload: () => { setRetry(value => value + 1) } }
+    return () => { active = false; retry.current = undefined; stop() }
+  }, [from, to, beforeUpdate])
+  return { days, status, reload: () => retry.current?.() }
 }

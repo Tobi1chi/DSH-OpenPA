@@ -26,13 +26,13 @@ function HeatCell({ cell, selectDate }: {
 export function Heatmap({ data, today, selectDate }: BoardWidgetProps) {
   if (!data?.activity) return <Empty />
   const { cells, streak, peak } = activityHeat(today, data.activity)
-  const labels = cells.filter((_, i) => i % 7 === 0).map(c => month(c.date))
+  const labels = cells.filter((_, i) => i % 7 === 0)
   return <div className={css.heat}>
-    <div className={css.heatLegend} aria-label="活跃程度由浅到深">少{[0, 1, 2, 3, 4].map(level => <i key={level} className={css.heatCell} data-level={level} />)}多</div>
+    <section className={css.heatLegend} aria-label="活跃程度由浅到深">少{[0, 1, 2, 3, 4].map(level => <i key={level} className={css.heatCell} data-level={level} />)}多</section>
     <div className={css.heatGraph}>
-      <div className={css.heatMonths} aria-hidden="true">{labels.map((value, index) => <span key={index}>{value !== labels[index - 1] ? value + '月' : ''}</span>)}</div>
+      <div className={css.heatMonths} aria-hidden="true">{labels.map(({ date }, index) => <span key={date}>{index === 0 || month(date) !== month(labels[index - 1]?.date ?? "") ? month(date) + '月' : ''}</span>)}</div>
       <div className={css.heatDays} aria-hidden="true">{DAYS.map((day, index) => <span key={day}>{index % 2 === 0 ? day : ''}</span>)}</div>
-      <div className={css.heatGrid} aria-label="过去 26 周的活动">{cells.map(cell => <HeatCell key={cell.date} cell={cell} selectDate={selectDate} />)}</div>
+      <section className={css.heatGrid} aria-label="过去 26 周的活动">{cells.map(cell => <HeatCell key={cell.date} cell={cell} selectDate={selectDate} />)}</section>
     </div>
     <dl className={css.heatStats}>
       <div><dt>今天</dt><dd>{data.activity[today] ?? 0} 件</dd></div>

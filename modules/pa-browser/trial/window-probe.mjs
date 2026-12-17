@@ -54,7 +54,7 @@ try {
   await stopOwned(scope);
 }
 const summary = {};
-for (const { mode, res } of out) { const s = summary[mode] ??= { pages: 0, progressed: 0, hidden: 0, frames: [] }; for (const r of res) { s.pages++; s.progressed += r.progressed; s.hidden += r.hidden; s.frames.push(r.frames); } }
+for (const { mode, res } of out) { summary[mode] ??= { pages: 0, progressed: 0, hidden: 0, frames: [] }; const s = summary[mode]; for (const r of res) { s.pages++; s.progressed += r.progressed; s.hidden += r.hidden; s.frames.push(r.frames); } }
 writeRaw('window-probe.json', { summary, out });
 console.log(JSON.stringify(summary));
 process.exit(0);

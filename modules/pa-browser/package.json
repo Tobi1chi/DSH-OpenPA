@@ -7,7 +7,7 @@
   "engines": { "node": ">=24.9.0" },
   "workspaces": ["packages/core", "packages/dsh"],
   "scripts": {
-    "test": "node --test packages/*/test/*.test.ts",
+    "test": "node --test packages/*/test/*.test.ts acceptance/core.test.mjs",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

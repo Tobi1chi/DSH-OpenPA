@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+import { connect } from "node:net";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const json = args.includes("--json");
+const argv = args.filter(a => a !== "--json");
+const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+const socket = connect(process.env.PA_CHANNEL);
+let raw = "";
+socket.on("connect", () => socket.write(JSON.stringify({ requestId: randomUUID(), argv, stdin }) + "\n"));
+socket.setEncoding("utf8").on("data", chunk => { raw += chunk; });
+socket.on("error", () => {}).on("close", () => {
+  const { code, ...body } = raw ? JSON.parse(raw) : { code: 4, error: { code: "UNAVAILABLE", message: "通道不可用" } };
+  process.exitCode = code;
+  if (json) console.log(JSON.stringify(body));
+  else if (!code) console.log(typeof body.data === "string" ? body.data : JSON.stringify(body.data));
+  if (code) console.error(body.error.message);
+});

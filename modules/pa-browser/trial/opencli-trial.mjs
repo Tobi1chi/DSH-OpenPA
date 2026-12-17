@@ -112,7 +112,7 @@ async function auditEndpoint(target) {
         if (upstream.readyState === WebSocket.OPEN) upstream.send(frame, { binary: false });
         else queue.push(frame);
       });
-      upstream.on('open', () => queue.splice(0).forEach((frame) => upstream.send(frame, { binary: false })));
+      upstream.on('open', () => queue.splice(0).forEach((frame) => { upstream.send(frame, { binary: false }); }));
       upstream.on('message', (frame) => downstream.send(frame, { binary: false }));
       upstream.on('error', () => downstream.close());
       upstream.on('close', () => downstream.close());

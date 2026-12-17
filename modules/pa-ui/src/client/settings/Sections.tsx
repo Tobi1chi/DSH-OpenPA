@@ -65,7 +65,7 @@ function AvatarSettings({ identity }: { identity: Identity }) {
     <div className={css.slotGrid}>
       {AVATAR_SLOTS.map(slot => <div className={css.avatarSlot} key={slot}>
         <strong>{AVATAR_LABELS[slot]}</strong>
-        <div className={css.previews} aria-label={`${AVATAR_LABELS[slot]}预览，32 和 64 像素`}>
+        <div role="img" className={css.previews} aria-label={`${AVATAR_LABELS[slot]}预览，32 和 64 像素`}>
           <Avatar identity={identity} slot={slot} /><Avatar identity={identity} slot={slot} size={64} />
         </div>
         <div className={css.avatarActions}>
@@ -143,10 +143,10 @@ function BoardSection({ controller, form, usePa, useWidgets, close }: SectionPro
       close()
     }}>去编辑看板</button></div>
     <div className={css.field}><strong>手机首页顺序</strong>
-      <div className="pa-segment" role="group" aria-label="手机首页顺序">
+      <fieldset className="pa-segment" aria-label="手机首页顺序">
         <button type="button" aria-pressed={phone.order === 'auto'} disabled={disabled} onClick={() => { write('order', 'auto') }}>{agentName}按急不急排</button>
         <button type="button" aria-pressed={phone.order === 'fixed'} disabled={disabled} onClick={() => { write('order', 'fixed') }}>我自己排</button>
-      </div>
+      </fieldset>
     </div>
     <div className={css.field}><strong>置顶</strong>
       <div className={css.pins}>

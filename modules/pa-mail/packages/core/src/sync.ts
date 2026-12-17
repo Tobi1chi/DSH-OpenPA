@@ -1,5 +1,6 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { FetchMessageObject, ImapFlow } from "imapflow";
-import { Archive, DAY, type Cursor, type FetchRetry } from "./archive.ts";
+import { type Archive, DAY, type Cursor, type FetchRetry } from "./archive.ts";
 import { loginHelp, type Account } from "./config.ts";
 import { dateIso, FetchUnavailable, HEADER_LIMIT, mailHeader, parseMail, requiredPart, type ParsedMail } from "./mime.ts";
 import { verifyOwner } from "./owner.ts";
@@ -60,7 +61,7 @@ export class Worker {
     }
     this.pending = true;
     this.withSent ||= sent;
-    return this.running ??= Promise.resolve().then(() => this.drain()).catch(() => {
+    this.running ??= Promise.resolve().then(() => this.drain()).catch(() => {
       this.options.warn();
       if (!this.closed) this.disconnect(undefined);
     }).finally(() => {
@@ -68,6 +69,7 @@ export class Worker {
       if (this.pending && !this.retry && !this.closed) void this.request(this.withSent);
       else this.idle();
     });
+    return this.running;
   }
 
   private async drain(): Promise<void> {
@@ -97,7 +99,8 @@ export class Worker {
   private async connect(): Promise<ImapFlow> {
     const { account, options } = this;
     if (!this.authSuspect && !this.loginActive) this.status = { state: this.failures ? "reconnecting" : "connecting" };
-    const client = this.client = imapClient(account, options.timing);
+    const client = imapClient(account, options.timing);
+    this.client = client;
     client.on("exists", info => {
       if (this.client === client && info.path.toUpperCase() === "INBOX" && info.count > info.prevCount) void this.request(false);
     });
@@ -145,8 +148,8 @@ export class Worker {
         if (!this.loginActive) {
           const { id, address, provider } = this.account;
           this.archive.store.transaction(() => {
-            const episode = Number(this.archive.db.prepare(`INSERT INTO auth VALUES (?,1,1)
-              ON CONFLICT(account) DO UPDATE SET episode=episode+1,active=1 RETURNING episode`).get(id)!.episode);
+            const episode = Number((this.archive.db.prepare(`INSERT INTO auth VALUES (?,1,1)
+              ON CONFLICT(account) DO UPDATE SET episode=episode+1,active=1 RETURNING episode`).get(id) ?? invariantFailure("Expected this.archive.db.prepare")).episode);
             this.archive.enqueue(id, {
               id: `pa-mail:${id}:account-login-${episode}`, source: "pa-mail", kind: "mail.account", occurredAt: new Date(now()).toISOString(),
               asked: true, trust: "system", refs: [], summary: `${address} 的邮箱授权码被拒绝。${loginHelp(provider, id)}`,

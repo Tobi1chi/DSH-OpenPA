@@ -10,4 +10,4 @@
 .formError { color: var(--dsw-alias-state-error-primary); }
 .dialogFooter { display: flex; align-items: center; gap: 8px; width: 100%; }
 .grow { flex: 1; }
-.danger { color: var(--dsw-alias-state-error-primary) !important; }
+button.danger { color: var(--dsw-alias-state-error-primary); }

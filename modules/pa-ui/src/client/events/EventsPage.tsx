@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { agendaRef, cardRefs, mailRef } from '../../shared/cardRefs.ts'
 import type { Card, SenseSourceInfo } from '../../shared/types.ts'
-import { readCard } from '../api.ts'
+import { useCard } from './useCard.ts'
 import { usePhone } from '../board/Phone.tsx'
 import type { PaController, UsePa } from '../mode.ts'
 import { whenText } from '../today/timeline.ts'
@@ -25,23 +25,14 @@ export function EventsPage({ controller, usePa }: { controller: PaController; us
   const { active, closed } = groupCards([...(data?.cards ?? []), ...(data?.closedCards ?? [])])
   const summary = eventId ? [...active, ...closed].find(card => card.id === eventId) : !phone ? active[0] ?? closed[0] : undefined
   const selectedId = eventId ?? summary?.id
-  const [record, setRecord] = useState<{ id: string; card?: Card; error?: string }>()
-  useEffect(() => {
-    if (!selectedId) return
-    const abort = new AbortController()
-    void readCard(selectedId, abort.signal).then(card => {
-      if (!abort.signal.aborted) setRecord({ id: selectedId, card })
-    }, (reason: unknown) => {
-      if (!abort.signal.aborted) setRecord({ id: selectedId, error: reason instanceof Error ? reason.message : String(reason) })
-    })
-    return () => { abort.abort() }
-  }, [selectedId, data?.now])
+  const record = useCard(selectedId, data?.now)
   const selected = (record?.id === selectedId ? record?.card : undefined) ?? summary
   const listSelection = phone ? undefined : selected?.id
   const showingDetail = phone && Boolean(selectedId)
   const detail = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
+    if (!selected?.id && !phone) return
     if (phone) window.scrollTo(0, 0)
     else if (detail.current) detail.current.scrollTop = 0
   }, [selected?.id, phone])
@@ -180,7 +171,7 @@ function CardReply({ card, controller, ready, agentName }: { card: Card; control
       onChange={event => { setText(event.target.value); setStatus('') }} />
     <div>
       {error && <span className="pa-error" role="alert">{error}</span>}
-      {status && <span className="pa-meta" role="status">{status}</span>}
+      {status && <output className="pa-meta">{status}</output>}
       <button type="submit" className="pa-btn" data-primary="" disabled={!ready || pending || !text.trim()}>{pending ? '发送中' : `发给${agentName}`}</button>
     </div>
   </form>

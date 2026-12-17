@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { createWriteStream, existsSync } from "node:fs";
 import { rename, stat, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -271,14 +272,14 @@ class Service implements MailService {
     return { path, name: attachment.name, mime: attachment.mime, size: (await stat(path)).size };
   }
 
-  async draft(d: DraftInput) { await this.start(); return this.drafts!.draft(d); }
+  async draft(d: DraftInput) { await this.start(); return (this.drafts ?? invariantFailure("Expected this.drafts")).draft(d); }
   getDraft(id: string) {
     return this.drafts?.get(id) ?? draftView(new DraftStore(this.data().store).get(id));
   }
   listDrafts() { return this.drafts?.list() ?? new DraftStore(this.data().store).list(); }
 
-  async prepareSend(id: string, o?: SendOptions) { await this.start(); return this.drafts!.prepare(id, o); }
-  async send(p: SendInput) { await this.start(); return this.drafts!.send(p); }
+  async prepareSend(id: string, o?: SendOptions) { await this.start(); return (this.drafts ?? invariantFailure("Expected this.drafts")).prepare(id, o); }
+  async send(p: SendInput) { await this.start(); return (this.drafts ?? invariantFailure("Expected this.drafts")).send(p); }
 
   setPublisher(p: Publisher | undefined): () => void {
     this.publisher = p;

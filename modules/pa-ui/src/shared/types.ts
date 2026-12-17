@@ -42,6 +42,9 @@ export interface PaAgenda {
 }
 
 export interface Card {
+  discussion?:boolean
+  unread?:number
+  reviewAt?:string
   id: string
   goal: string
   status: string

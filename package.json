@@ -19,6 +19,8 @@
     "modules/pa-imgateway/gateway/packages/*",
     "modules/pa-imgateway/feishu",
     "modules/pa-imgateway/telegram",
+    "modules/pa-imgateway/wecom",
+    "modules/pa-imgateway/weixin",
     "modules/pa-imgateway/app",
     "modules/pa-voice/packages/core",
     "modules/pa-voice/packages/dsh",
@@ -28,18 +30,27 @@
     "modules/pa-ui"
   ],
   "scripts": {
-    "test": "node --test packages/*/test/*.test.ts scripts/arch/*.test.mjs",
-    "build": "npm run build --prefix modules/pa-imgateway/gateway && npm run build --prefix modules/pa-imgateway/feishu && npm run build --if-present --prefix modules/pa-ui"
+    "lint": "biome lint . --error-on-warnings --max-diagnostics=30 && node --check packages/shell/cli/pa",
+    "typecheck": "node scripts/check.mjs typecheck",
+    "test:root": "node --test packages/*/test/*.test.ts scripts/arch/*.test.mjs",
+    "test": "node scripts/check.mjs test",
+    "build": "tsc -p packages/fork && tsc -p packages/shell && npm run build --prefix modules/pa-imgateway/gateway && npm run build --prefix modules/pa-imgateway/feishu && npm run build --prefix modules/pa-imgateway/wecom && npm run build --prefix modules/pa-ui",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "test:integration": "npm run build && node scripts/check.mjs integration"
   },
   "dependencies": {
     "@deepseek-ai/dsh": "0.2.2-rc.5"
   },
   "devDependencies": {
-    "typescript": "^5.9.0",
-    "esbuild": "^0.25.0",
+    "@biomejs/biome": "2.4.3",
+    "@cloudflare/workers-types": "4.20251202.0",
+    "@types/html-to-text": "9.0.4",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.5.10",
-    "ws": "^8.19.0",
-    "protobufjs": "^7.2.6"
+    "esbuild": "^0.25.0",
+    "gpt-tokenizer": "4.1.2",
+    "protobufjs": "^7.2.6",
+    "typescript": "^5.9.0",
+    "ws": "^8.19.0"
   }
 }

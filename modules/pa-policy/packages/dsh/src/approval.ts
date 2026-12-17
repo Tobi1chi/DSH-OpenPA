@@ -31,7 +31,7 @@ export function approvalCheck(config?: ApprovalConfig) {
 
 /** 常见的 shell 删除命令。是提示用的启发式，不是 shell 解析器。 */
 export function removesFiles(tool: string, args: unknown): boolean {
-  if (tool !== "bash" && tool !== "pwsh" || typeof args !== "object" || args === null) return false;
+  if (tool !== "shell" && tool !== "bash" && tool !== "pwsh" || typeof args !== "object" || args === null) return false;
   const command: unknown = Reflect.get(args, "command");
   return typeof command === "string" &&
     /(?:^|[;&|\n(]|\b(?:then|do|else|sudo|command|env)\s+)\s*(?:[\w./-]*\/)?(?:rm|rmdir|unlink|trash|Remove-Item|del)(?=\s|$)|\bfind\s+[^\n;&|]*\s-delete(?=\s|$)/i.test(command);

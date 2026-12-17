@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import iconv from 'iconv-lite'
 import { FakeImap } from './fake-imap.mjs'
-import { ROOT, PASS, TIMING, Pub, acct, ago, core, dir, grepDir, httpProxy, mail, mutations, save, sleep, socks5, until, world } from './helpers.mjs'
+import { ROOT, PASS, TIMING, Pub, acct, ago, grepDir, httpProxy, mail, mutations, save, sleep, socks5, until, world } from './helpers.mjs'
 const T = (n, f) => test(n, { timeout: 60000 }, f)
 
 T('R01 首次只取30天、不发事件；之后 IDLE 新信很快发事件', async t => {
@@ -150,9 +150,9 @@ T('R10b 附件名路径穿越', async t => {
 })
 T('R11 超大正文：截断、流量有上限、后面的信照收', async t => {
   const w = await world(t); await w.ready(); const line = '中文大正文测试'.repeat(10) + '\r\n'; const big = Buffer.from(line.repeat(Math.ceil(24e6 / Buffer.byteLength(line))))
-  w.imap.bytesOut = 0; const rss = process.memoryUsage().rss
+  w.imap.bytesOut = 0
   w.imap.deliver('INBOX', mail({ id: '<huge@x>', enc: 'base64', body: big.toString('base64').replace(/(.{76})/g, '$1\r\n') }))
-  w.imap.deliver('INBOX', mail({ id: '<hugegbk@x>', type: 'text/plain; charset=gbk', enc: 'quoted-printable', body: iconv.encode('汉字截断', 'gbk').toString('latin1').replace(/[^\x00-\x7f]/g, c => '=' + c.charCodeAt(0).toString(16).toUpperCase()).repeat(300000).replace(/(.{72})/g, '$1=\r\n') }))
+  w.imap.deliver('INBOX', mail({ id: '<hugegbk@x>', type: 'text/plain; charset=gbk', enc: 'quoted-printable', body: iconv.encode('汉字截断', 'gbk').toString('latin1').replace(/\P{ASCII}/gu, c => '=' + c.charCodeAt(0).toString(16).toUpperCase()).repeat(300000).replace(/(.{72})/g, '$1=\r\n') }))
   w.imap.deliver('INBOX', mail({ id: '<next@x>' }))
   await until(() => w.pub.mail().length === 3, 20000); assert.ok(w.imap.bytesOut < 6e6, 'bytes ' + w.imap.bytesOut)
   for (const id of ['huge@x', 'hugegbk@x']) { const e = w.pub.mail().find(e => e.id.endsWith(id)); const r = w.svc.read({ id: e.data.mailId, maxChars: 5e6 }).messages[0]; assert.equal(r.truncated, true); assert.ok(r.text.length > 50000); assert.ok(!r.text.slice(0, 50000).includes('�') && (r.text.match(/�/g) ?? []).length <= 1, id + ' 乱码') ; assert.ok(/中文大正文测试|汉字截断/.test(r.text.slice(-200)), r.text.slice(-60)) }
@@ -174,7 +174,7 @@ T('R14 毒信不堵后面的信', async t => {
   for (const p of poison) w.imap.deliver('INBOX', p); w.imap.deliver('INBOX', mail({ id: '<healthy@x>' }))
   await until(() => w.pub.mail().some(e => e.id === 'pa-mail:a1:healthy@x'), 15000)
   assert.equal(w.svc.search({ limit: 100 }).length, poison.length + 1)
-  for (const e of w.pub.mail()) { assert.ok(e.summary.length <= 500); assert.ok(Buffer.byteLength(JSON.stringify(e.data)) <= 4096, 'data size'); assert.ok(!Number.isNaN(Date.parse(e.occurredAt))); assert.ok(!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(e.summary)) }
+  for (const e of w.pub.mail()) { assert.ok(e.summary.length <= 500); assert.ok(Buffer.byteLength(JSON.stringify(e.data)) <= 4096, 'data size'); assert.ok(!Number.isNaN(Date.parse(e.occurredAt))); assert.ok(!/[[\p{Cc}&&\p{ASCII}]--[\t\n\r\u007f]]/v.test(e.summary)) }
 })
 T('R15 不支持 IDLE：轮询收到', async t => { const w = await world(t, { imap: { caps: { idle: false } }, timing: { pollMs: 300 } }); await w.ready(); assert.equal(w.svc.status()[0].mode, 'poll'); w.imap.deliver('INBOX', mail()); await until(() => w.pub.mail().length === 1, 5000); assert.ok(!w.imap.log.some(l => l.cmd === 'IDLE')) })
 T('R16 声称支持 IDLE 却不推送：靠定时查', async t => { const w = await world(t, { timing: { pollMs: 400 } }); w.imap.pushOnIdle = false; await w.ready(); w.imap.deliver('INBOX', mail({ id: '<np@x>' }), { silent: false }); await until(() => w.pub.mail().length === 1, 5000) })
@@ -232,7 +232,7 @@ T('R30 某封信服务器一直读不出：最终不堵后面的', async t => { 
 T('R32 日期按本地时区；摘录围绕命中', async t => { const w = await world(t); await w.ready(); w.imap.deliver('INBOX', mail({ subject: 'x', date: new Date(2026, 10, 5, 0, 30).toUTCString().replace('GMT', '+0000'), body: '填充'.repeat(400) + '报价单在这里' + '尾巴'.repeat(100) })); await until(() => w.pub.mail().length); assert.equal(w.svc.search({ since: '2026-11-05', until: '2026-11-05' }).length, 1); assert.ok(w.svc.search({ text: '报价单' })[0].excerpt.includes('报价单')) })
 T('R33 附件保留文件名后缀', async t => { const w = await world(t); await w.ready(); w.imap.deliver('INBOX', mail({ type: 'multipart/mixed; boundary=Z', enc: '7bit', body: '--Z\r\nContent-Type: text/plain\r\n\r\nhi\r\n--Z\r\nContent-Type: application/pdf; name="a b.pdf"\r\nContent-Disposition: attachment; filename="a b.pdf"\r\n\r\nX\r\n--Z--\r\n' })); const e = await until(() => w.pub.mail()[0]); const f = await w.svc.fetchAttachment(e.data.mailId, 0); assert.ok(f.path.endsWith('.pdf'), f.path) })
 T('R31 TLS 真握手（自签 CA 经 NODE_EXTRA_CA_CERTS）；未信任证书要失败', async t => {
-  const { execFileSync } = await import('node:child_process'); const { mkdtempSync } = await import('node:fs'); const tls = await import('node:tls'); const d = mkdtempSync('/tmp/pam-tls-'); const { tmpdir } = await import('node:os')
+  const { execFileSync } = await import('node:child_process'); const { mkdtempSync } = await import('node:fs'); const tls = await import('node:tls'); const d = mkdtempSync('/tmp/pam-tls-')
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', d + '/k.pem', '-out', d + '/c.pem', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'ignore' })
   const w = await world(t); const s = tls.createServer({ key: readFileSync(d + '/k.pem'), cert: readFileSync(d + '/c.pem') }, c => w.imap.accept(c)); await new Promise(r => s.listen(0, '127.0.0.1', r)); t.after(() => s.close())
   save(w.dataDir, { accounts: [acct(w.imap, w.smtp, { imap: { host: 'localhost', port: s.address().port, security: 'tls' } })] })

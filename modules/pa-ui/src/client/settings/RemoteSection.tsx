@@ -234,7 +234,7 @@ export function RemoteSection() {
       <h2>远程接入（PA Remote）</h2>
       {loading && <p className="pa-meta">加载中…</p>}
       {error && <p className="pa-error" role="alert">{error}</p>}
-      {hint && <p className={css.remoteHint} role="status">{hint}</p>}
+      {hint && <output className={css.remoteHint}>{hint}</output>}
 
       {snapshot && (
         <>

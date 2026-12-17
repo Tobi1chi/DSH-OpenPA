@@ -14,7 +14,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 | --- | --- |
 | `.gitmodules`、`package.json` | 固定四个独立子模块的版本，把模块工作区与锁定的 DSH 版本一起安装和构建。 |
 | `bin/pa`、`bin/pa.mjs` | 入口脚本、环境装配、profile 初始化、进程控制、诊断与各模块 CLI。 |
-| `profile/cordis.patch.yml` | 发行配置：主 PA 和注意力中枢的模型引用、人设、订阅和工具清单，浏览器与整理预设，shell 的调度参数。`packages/shell/assembly.patch.yml` 是指向它的软链，作为 shell 的 bundle 层加载，排在用户层之前。 |
+| `profile/cordis.patch.yml` | 发行配置：主 PA 的模型引用、人设、订阅和工具清单，浏览器与整理预设，shell 的调度参数。`packages/shell/assembly.patch.yml` 是指向它的软链，作为 shell 的 bundle 层加载，排在用户层之前。 |
 | `packages/shell/src/plugin.ts` | 注入当前时间，限制其他会话的 PA 专用工具，注册每日任务和登录代理。 |
 | shell 的 `provider-status.ts`、`client.js` | `/pa-shell/providers` 列出已登录或已配密钥的模型服务商；设置页的夜间整理模型与晨报行。 |
 | shell 的 `daily.ts`、`dream.ts` | 每日调度和完成进度；整理会话、工具白名单、步数和预算，以及整理结果的事件发布。 |
@@ -25,7 +25,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 1. **装配源码**。递归检出子模块后直接在源码目录开发。工作区安装 DSH 和模块依赖，构建网关、飞书和网页的发行产物。
 2. **启动**。`setup()` 在运行目录生成 `pa` profile 的 `package.json` 和 `cordis.yml`。bundle 先列 DSH Base 和 Web App，再从候选 bundle 里选已安装且未被 `PA_OFF` 排除的模块。飞书与 Telegram 还要求各自的配置文件存在。profile 自己的 `cordis.patch.yml` 是用户层，只在不存在时建成空层，旧版整份复制的发行配置会被换成空层。启动器把数据目录、工作区、DSH home 和模型路由经环境变量传给 DSH，进程在后台以 `run/data/workspace` 为工作目录运行。重复启动先检查已有进程。
 3. **每日任务**。shell 每 30 秒按北京时间（固定，不读配置）检查每日进度。同名同日期的并发请求复用正在运行的结果。错过当天计划时间后开机补跑，失败半小时后重试。全新数据目录先把当天记为已处理，用户可手动跑当天任务。
-4. **整理与晨报**。`dreamDriver` 新建一个挂 `dream` 预设、只开放白名单工具的会话，由记忆模块的 `paMemoryDream.run` 驱动并返回整理结果。shell 发布 `dream.done` 或 `dream.failed`，有 followups 时另发 `dream.followups` 给注意力中枢。晨报等待仍在运行的整理，然后发布 `digest.morning`。具体流程见[架构](../architecture.md#流程四夜间整理到晨报)。
+4. **整理与晨报**。`dreamDriver` 新建一个挂 `dream` 预设、只开放白名单工具的会话，由记忆模块的 `paMemoryDream.run` 驱动并返回整理结果。shell 发布 `dream.done` 或 `dream.failed`，有 followups 时另发 `dream.followups` 给Watch。晨报独立发布 `digest.morning`。具体流程见[架构](../architecture.md#流程四夜间整理到晨报)。
 5. **模型登录**。终端经本地 socket 调用宿主的 DSH `authorization` 和 `credentials` 服务。终端显示网址、验证码或选项，由用户操作；凭据由 DSH 保存。
 
 ## 对外接口
@@ -37,7 +37,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 
 ## 配置
 
-`PA_RUN`、`PA_ENV` 从启动环境选运行目录和环境文件。日常配置包括端口 `PA_PORT`（默认 8765），各角色 `PA_MAIN_MODEL`、`PA_INFO_MODEL`、`PA_BROWSER_MODEL`、`PA_DREAM_MODEL`，以及额外路由 `PA_PI_PROVIDERS`。启动进程的 `PA_OFF` 可排除指定 bundle。角色模型按 `provider/model` 引用，网页覆盖应选择宿主已加载的路由。
+`PA_RUN`、`PA_ENV` 从启动环境选运行目录和环境文件。日常配置包括端口 `PA_PORT`（默认 8765），各角色 `PA_MAIN_MODEL`、`PA_BACKGROUND_MODEL`、`PA_WATCH_MODEL`、`PA_RECALL_MODEL`、`PA_BROWSER_MODEL`、`PA_DREAM_MODEL`，以及额外路由 `PA_PI_PROVIDERS`。启动进程的 `PA_OFF` 可排除指定 bundle。角色模型按 `provider/model` 引用，网页覆盖应选择宿主已加载的路由。
 
 shell 的 `dreamAt`（默认 `00:10`，`PA_DREAM_AT`）、`dreamExtraTools`（默认三个来源工具）、`dreamTokenBudget`（默认 0 即不限，`PA_DREAM_TOKEN_BUDGET`）和 `dreamMaxSteps`（默认 80）用于调度和约束整理。`dreamModel`（取 `PA_DREAM_MODEL`）、`digestAt`（默认 `08:00`，`PA_DIGEST_AT`）、`digestEnabled` 可在网页即时改。发行人设和工具集见 [profile 源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/profile/cordis.patch.yml)。环境变量与网页字段的对应见[设置](../config.md)。
 

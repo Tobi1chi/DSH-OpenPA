@@ -131,11 +131,6 @@
 - [GT-47] 记忆默认对用户隐藏，主 PA 必须知道自己昨晚记住了什么（上下文里的【昨晚记住的】段，带编号和日期）；晨报 08:00 由主 PA 用自己口吻写，合并日程、待看和一两件昨晚想到的，最多问一件；纠正走主 PA 的 memory_feedback，“别记”另存否定记录 -> 架构约束：不得给用户平铺记忆清单或管理界面；dream.done 不进主 PA 收件箱；不得把纠正变成测试用例
   - 来源：用户决定 2026-12-02 · 日期：2026-12-02 · 取代：GT-17
 
-## 作用域 · pa_memory, pa_agentmsg
-
-- [GT-48] 子 agent（信息聚合、浏览器等）用 pa-mem 只读；唯一例外是 dream 整理子助理，它只能经 memory_propose 过代码闸门写入 -> 架构约束：当日缓存区只由主会话里用户的原话写入；其他子 agent 不写、没有 memory_feedback；memory_feedback 仍是主 PA 专用的即时改动
-  - 来源：用户决定 2026-12-02 · 日期：2026-12-02 · 取代：GT-43
-
 ## 作用域 · agent_dream
 
 - [GT-49] 其他来源（如 OpenRayneo 全天智记、邮件）由各自项目暴露成工具，整理助理调用即可；pa-mem 只在 dream 预设里列出开放哪些工具 -> 架构约束：pa-mem 不为外部来源设计同步、说话人换算等内部机制；加新来源只改开放工具清单，不改 pa-mem
@@ -175,6 +170,26 @@
 - [GT-65] 注意力中枢负责常规外部消息筛选。主 PA 可以通过统一 watch 显式订阅感知事件，先实现结构化匹配，语义条件留作二期。 -> 架构约束：结构化条件在心跳聚合前逐条匹配，命中只唤醒订阅者，延续定时、话题、列举和取消能力。主 PA 决定是否联系用户。注意力中枢仍按 GT-26 判断常规信息的重要性，不直接发消息给用户或对外写入。
   - 来源：docs/modules/pa-agentmsg.md#结构化订阅 · 日期：2026-12-13 · 取代：GT-41
 
+## 作用域 · pa_remote, pa_sense, pa_agentmsg, mobile_app
+
+- [GT-66] PA-Mobile 是交互终端、感知执行节点和设备网关。一期 Android 原生模块支持 PA 编写和管理持久化 JS，允许授权联网及专属空间内的文件、目录和 SQLite。 -> 架构约束：watch 统一事件、定时与动作，原有提醒兼容。手机本地执行、上报状态和唤醒分开。复用 pa-remote 配对通道，pa-sense 为心跳提供带时间的状态与摘要，实体推断注明来源。
+  - 来源：docs/design/mobile-edge.md · 日期：2026-12-13
+
+## 作用域 · pa_journal, agent_main, pa_memory, agent_dream, pa_agentmsg
+
+- [GT-67] 主 PA 与 Dreaming 共享同一身份，均可读写自己的当日日记。其他子会话对 pa-mem 保持只读。 -> 架构约束：在 pa-mem 的 SQLite 库里单列 journal_entries，按日期读取、按条追加。staging_notes 仍只接收主会话中的用户原话。memory_feedback 仅供主 PA 即时纠正。Dreaming 对长期事实的写入仍须通过 memory_propose 和原始证据检查，日记里的推测不能直接成为用户事实。
+  - 来源：.arch/journal.md#当日日记 · 日期：2026-12-14 · 取代：GT-48
+
+## 作用域 · pa_journal, pa_agentmsg, agent_main
+
+- [GT-68] 主 PA 随时可写日记，空闲心跳提供回顾机会。没有值得记录的变化时允许静默。 -> 架构约束：在后续模型回放中整轮移出正常结束的纯静默心跳或仅成功读写日记的心跳，保留原始日志。混入用户或订阅事件、有其他动作、失败或待取结果时保留上下文。保持稳定前缀、感知摘要、记忆检索和正常心跳频率。
+  - 来源：.arch/journal.md#心跳与活跃上下文 · 日期：2026-12-14
+
+## 作用域 · pa_journal, pa_memory, agent_dream, pa_shell, pa_agentmsg, agent_main
+
+- [GT-69] 夜间回顾延续 PA 自己的思考，次日结合新观测重新判断。 -> 架构约束：Dreaming 对照日记、原始日志和前次回顾，在 DreamNote.reflection 中按需记录第一人称思考。沿用 dream.done，在主会话重建时单列「昨天的思考」。兼容缺少该字段的记录。回顾不产生用户事实、授权或提醒，跟进仍走 dream.followups。无需新增 Agent 或定时任务。
+  - 来源：.arch/journal.md#跨天回顾 · 日期：2026-12-14
+
 ## 已被取代（focus / export-task 默认不展示）
 
 - [GT-01] 直接基于 DeepSeek Harness（@deepseek-ai/dsh，Node≥24.9 ESM + Cordis）扩展；DSH 已有的一律复用：agent loop、提示组装与缓存、会话历史、时间注入、压缩、重试、人设、LLM providers、子 agent、dsh-schedule、bash 与沙箱、dsh-tool-web、dsh-user-approval、输出截断、token 统计、DSH Web App -> 架构约束：不得修改 DSH 上游源码，也不得自建上述能力；PA 只做 DSH 没有的部分（长期记忆与 Dreaming、晨间记忆与纠正、非 LLM 的 web_watch、效果分级策略、agent-browser 工具、飞书通道与审批应答；注意力筛选后期再做，见 GT-20），全部以插件挂载并遵守 ctx.effect 资源清理
@@ -209,5 +224,7 @@
   - 作用域：pa_memory · 由 GT-45 取代
 - [GT-45] 当天日志记主会话的全量原始上下文；原始日志默认保留 365 天（maxMB 200 兜底），原文是真相，记忆只存一句话事实和出处 -> 架构约束：Dreaming 用进度位置避免重复处理；不得把原文抄进记忆；live 上线须在旧 3 天保留删掉 12-01 日志前（12-04 零点）完成
   - 作用域：pa_memory · 由 GT-57 取代
+- [GT-48] 子 agent（信息聚合、浏览器等）用 pa-mem 只读；唯一例外是 dream 整理子助理，它只能经 memory_propose 过代码闸门写入 -> 架构约束：当日缓存区只由主会话里用户的原话写入；其他子 agent 不写、没有 memory_feedback；memory_feedback 仍是主 PA 专用的即时改动
+  - 作用域：pa_memory, pa_agentmsg · 由 GT-67 取代
 - [GT-60] 用户决定：广告和促销不一刀切挡掉，注意力中枢判断内容对用户有帮助就可以说（进晨报或直接说），否则略过 -> 架构约束：不写死广告过滤规则；仍由注意力中枢按内容价值判断，用户自己定的规则优先
   - 作用域：agent_info · 由 GT-61 取代

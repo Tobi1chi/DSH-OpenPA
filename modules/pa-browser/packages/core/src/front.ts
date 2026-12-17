@@ -42,7 +42,7 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
       allow() { allowedAt = Date.now(); },
       close() {
         // Left behind, these would make Chrome ask a window manager that is gone.
-        for (const name of rootProperties) send(19, 0, words(root, atoms[name]!));
+        for (const name of rootProperties) send(19, 0, words(root, atoms[name]));
         socket.end();
       },
     };
@@ -53,17 +53,18 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
       head[0] = opcode; head[1] = data;
       head.writeUInt16LE(1 + padded.length / 4, 2);
       if (!socket.writableEnded && !socket.destroyed) socket.write(Buffer.concat([head, padded]));
-      return sequence = (sequence + 1) & 0xffff;
+      sequence = (sequence + 1) & 0xffff;
+      return sequence;
     }
     const ask = (opcode: number, data: number, body?: Buffer) =>
       new Promise<Buffer | undefined>(done => replies.set(send(opcode, data, body), done));
     const words = (...values: number[]) => {
       const out = Buffer.alloc(values.length * 4);
-      values.forEach((value, i) => out.writeUInt32LE(value >>> 0, i * 4));
+      values.forEach((value, i) => { out.writeUInt32LE(value >>> 0, i * 4); });
       return out;
     };
     const setAtoms = (window: number, property: string, type: number, values: number[]) =>
-      send(18, 0, words(window, atoms[property]!, type, 32, values.length, ...values));
+      send(18, 0, words(window, atoms[property], type, 32, values.length, ...values));
     const restack = (window: number, above: boolean) => send(12, 0, words(window, 0x40, above ? 0 : 1));
     const focus = (window: number) => {
       send(42, 1, words(window, 0));
@@ -82,7 +83,7 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
       if (stack.includes(window)) { if (map) send(8, 0, words(window)); return; }
       stack.push(window);
       const reply = await ask(20, 0, words(window, TRANSIENT_FOR, WINDOW, 0, 1));
-      const parent = reply && reply.readUInt32LE(16) ? reply.readUInt32LE(32) : 0;
+      const parent = reply?.readUInt32LE(16) ? reply.readUInt32LE(32) : 0;
       if (parent && stack.includes(parent)) parents.set(window, parent);
       // Report real mouse presses, then hand them on to the page (button any, modifiers any).
       send(28, 0, Buffer.concat([words(window), Buffer.from([4, 0, 0, 1]), words(0, 0), Buffer.from([0, 0, 0, 0x80])]));
@@ -111,7 +112,7 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
     }
 
     function event(packet: Buffer) {
-      switch (packet[0]! & 0x7f) {
+      switch (packet[0] & 0x7f) {
         case 4: // ButtonPress, real input only
           clickAt = usedAt = allowedAt = Date.now();
           activate(packet.readUInt32LE(12));
@@ -156,8 +157,8 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
       setAtoms(check, "_NET_SUPPORTING_WM_CHECK", WINDOW, [check]);
       setAtoms(root, "_NET_SUPPORTING_WM_CHECK", WINDOW, [check]);
       const label = Buffer.from("pa-browser");
-      send(18, 0, Buffer.concat([words(check, atoms._NET_WM_NAME!, atoms.UTF8_STRING!, 8, label.length), label]));
-      setAtoms(root, "_NET_SUPPORTED", ATOM, supported.map(name => atoms[name]!));
+      send(18, 0, Buffer.concat([words(check, atoms._NET_WM_NAME, atoms.UTF8_STRING, 8, label.length), label]));
+      setAtoms(root, "_NET_SUPPORTED", ATOM, supported.map(name => atoms[name]));
       const windows = Array.from({ length: tree.readUInt16LE(16) }, (_, i) => tree.readUInt32LE(32 + i * 4)).reverse();
       for (const window of windows) {
         const attributes = await ask(3, 0, words(window));
@@ -186,7 +187,7 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
         const size = 8 + input.readUInt16LE(6) * 4;
         if (input.length < size) return;
         if (input[0] !== 1) return fail();
-        const vendor = input.readUInt16LE(24), screen = 40 + vendor + (4 - vendor % 4) % 4 + input[29]! * 8;
+        const vendor = input.readUInt16LE(24), screen = 40 + vendor + (4 - vendor % 4) % 4 + input[29] * 8;
         id = input.readUInt32LE(12) | 1;
         root = input.readUInt32LE(screen);
         width = input.readUInt16LE(screen + 20);
@@ -196,11 +197,11 @@ export function holdFront(display: number, onLog?: (level: "warn", message: stri
         void start();
       }
       while (input.length >= 32) {
-        const size = input[0] === 1 || (input[0]! & 0x7f) === 35 ? 32 + input.readUInt32LE(4) * 4 : 32;
+        const size = input[0] === 1 || (input[0] & 0x7f) === 35 ? 32 + input.readUInt32LE(4) * 4 : 32;
         if (input.length < size) return;
         const packet = input.subarray(0, size);
         input = input.subarray(size);
-        if (packet[0]! > 1) { event(packet); continue; }
+        if (packet[0] > 1) { event(packet); continue; }
         const done = replies.get(packet.readUInt16LE(2));
         replies.delete(packet.readUInt16LE(2));
         done?.(packet[0] === 1 ? packet : undefined);

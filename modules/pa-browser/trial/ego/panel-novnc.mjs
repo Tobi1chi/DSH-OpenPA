@@ -217,7 +217,8 @@ try {
   const event = (name, from = 0) => events.slice(from).find((entry) => entry.event === name);
   async function control(selector, expected, next) {
     const start = events.length;
-    const result = report.tests[expected] = { load: captureLoad() };
+    const result = { load: captureLoad() };
+  report.tests[expected] = result;
     const point = await fixturePoint(selector);
     await page.mouse.click(...point);
     if (next) await next(point);
@@ -334,12 +335,12 @@ try {
   report.ownedBeforeCleanup = ownedScopeProcesses();
   for (const child of children.toReversed()) child.kill('SIGTERM');
   for (const { pid } of ownedScopeProcesses()) {
-    try { process.kill(pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    signalOwned(pid, 'SIGTERM');
   }
   await checkUntil(() => children.every((child) => child.exitCode !== null || child.signalCode), 1500);
   for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
   for (const { pid } of ownedScopeProcesses()) {
-    try { process.kill(pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    signalOwned(pid, 'SIGKILL');
   }
   await pause(150);
   report.afterCleanup = { liveOwnedParentPids: children.map((child) => child.pid).filter((pid) => pid && existsSync('/proc/' + pid)),
@@ -350,4 +351,8 @@ try {
     name, value.replace(/(?:https?|wss?):\/\/\S+/g, '[URL]'),
   ]));
   writeFileSync(join(output, 'panel-novnc.json'), JSON.stringify(report, null, 2) + '\n');
+}
+
+function signalOwned(pid, signal) {
+  try { process.kill(pid, signal); } catch (error) { if (error.code !== 'ESRCH') throw error; }
 }

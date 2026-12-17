@@ -79,7 +79,8 @@ export function native(dataDir: string, port: number, binary?: string, onLog?: (
     const warn = (message: string) => { if (!quiet?.()) onLog?.("warn", nativeWarning(message, args)); };
     let stdout: string;
     try {
-      ({ stdout } = await run(binary ??= executable(), ["--cdp", String(port), "--session", session, "--pin-tab", "--json", ...args],
+      binary ??= executable();
+      ({ stdout } = await run(binary, ["--cdp", String(port), "--session", session, "--pin-tab", "--json", ...args],
         { env, maxBuffer: 16 * 1024 * 1024, timeout: args[0] === "wait" ? 65_000 : 33_000 }));
     } catch (error) {
       const result = error as { stdout?: string; stderr?: string; killed?: boolean; code?: string | number; signal?: string };

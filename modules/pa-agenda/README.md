@@ -44,7 +44,7 @@ dsh --profile pa
   config:
     timeZone: Asia/Shanghai
     writers: [pa-main]
-    readers: [pa-info]
+    readers: []
 ```
 
 - **权限控制**：省略 `writers`、`readers` 时默认使用上面的会话 ID；设为空数组 `[]` 可取消对应权限。写者可执行全部操作，读者仅可执行 `list`，其他会话的工具列表中不包含这两个工具。若会话已配置工具允许列表，请将 `calendar` 和 `todo` 加入其中。

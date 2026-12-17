@@ -50,7 +50,7 @@ test("登录套接字路径过长时提示缩短 PA_RUN", {
   await ready();
   stop();
   assert.equal(report.mock.callCount(), 1);
-  const [message] = report.mock.calls[0]!.arguments;
+  const [message] = report.mock.calls[0].arguments;
   assert.ok(message.includes(loginSocket(data)));
   assert.match(message, /PA_RUN/);
 });

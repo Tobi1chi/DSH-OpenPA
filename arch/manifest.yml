@@ -11,7 +11,7 @@ stages:
   - { id: stage_sense, label: 感知, purpose: 连接器提供只读查询和事件推送。桌面感知按需启用，主 PA 可查状态和变化明细。 }
   - { id: stage_attention, label: 注意力, purpose: 筛选常规外部消息，判断现在说、留到晨报还是不说。主 PA 可另设结构化订阅。 }
   - { id: stage_interaction, label: 交互, purpose: 只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。 }
-  - { id: stage_digest, label: 整理, purpose: 夜里读当天的日志，写长期记忆，记下用户有没有理会昨天的提醒，把要跟进的事交给注意力中枢。 }
+  - { id: stage_digest, label: 整理, purpose: 白天按需写日记。夜里核对原始证据、整理长期记忆和提醒反馈，次日主会话接续思考，Watch接收跟进事项。 }
   - { id: stage_act, label: 执行与把关, purpose: 替用户上网页办事；外部内容进入上下文前先经过审查，对外动作按用户的开关先问用户。 }
   - { id: stage_base, label: 底座, purpose: DSH 运行时、消息总线，以及组装和定时任务。 }
 
@@ -62,7 +62,7 @@ plugins:
     id: pa_remote
     stage: 交互
     label: 远程边缘
-    purpose: 无 Tailscale 的 P2P 优先远程接入与媒体边缘（Go pion/webrtc sidecar + Noise IK 零知识加密）：提供桌面扫码配对与设备吊销、冷控制面多路复用、浏览器只读/租约接管桥与低带宽 WebRTC 音视频桥。
+    purpose: Go sidecar 通过 Noise IK 加密配对连接，承载控制、设备吊销、浏览器接管与 WebRTC。按配对隔离边缘命令、回执和感知记录，向主 PA 提供节点操作。
   pa-voice:
     id: pa_voice
     stage: 交互
@@ -72,7 +72,7 @@ plugins:
     id: pa_memory
     stage: 整理
     label: 记忆
-    purpose: 长期记忆库与召回（命中时在对话尾部附召回块）、当日原始日志、夜间整理用的读日志和提交记忆工具、主 PA 的记忆纠正。
+    purpose: 忆灵白天保存 L0 与自然语言日记，夜间按来源排除，成功提交后切换静态双 L2。主 PA 与 Dreaming 可读写日记。日记和主观回顾不能代替用户事实的原始证据。
   pa-browser:
     id: pa_browser
     stage: 执行与把关
@@ -83,11 +83,16 @@ plugins:
     stage: 执行与把关
     label: 审查与审批
     purpose: 外部内容进入上下文前统一清洗、检测疑似指令、标上不可信并记审计；提供经过审查的读网页工具 pa_read；保存哪些动作要先问用户的开关，发信、提交表单、登录和删文件前由发起的模块来查。
+  pa-fork:
+    id: pa_fork
+    stage: 底座
+    label: 会话分支
+    purpose: 从父会话最近完成的轮次派生独立会话，管理分支的身份、取消和释放。
   pa-shell:
     id: pa_shell
     stage: 底座
     label: 组装与定时
-    purpose: 组装发行 profile；每晚开夜间整理会话，早上发晨报事件；网页设置与登录；bin/pa 命令。
+    purpose: 组装发行 profile、Shell 执行与分支命令通道；每晚开夜间整理会话，早上发晨报事件；网页设置与登录；bin/pa 命令。
 
 # DSH 自带、不属于任何 PA 插件的工具。
 dsh:
@@ -102,21 +107,37 @@ agents:
     id: agent_main
     stage: 交互
     label: 主 PA
-    purpose: 处理用户交办、晨报和主动联系。空闲心跳查看状态与变化摘要，按需查原文或设置 watch。被唤醒后自行决定是否行动和联系用户。
-  info:
-    id: agent_info
+    purpose: 处理用户交办、晨报和主动联系。对 Watch 和自主探索分支送来的建议独立判断。提醒与承诺由定时器和现状卡跟进。
+  heartbeat:
+    id: agent_heartbeat
+    stage: 整理
+    label: 自主探索
+    runtime: 空闲时用主模型按次 Fork。授权后只读 pa mem，宿主确认日记和内部话题。
+    purpose: 沿用双 L2、近期交流和自己的线索，可以安静结束或约定下一次探索。用户来信优先。
+    toolFiles: {}
+  recall:
+    id: agent_recall
+    stage: 整理
+    label: Recall
+    runtime: 主会话并行启动的只读 Fork，通过 pa mem 核对 L1 和 L0。
+    purpose: 快速筛选先交给本步。后续步骤接收已经核实且未交付的补充引用，轮次结束即取消。
+    toolFiles: {}
+  watch:
+    id: agent_watch
     stage: 注意力
-    label: 注意力中枢
-    purpose: 筛选常规外部消息，判断现在说、攒进晨报还是不说。跟进用户的承诺，设置复查提醒。需要联系用户时交给主 PA。
+    label: Watch
+    runtime: 收到事件时按次 Fork，只允许读取本批次授权的引用。
+    purpose: 短时检查外部事件，给出带引用的候选判断，宿主执行配额与重试。
+    toolFiles: {}
   dream:
     id: agent_dream
     stage: 整理
     label: 夜间整理
-    purpose: 每晚开一个新会话，读当天日志，提交长期记忆、写晨间笔记、把承诺交给注意力中枢、记下用户对昨天主动提醒的反应、整理现状卡。
+    purpose: PA 每晚在独立会话中回看日记和日志，核实长期记忆，整理现状卡与提醒反馈。可为次日的自己留下思考，承诺由主 PA 复查。
     # 它的工具来自这些文件（或文件里的某个函数）注册的工具，加上 pa-shell 配置的 dreamExtraTools。
     toolFiles:
       pa-mem: [packages/core/src/dream-tools.ts]
-      pa-agentmsg: [packages/dsh/src/reaction.ts#mountDreamSurfacing, packages/dsh/src/review.ts#mountDreamCards]
+      pa-agentmsg: [packages/dsh/src/reaction.ts#mountDreamSurfacing, packages/dsh/src/review.ts#mountDreamCards, packages/dsh/src/review.ts#mountBrief]
   browser:
     id: agent_browser
     stage: 执行与把关
@@ -139,20 +160,40 @@ flowCalls:
 
 # 代码里看不到、需要说明的连线。
 edges:
+  - { from: pa_remote, to: mobile_app, contract: 已配对的命令下发、状态上报与执行回执, kind: bidirectional }
   - { from: user, to: pa_imgateway, contract: 聊天消息、按钮回应 }
   - { from: user, to: pa_ui, contract: 网页对话、看板操作 }
   - { from: pa_ui, to: agent_main, contract: 网页对话进主会话 pa-main }
   - { from: pa_imgateway, to: user, contract: 主 PA 的回复、主动提醒、晨报, kind: feedback }
   - { from: pa_shell, to: agent_dream, contract: 每晚开整理会话，一直跑到结束 }
-  - { from: agent_info, to: agent_main, contract: 用 send 转交要告诉用户的事 }
-  - { from: pa_agentmsg, to: agent_main, contract: 连续空闲后的心跳，或显式 watch 命中的事件和订阅备注 }
+  - { from: agent_watch, to: agent_main, contract: 宿主验证判断后入队 }
+  - { from: pa_agentmsg, to: agent_main, contract: 定时提醒、显式订阅或经审核的主动建议 }
+  - { from: pa_agentmsg, to: agent_heartbeat, contract: 持久化计时，到期且主会话空闲时派生 }
+  - { from: agent_heartbeat, to: pa_journal, contract: 有新进展才写入个人日记，交给夜间整理复核 }
+  - { from: agent_heartbeat, to: agent_main, contract: 仅经免打扰和配额检查的建议，由主 PA 判断是否联系用户 }
+  - { from: pa_memory, to: agent_recall, contract: 初步候选、近期可见对话与本轮问题 }
+  - { from: agent_recall, to: agent_main, contract: 仅同一轮下一次推理前交付有效引用 }
+  - { from: pa_memory, to: pa_journal, contract: 按本地日期读取日记，追加带时间和可选出处的条目 }
+  - { from: agent_dream, to: agent_main, contract: 成功事务保存周期边界、静态双文档和反思，dream.done 仅通知批次, kind: feedback }
+
+clients:
+  - id: mobile_app
+    stage: 交互
+    label: PA-Mobile
+    spec: 独立 pa-mobile 仓库。Flutter 提供对话与管理，Android 原生 Sense Runtime 承载实体、JS 程序、事件和自动化。详见 docs/design/mobile-edge.md 与手机仓库 .arch/dashboard.html。
+    refs: [docs/design/mobile-edge.md]
+  - id: pa_journal
+    stage: 整理
+    label: PA 日记与跨天回顾
+    verify: { level: api, date: '2026-12-15' }
+    spec: pa-mem 里的日记独立于 L0 原话。自主探索不向主会话写入空轮次。Dreaming 读完本周期日记后核对来源，自己的推想不能充当用户事实。
+    refs: [.arch/journal.md]
 
 # 规划了但还没做的能力，放在储备区。
 reserve:
   - { id: semantic_watch, stage: 底座, label: 语义订阅, spec: 二期为同一 watch 接口增加自然语言条件。沿用订阅生命周期和唤醒路径，匹配方式待定。 }
-  - { id: web_watch, stage: 感知, label: 网页监控, spec: 不用大模型轮询网页，只有实质变化才唤醒注意力中枢。 }
+  - { id: web_watch, stage: 感知, label: 网页监控, spec: 不用大模型轮询网页，只有实质变化才唤醒Watch。 }
   - { id: rayneo_glasses, stage: 感知, label: 眼镜（OpenRayneo）, spec: 既是感知来源（全天智记），也是交互方式（屏幕一行字、耳边一句话）。 }
-  - { id: mobile_app, stage: 交互, label: 手机 App, spec: 原生推送、审批卡片与受控的手机数据采集。 }
   - { id: desktop_companion, stage: 交互, label: 桌面面板, spec: 任务时间线、进度与本地审批面板；现在由网页界面和聊天软件代替。 }
   - { id: effect_policy, stage: 执行与把关, label: 分级审批, spec: 按工具声明的影响分级，对外的写操作交给用户审批，审计记录写进数据卷。 }
   - { id: desktop_gui_automation, stage: 执行与把关, label: 桌面 GUI 自动化, spec: 对没有 API 也没有网页的原生软件，用视觉和无障碍接口操作。 }

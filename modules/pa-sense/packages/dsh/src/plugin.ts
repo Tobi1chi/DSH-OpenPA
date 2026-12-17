@@ -15,7 +15,7 @@ import { createGateway, type AgentmsgBus, type Gateway } from "./gateway.ts";
 import { connectorDisabled, defaultDataDir } from "./settings.ts";
 import { registerTools } from "./tools.ts";
 
-export type PaSense = Pick<Gateway, "register" | "unavailable" | "list" | "read" | "observations"> & { routesMail: boolean };
+export type PaSense = Pick<Gateway, "register" | "unavailable" | "list" | "read" | "observations" | "capabilities"> & { calendarIndex?: Gateway["calendarIndex"]; routesMail: boolean };
 declare module "@deepseek-ai/cordis" {
   interface Context { paSense: PaSense }
 }
@@ -50,7 +50,7 @@ function mountSource<T>(ctx: Context, gateway: Gateway, id: string, label: strin
 }
 
 function mountRss(gateway: Gateway, dataDir: string, warn: (message: string) => void) {
-  let config;
+  let config: ReturnType<typeof loadRssConfig>;
   try {
     config = loadRssConfig(dataDir);
   } catch {
@@ -70,13 +70,14 @@ export function apply(ctx: Context, config: Config = {}) {
   let ready = false;
   let closed = false;
   const gateway = createGateway({
+    observe: input => (ctx.get("paExperience" as never) as ((input: object) => void) | undefined)?.(input),
     dataDir,
     bus: () => ready ? ctx.get("paAgentmsg") as AgentmsgBus | undefined : undefined,
     warn: text => logger.warn(text),
   });
   const mailProblem = configProblem(dataDir, "mail");
   ctx.provide("paSense", { register: gateway.register, unavailable: gateway.unavailable, list: gateway.list, read: gateway.read,
-    observations: gateway.observations, routesMail: !mailProblem });
+    observations: gateway.observations, capabilities: gateway.capabilities, calendarIndex: gateway.calendarIndex, routesMail: !mailProblem });
   if (!configProblem(dataDir, "desktop") && desktopEnabled(dataDir)) gateway.register(createDesktopConnector(dataDir));
   registerTools(ctx, gateway);
   const stopMail = mountSource<MailSource>(ctx, gateway, "mail", "邮件", "paMailSource",

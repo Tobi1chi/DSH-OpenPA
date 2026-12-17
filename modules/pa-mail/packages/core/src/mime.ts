@@ -104,12 +104,12 @@ export function decodeHeader(value: string): string {
     const bytes = (part: RegExpMatchArray) => part[2].toLowerCase() === "b"
       ? Buffer.from(part[3], "base64") : qp(part[3].replace(/_/g, " "));
     const chunks = [bytes(current)];
-    end = current.index! + current[0].length;
+    end = current.index + current[0].length;
     while (i + 1 < parts.length) {
       const next = parts[i + 1];
       if (next[1].toLowerCase() !== current[1].toLowerCase() || value.slice(end, next.index).trim()) break;
       chunks.push(bytes(next));
-      end = next.index! + next[0].length;
+      end = next.index + next[0].length;
       i++;
     }
     result += decodeText(Buffer.concat(chunks), current[1]);
@@ -141,7 +141,7 @@ const hidden = [
   '[style*="display:none"]', '[style*="visibility:hidden"]', '[style*="mso-hide:all"]',
 ];
 const quotes = ["blockquote", ".gmail_quote", ".yahoo_quoted", ".protonmail_quote", "#divRplyFwdMsg", "#appendonsend", ".moz-cite-prefix", ".mail-editor-reference", ".foxmail_quote", "#replySplit"];
-const tagStyle = (html: string) => html.replace(/(<[^>]*?\bstyle\s*=\s*)(["'])([^]*?)\2/gi,
+const tagStyle = (html: string) => html.replace(/(<[^>]*?\bstyle\s*=\s*)(["'])(.*?)\2/gis,
   (_, start: string, quote: string, style: string) => start + quote + style.toLowerCase().replace(/\s+/g, "") + quote);
 
 export function htmlText(html: string, owner = false): string {

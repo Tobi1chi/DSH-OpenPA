@@ -21,7 +21,7 @@ export interface Config {
 }
 
 const writers = ["pa-main"];
-const readers = ["pa-info"];
+const readers:string[] = [];
 
 export const Config: Schema<Config> = Schema.object({
   timeZone: Schema.string(),

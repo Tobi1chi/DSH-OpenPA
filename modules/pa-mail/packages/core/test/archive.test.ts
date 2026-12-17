@@ -126,7 +126,7 @@ test("事件不堵后项，失败重启后沿用原 ID，重复确认可删，14
     seen.push(e.id);
     assert.ok([...e.summary].length <= 500);
     assert.ok(Buffer.byteLength(JSON.stringify(e.data)) <= 4096);
-    assert.doesNotMatch(e.summary, /\x1b/);
+    assert.ok(!e.summary.includes("\x1b"));
     if (e.id.endsWith("retry@test")) throw new Error("fixture");
     return { accepted: true, duplicate: false };
   } });

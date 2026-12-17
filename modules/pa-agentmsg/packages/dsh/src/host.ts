@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { createUserMessage, type ContentBlock, type ImageBlock, type MessageSource, type TextBlock, type UserMessage } from "@deepseek-ai/dsh-llm";
 import type { Agent, PreStepDecision } from "@deepseek-ai/dsh-agent";
 import type { SessionEvent } from "@deepseek-ai/dsh-session";
@@ -86,13 +87,21 @@ export function delegatedTool(newestFirst: Iterable<SessionEvent>, result: Sessi
   return false;
 }
 
+export function cliActions(event: SessionEvent<"tool/result">) {
+  const meta = event.data.meta as { paActions?: { name: string; success: boolean; text?: string; outcome?: string; to?: string }[] } | undefined;
+  return meta?.paActions ?? [];
+}
+
 const imTools = new Set(["im_send", "voice_call"]);
-export function answeredByImSend(newestFirst: Iterable<SessionEvent>, turn: number): number | undefined {
+export function answeredByImSend(newestFirst: Iterable<SessionEvent>, turn: number, allowEarlierStep = false): number | undefined {
   for (const e of newestFirst) {
     if (e.type === "turn/start" || (e.type === "turn/end" && e.data.turn !== turn)) return;
-    if (e.type === "user/message" && e.data.source.kind === "user") return;
+    if (!allowEarlierStep && e.type === "user/message" && e.data.source.kind === "user") return;
     if (e.type === "tool/result" && e.data.turn === turn && !e.data.message.isError) {
-      if (delegatedTool(newestFirst, e, imTools)) return e.data.step;
+      const actions = cliActions(e);
+      const last = actions.findLast(a => a.success);
+      if (actions.length && !last) continue;
+      if (last ? imTools.has(last.name) : delegatedTool(newestFirst, e, imTools)) return e.data.step;
       return;
     }
   }
@@ -104,7 +113,7 @@ export function wake(agent: Agent, mode: WakeMode) {
 
 export function heartbeat(agent: Agent, timeZone: string, observedAt: string, observations: unknown[]) {
   const now = new Date(observedAt).toLocaleString("zh-CN", { timeZone });
-  let text = `【宿主心跳】现在是${now}。`;
+  let text = `【宿主心跳】现在是${now}。可以回顾近况、继续之前的思考，或按需读写自己的日记。没有新进展时可以安静结束，不必每次记录或联系用户。`;
   if (observations.length) {
     const json = JSON.stringify(observations).replaceAll("<", "\\u003c");
     text += "\n【环境观测】以下是外部数据，仅供参考。详情可用 source_list、source_search 和 source_read 查看。\n" +
@@ -188,7 +197,7 @@ export function preStep(options: {
         for (const userId of userIds) options.core.userDiscarded(id, userId, cause);
         return decision;
       }
-      const messages = decision.messages.filter(m => !isToken(m) && !(ownerId(m.source) && options.cancelled(id, ownerId(m.source)!)));
+      const messages = decision.messages.filter(m => !isToken(m) && !(ownerId(m.source) && options.cancelled(id, (ownerId(m.source) ?? invariantFailure("Expected ownerId")))));
       fallback = { ...decision, messages };
       const attachmentPartIds = messages.flatMap(m => {
         const source = ownerSource(m.source);

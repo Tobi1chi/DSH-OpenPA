@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { DAY } from "./archive.ts";
 import type { Store } from "./store.ts";
 import type { ExternalEvent, Publisher } from "./types.ts";
@@ -53,7 +54,7 @@ export class Outbox {
     const publisher = this.publisher, generation = this.generation;
     if (!publisher) return;
     const before = realtime ? Number.MAX_SAFE_INTEGER : now - 2 * this.interval;
-    const max = Number(db.prepare("SELECT coalesce(max(seq),0) AS n FROM outbox").get()!.n);
+    const max = Number((db.prepare("SELECT coalesce(max(seq),0) AS n FROM outbox").get() ?? invariantFailure("Expected db.prepare")).n);
     const batch = db.prepare("SELECT seq,id,event FROM outbox WHERE seq>? AND seq<=? AND created<? ORDER BY seq LIMIT 100");
     let seq = 0;
     while (!this.closed && this.generation === generation && seq < max) {

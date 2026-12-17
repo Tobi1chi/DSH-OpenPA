@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 /** 「今天」页的排布与文字，只算数据。 */
 import { addDays, dateOf, daysBetween, isDate, zoned, zonedMs, pad } from '../../shared/time.ts'
 import type { AgendaEvent, Card, Reminder, Todo } from '../../shared/types.ts'
@@ -41,7 +42,7 @@ export function planDay(events: readonly AgendaEvent[], date: string, timeZone: 
   }
   slots.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs)
   for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) {
-    const a = slots[i]!, b = slots[j]!
+    const a = (slots[i] ?? invariantFailure("Expected slots")), b = (slots[j] ?? invariantFailure("Expected slots"))
     if (a.event.end && b.event.end && b.startMs < a.endMs) a.clash = b.clash = true
   }
   const isToday = now >= dayStart && now < dayEnd
@@ -62,7 +63,7 @@ export function clock(ms: number, timeZone: string): string {
 }
 
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-export const weekday = (date: string): string => WEEK[new Date(`${date}T00:00:00Z`).getUTCDay()]!
+export const weekday = (date: string): string => (WEEK[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? invariantFailure("Expected WEEK"))
 
 export function dayTitle(date: string, today: string): string {
   const diff = daysBetween(today, date)
@@ -95,7 +96,7 @@ export function duration(ms: number): string {
 export function headline(plan: DayPlan, now: number, hasAgenda: boolean): string {
   if (!hasAgenda) return ''
   if (plan.current.length > 0) {
-    const slot = plan.current[0]!
+    const slot = (plan.current[0] ?? invariantFailure("Expected plan.current"))
     const left = slot.event.end ? `，还有 ${duration(slot.endMs - now)}` : ''
     return `正在：${slot.event.title}${left}`
   }
@@ -136,8 +137,8 @@ export function splitTodos(todos: readonly Todo[], timeZone: string, now: number
   const today = dateOf(now, timeZone)
   const open = todos.filter(t => !t.done)
     .sort((a, b) => dueMs(a, timeZone) - dueMs(b, timeZone) || a.createdAt.localeCompare(b.createdAt))
-  const done = todos.filter(t => t.done && t.doneAt !== undefined && dateOf(Date.parse(t.doneAt), timeZone) === today)
-    .sort((a, b) => b.doneAt!.localeCompare(a.doneAt!))
+  const done = todos.filter((t): t is Todo & { doneAt: string } => t.done && t.doneAt !== undefined && dateOf(Date.parse(t.doneAt), timeZone) === today)
+    .sort((a, b) => b.doneAt.localeCompare(a.doneAt))
   return { open, done }
 }
 

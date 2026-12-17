@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 // pa login：在终端里登录 DSH 的模型服务商（pi-ai 的 OAuth 或交互式密钥）。
 // 登录流程跑在 PA 进程里，凭据由 DSH 自己存；终端只负责显示网址、验证码和回答提问。
 // 两边经运行目录下一个只有本人能访问的 Unix 套接字逐行交换 JSON。
@@ -26,7 +27,15 @@ export interface LoginHost {
 export const loginSocket = (data: string) => join(data, "login.sock");
 
 const send = (socket: Socket, value: object) => { if (!socket.destroyed) socket.write(JSON.stringify(value) + "\n"); };
-const lines = (socket: Socket, on: (value: any) => void) =>
+type ClientRequest = { id: number; type?: string; value?: string; op?: string; target?: string; method?: string };
+type HostEvent =
+  | { type: "list"; flows: (LoginFlow & { signedIn: boolean })[] }
+  | ({ type: "notice" } & LoginNotice)
+  | ({ type: "prompt"; id: number } & LoginPrompt)
+  | { type: "withdraw"; id: number }
+  | { type: "done"; status: string; label: string }
+  | { type: "error"; message: string };
+const lines = <T>(socket: Socket, on: (value: T) => void) =>
   createInterface({ input: socket }).on("error", () => {}).on("line", line => { try { on(JSON.parse(line)); } catch { /* 坏行直接丢 */ } });
 
 /** 用户可以只写服务商名（openai-codex），也可以写完整的凭据键（llm-pi-ai/openai-codex）。 */
@@ -56,11 +65,11 @@ export function serveLogins(data: string, host: () => LoginHost | undefined) {
       for (const a of answers.values()) a.reject(new Error("终端已断开"));
     });
     socket.on("error", () => {});
-    lines(socket, async msg => {
+    lines<ClientRequest>(socket, async msg => {
       const answer = answers.get(msg.id);
       if (answer && (msg.type === "answer" || msg.type === "decline")) {
         answers.delete(msg.id);
-        return msg.type === "answer" ? answer.resolve(String(msg.value ?? "")) : answer.reject(host()!.declined());
+        return msg.type === "answer" ? answer.resolve(String(msg.value ?? "")) : answer.reject((host() ?? invariantFailure("Expected host")).declined());
       }
       if (started) return;
       started = true;
@@ -136,7 +145,7 @@ export function requestLogin(data: string, request: LoginRequest, terminal: Logi
     });
     socket.on("close", () => { for (const c of pending.values()) c.abort(); resolve(code); });
     socket.on("connect", () => send(socket, request));
-    lines(socket, async msg => {
+    lines<HostEvent>(socket, async msg => {
       switch (msg.type) {
         case "list":
           if (!msg.flows.length) terminal.print("没有可以登录的服务商。");
@@ -174,8 +183,9 @@ export function requestLogin(data: string, request: LoginRequest, terminal: Logi
 export function consoleTerminal(): LoginTerminal & { close(): void } {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
   let mute = false;
-  const write = (rl as any)._writeToOutput?.bind(rl);
-  if (write) (rl as any)._writeToOutput = (s: string) => { if (!mute || /\n/.test(s)) write(mute ? "\n" : s); };
+  const terminal = rl as typeof rl & { _writeToOutput?: (s: string) => void };
+  const write = terminal._writeToOutput?.bind(rl);
+  if (write) terminal._writeToOutput = (s: string) => { if (!mute || /\n/.test(s)) write(mute ? "\n" : s); };
   return {
     print: text => console.log(text),
     async ask(prompt, signal) {

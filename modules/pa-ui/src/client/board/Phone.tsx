@@ -21,8 +21,8 @@ export function PhoneHeader({ context, phase, running }: { context: BoardWidgetP
   return <header className={css.phoneHeader}>
     <Avatar identity={identity} slot={avatarSlot} />
     <div><strong>{identity.agentName}</strong>
-      <span role="status"><i />{agentStateLabel(phase, avatarSlot)}
-        {running > 0 && ` · 后台 ${running} 个在跑`}</span></div>
+      <output><i />{agentStateLabel(phase, avatarSlot)}
+        {running > 0 && ` · 后台 ${running} 个在跑`}</output></div>
     <time className="pa-meta">{month}/{day} {weekday(today)}<br />{clock(now, timeZone)}</time>
   </header>
 }

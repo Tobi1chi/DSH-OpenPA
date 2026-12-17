@@ -44,7 +44,7 @@ Example `cordis.patch.yml` configuration for the profile:
   config:
     timeZone: Asia/Shanghai
     writers: [pa-main]
-    readers: [pa-info]
+    readers: []
 ```
 
 - **Access control**: Omitting `writers` or `readers` falls back to the session IDs above; setting an empty array `[]` disables that role. Writers can perform all operations, readers can only call `list`, and other sessions do not receive these two tools. If a session already defines a tool allowlist, add `calendar` and `todo` to it.

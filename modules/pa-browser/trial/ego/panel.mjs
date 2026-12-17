@@ -346,7 +346,8 @@ async function measureLatency(page, events) {
 
 async function desktopTests(page, fixture) {
   const events = fixture.events;
-  const results = report.e7 = {};
+  const results = {};
+  report.e7 = results;
   results.staticCast = await measureFrames(page, 3600);
   results.animatedNavigation = Boolean(await changeAddress(page, siteUrl + '/?animate'));
   if (results.animatedNavigation) {

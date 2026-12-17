@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { binaries, driver, env, launchChrome, outputMetrics, ownedProcesses, redact, root, runProgram, stopOwned, writeRaw } from './common.mjs';
+import { binaries, driver, launchChrome, outputMetrics, ownedProcesses, redact, root, runProgram, stopOwned, writeRaw } from './common.mjs';
 import { startSite } from './site.mjs';
 
 const repeats = 5;

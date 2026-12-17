@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ROOT, PASS, grepDir, mail, sleep, until } from './helpers.mjs'
+import { ROOT, PASS, mail, until } from './helpers.mjs'
 import { FakeImap } from './fake-imap.mjs'
 import { FakeSmtp } from './fake-smtp.mjs'
 const BIN = join(ROOT, 'packages/cli', JSON.parse(readFileSync(join(ROOT, 'packages/cli/package.json'))).bin['pa-mail'])
@@ -32,7 +32,7 @@ test('C03 send 非 TTY 拒绝；TTY 里输入“发送”才发；draft/show', {
   await run(['add', 'custom', '--data-dir', d, '--id', 'a1', '--address', 'me@test.local', '--imap-host', '127.0.0.1', '--imap-port', String(imap.port), '--imap-security', 'none', '--smtp-host', '127.0.0.1', '--smtp-port', String(smtp.port), '--smtp-security', 'none', '--password-stdin'], PASS + '\n')
   const r = await run(['draft', '--account', 'a1', '--to', 'wang@x.test', '--subject', '改约', '--body', '周四三点', '--data-dir', d]); assert.equal(r.code, 0, r.out + r.err); const id = /draft:\d+/.exec(r.out)[0]; assert.equal(imap.box('Drafts').msgs.length, 1)
   const s = await run(['send', id, '--data-dir', d], '发送\n'); assert.notEqual(s.code, 0); assert.equal(smtp.sessions, 0)
-  const tty = input => new Promise(res => { const py = `import pty,os,sys,time,select\npid,fd=pty.fork()\nif pid==0:\n os.execv(sys.argv[1],sys.argv[1:])\nbuf=b''\nsent=False\nend=time.time()+20\nwhile time.time()<end:\n r,_,_=select.select([fd],[],[],0.3)\n if r:\n  try:\n   x=os.read(fd,65536)\n  except OSError: break\n  if not x: break\n  buf+=x\n if not sent and len(buf)>120 and not r:\n  os.write(fd,${JSON.stringify(input)}.encode()); sent=True\nsys.stdout.buffer.write(buf)`; const c = spawn('python3', ['-c', py, process.execPath, BIN, 'send', id, '--data-dir', d]); let o = ''; c.stdout.on('data', x => o += x); c.stderr.on('data', x => o += x); c.on('exit', () => res(o)) })
+  const tty = input => new Promise(res => { const py = `import pty,os,sys,time,select\npid,fd=pty.fork()\nif pid==0:\n os.execv(sys.argv[1],sys.argv[1:])\nbuf=b''\nsent=False\nend=time.time()+20\nwhile time.time()<end:\n r,_,_=select.select([fd],[],[],0.3)\n if r:\n  try:\n   x=os.read(fd,65536)\n  except OSError: break\n  if not x: break\n  buf+=x\n if not sent and len(buf)>120 and not r:\n  os.write(fd,${JSON.stringify(input)}.encode()); sent=True\nsys.stdout.buffer.write(buf)`; const c = spawn('uv', ['run', '--offline', '--no-project', 'python', '-c', py, process.execPath, BIN, 'send', id, '--data-dir', d]); let o = ''; c.stdout.on('data', x => o += x); c.stderr.on('data', x => o += x); c.on('exit', () => res(o)) })
   const no = await tty('算了\r'); assert.equal(smtp.messages.length, 0, no); assert.ok(no.includes('wang@x.test') && no.includes('周四三点') && no.includes('改约'), no)
   const yes = await tty('发送\r'); assert.equal(smtp.messages.length, 1, yes); console.log(yes)
 })

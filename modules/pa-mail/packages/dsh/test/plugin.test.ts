@@ -114,7 +114,8 @@ test("真实审批管线呈现完整版本和各地址，确认后投递一次�
 test("拒绝、取消、审批出错都不投递，执行不可绕过也不可重放调用编号", async t => {
   const f = await harness(t);
   const d = await f.client.draft(input);
-  const tool = f.tools.get("mail_send")!;
+  const tool = f.tools.get("mail_send");
+  assert.ok(tool != null);
   for (const decision of ["rejected", "cancelled", "error"] as const) {
     f.decide(() => { if (decision === "error") throw new Error("fixture approval error"); return decision; });
     assert.equal((await f.call("mail_send", args(d), decision)).isError, true);
@@ -193,7 +194,8 @@ test("App 修改在审批前返回新 revision 与经过 inspect 的内容，改
   assert.match(text(preview), /revision 2.*\[过滤\]/s);
   assert.doesNotMatch(text(preview), /external App body/);
   const b = await f.client.draft(input);
-  const latest = f.imap.box("Drafts").items.at(-1)!;
+  const latest = f.imap.box("Drafts").items.at(-1);
+  assert.ok(latest != null);
   latest.raw = changeBody(latest.raw, "external App body");
   const changed = await f.call("mail_draft", { draft_id: b.draftId, body: "replace" });
   assert.match(text(changed), /revision 2.*\[过滤\]/s);
@@ -258,7 +260,7 @@ test("感知网关在场时新信只交给连接器，网关卸载后恢复直�
   await until(() => !!ctx.paMailSource);
   const db = new DatabaseSync(join(dir.path, "mail.sqlite"));
   t.after(async () => { db.close(); await fiber.dispose(); dir.remove(); });
-  const pending = () => Number(db.prepare("SELECT count(*) AS n FROM outbox").get()!.n);
+  const pending = () => Number((db.prepare("SELECT count(*) AS n FROM outbox").get() ?? assert.fail("Expected db.prepare")).n);
   function enqueue(id: string) {
     const event: ExternalEvent = {
       id, kind: "mail.new", source: "pa-mail", summary: "测试邮件",
@@ -407,7 +409,7 @@ test("无 paPolicy 时外部边界每次随机，主人验证提示留在邮件�
   assert.ok(contents.includes(forged));
   assert.ok(contents.endsWith(`邮件内容到此结束（边界 ${marker}）。`));
   assert.equal(contents.indexOf(marker), contents.lastIndexOf(marker));
-  assert.match(f.tools.get("mail_read")!.description, /邮件内容边界之外/);
+  assert.match((f.tools.get("mail_read") ?? assert.fail("Expected f.tools.get")).description, /邮件内容边界之外/);
 });
 
 test("搜索和读取按本机时区呈现日期及 UTC 偏移", async t => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pa start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
+// pa memory-init | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -26,7 +26,7 @@ function env() {
     chmodSync(file, 0o600);
     for (const line of readFileSync(file, "utf8").split("\n")) {
       const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/.exec(line);
-      if (m && m[2]) out[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+      if (m?.[2]) out[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
     }
   }
   const flash = "deepseek-official/deepseek-flash", terra = "openai/gpt-6.1-terra";
@@ -36,7 +36,7 @@ function env() {
   const models = {
     PA_MAIN_MODEL: out.PA_MAIN_MODEL || fallback, PA_BROWSER_MODEL: out.PA_BROWSER_MODEL || (out.OPENAI_API_KEY ? terra : flash),
     PA_CODING_MODEL: out.PA_CODING_MODEL || (out.OPENAI_API_KEY ? terra : flash),
-    PA_INFO_MODEL: out.PA_INFO_MODEL || fallback, PA_DREAM_MODEL: out.PA_DREAM_MODEL || fallback,
+    PA_BACKGROUND_MODEL: out.PA_BACKGROUND_MODEL || "", PA_WATCH_MODEL: out.PA_WATCH_MODEL || "", PA_RECALL_MODEL: out.PA_RECALL_MODEL || "", PA_DREAM_MODEL: out.PA_DREAM_MODEL || fallback,
   };
   // 模型写成「服务商/模型」。除 DeepSeek 直连和带 key 的 openai 外，其余服务商都走 pi-ai 的目录路由，
   // 凭据用 pa login 登录（比如 openai-codex 走 ChatGPT 订阅）。PA_PI_PROVIDERS 可以再额外开几条。
@@ -48,15 +48,15 @@ function env() {
     PA_DATA_DIR: data, PA_WORKSPACE: join(data, "workspace"), PA_PAIR_COMMAND: `${join(root, "bin/pa")} pair`, PA_MAIL_DIR: join(data, "pa-mail"),
     PA_REMOTE_DSH_UPSTREAM: out.PA_REMOTE_DSH_UPSTREAM || `http://127.0.0.1:${out.PA_PORT || "8765"}`,
     PA_MEMORY_DB: join(data, "pa-mem/mem.db"), PA_DAYLOG_DIR: join(data, "pa-mem/daylog"),
-    PA_RECENT_DIALOGUE_READERS: "pa-info",
+    PA_RECENT_DIALOGUE_READERS: "",
     PA_PERSONA: readPersona(out.PA_PERSONA_FILE ?? join(run, "persona.md")),
-    ...models, PA_PI_ROUTES: [...new Set(routes)].join(","),
+    ...models, PA_DREAM_EXPLICIT: out.PA_DREAM_MODEL ? "1" : "0", PA_PI_ROUTES: [...new Set(routes)].join(","),
     PA_CHAT_PROVIDER: "openai", PA_CHAT_MODEL: out.PA_CHAT_MODEL || "deepseek-flash",
     PA_CHAT_URL: out.PA_CHAT_URL || "https://api.deepseek.com/chat/completions",
     PA_CHAT_API_KEY: out.PA_CHAT_API_KEY || out.DEEPSEEK_API_KEY || "",
   };
 }
-const bundles = ["@pa-mem/dsh", "@pa-agentmsg/dsh", "@pa-imgateway/dsh", "@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app", "@pa-remote/dsh", "@pa-voice/dsh", "@pa-browser/dsh", "@pa-sense/dsh", "@pa-mail/dsh", "@pa-policy/dsh", "@pa-agenda/dsh", "@pa-ui/dsh", "@pa-app/shell"];
+const bundles = ["@pa-app/fork", "@pa-mem/dsh", "@pa-agentmsg/dsh", "@pa-imgateway/dsh", "@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app", "@pa-remote/dsh", "@pa-voice/dsh", "@pa-browser/dsh", "@pa-sense/dsh", "@pa-mail/dsh", "@pa-policy/dsh", "@pa-agenda/dsh", "@pa-ui/dsh", "@pa-app/shell"];
 function setup() {
   const nm = join(profile, "node_modules"), target = join(root, "node_modules");
   const nmStat = lstatSync(nm, { throwIfNoEntry: false });
@@ -191,18 +191,36 @@ async function login(request) {
   terminal.close();
 }
 const commands = {
+  routes: () => {
+    const e=env();
+    const background=e.PA_BACKGROUND_MODEL||e.PA_MAIN_MODEL;
+    console.log(JSON.stringify({main:e.PA_MAIN_MODEL,background,recall:e.PA_RECALL_MODEL||background,watch:e.PA_WATCH_MODEL||background,dream:e.PA_DREAM_MODEL,pi:e.PA_PI_ROUTES},null,2));
+  },
+  trace: async () => (await import("../packages/fork/src/trace.ts")).inspectTrace(data,rest),
+  async "memory-init"() {
+    const { PaMemory } = await import("@pa-mem/core");
+    const dbPath = join(data, "pa-mem/mem.db");
+    if (existsSync(dbPath)) throw new Error("目标库已存在，请选择新的 PA_RUN。");
+    const memory = new PaMemory({ dbPath });
+    console.log("忆灵已初始化", memory.layers.versions());
+    memory.close();
+  },
   doctor, browser, autostart,
   setup: () => console.log("模块", setup().join(" ")), start, stop, restart: async () => { await stop(); await start(); },
   status: () => console.log(alive() ? `运行中 ${url() ?? ""}` : "没在运行"), url: () => console.log(url() ?? "没在运行"),
   logs: () => spawnSync("tail", ["-n", "100", "-f", log], { stdio: "inherit" }),
   dream: () => job("dream"), digest: () => job("digest"),
   login: () => login(rest[0] ? { op: "login", target: rest[0], ...(rest[1] ? { method: rest[1] } : {}) } : { op: "list" }),
-  logout: () => rest[0] ? login({ op: "logout", target: rest[0] }) : (console.log("pa logout <服务商>"), process.exit(2)),
+  logout: () => {
+    if (rest[0]) return login({ op: "logout", target: rest[0] });
+    console.log("pa logout <服务商>");
+    process.exit(2);
+  },
   pair: () => process.exit(cli("pa-imgateway", ["--data-dir", data, rest.length ? "pair" : "pairs", ...rest], { env: env(), stdio: "inherit" })),
   mail: () => process.exit(cli("pa-mail", rest, { env: env(), stdio: "inherit" })),
   sense: () => process.exit(cli("pa-sense", rest.length ? rest : ["status"],
     { env: { ...process.env, PA_DATA_DIR: data }, stdio: "inherit" })),
   dump: () => process.exit(spawnSync(bin("dsh"), ["--profile", "pa", "--dump-config"], { env: env(), stdio: "inherit" }).status ?? 1),
 };
-if (!commands[cmd]) { console.log("pa start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
+if (!commands[cmd]) { console.log("pa routes | trace | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
 await commands[cmd]();

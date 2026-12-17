@@ -97,12 +97,12 @@ export function generate(facts = extract(), manifest = readYaml(join(root, "arch
     } else if (a.toolFiles) {
       tools = [...new Set(Object.entries(a.toolFiles).flatMap(([mod, files]) => facts.toolsInFiles(mod, files))
         .concat(key === "dream" ? facts.dream.extraTools : []))].sort();
-      where = key === "dream" ? (facts.dream.preset ? "DSH 预设 dream，每晚一个新会话" : "缺少 preset-dream") : "DSH 预设，按次开的子助理";
-      if (key === "dream" && !facts.dream.preset) problems.push("profile 里没有 preset-dream。");
+      where = key === "dream" ? (facts.dream.fork ? "paFork 从主会话派生，每晚核对共同证据并独立修订 user 和 self" : "缺少 pa-fork") : a.runtime ?? "DSH 预设，按次开的子助理";
+      if (key === "dream" && !facts.dream.fork) problems.push("发行配置中没有 pa-fork。");
     } else { problems.push(`助理 ${key} 既不在 profile 的 agents 里，也没写 toolFiles。`); continue; }
     const lines = [a.purpose, where];
     if (subscribes.length) lines.push(`订阅：${list(subscribes)}`);
-    lines.push(`工具：${list(tools)}`);
+    if (tools.length) lines.push(`工具：${list(tools)}`);
     nodes.push({
       id: a.id, label: a.label, status: "solid", type: "agent", stage: stageOf(key, a.stage), spec: lines.join("\n"),
       impl: "built", file_path: "", last_tag: "", refs: ["profile/cordis.patch.yml"],
@@ -112,6 +112,9 @@ export function generate(facts = extract(), manifest = readYaml(join(root, "arch
   for (const a of facts.agents) if (!manifest.agents[a.key]) problems.push(`profile 里的助理 ${a.key} 没写进 manifest 的 agents。`);
 
   const dsh = manifest.dsh;
+  for (const client of manifest.clients ?? []) nodes.push({
+    ...client, stage: stageOf(client.id, client.stage), status: "solid", type: "port", impl: "built", file_path: "", last_tag: "",
+  });
   nodes.push({ id: dsh.id, label: dsh.label, status: "solid", type: "runtime", stage: stageOf("dsh", dsh.stage), spec: `${dsh.spec}\n内置工具：${list(dsh.tools)}`, impl: "built", file_path: "", last_tag: "", refs: ["node_modules/@deepseek-ai/dsh"] });
   for (const r of manifest.reserve ?? []) nodes.push({ id: r.id, label: r.label, status: "fog", type: "port", stage: stageOf(r.id, r.stage), spec: r.spec, impl: "planned", file_path: "", last_tag: "" });
 

@@ -13,10 +13,10 @@ pa-mem 给主 PA 提供可追溯、可纠正的长期记忆。白天保留用户
 | 包与代表文件 | 职责 |
 | --- | --- |
 | `packages/core/src/memory.ts`、`schema.ts` | `PaMemory`、事实生命周期、向量/词法查询、便签、事务和数据表。 |
-| core 的 `planner.ts`、`dream-tools.ts`、`dream-guards.ts`、`dreaming.ts`、`correction.ts` | 查询规划、整理工具、提案的证据与拒绝条件、旧两步整理流程、用户纠正。 |
+| core 的 `planner.ts`、`dream-tools.ts`、`dream-guards.ts`、`dreaming.ts`、`correction.ts` | 整理工具、提案的证据与拒绝条件和用户纠正。旧规划器仅供独立 core 评测。 |
 | `packages/providers/src/stack.ts`、`clients.ts` | 组装嵌入、重排、规划和对话端口，接百炼、OpenAI 兼容或自配端点。 |
 | `packages/dsh/src/plugin.ts`、`prestep.ts` | 接入会话、工具和召回提示，限制可写主会话。 |
-| dsh 包的 `daylog.ts`、`dream.ts` | 原始日志与读取游标，受管整理会话、证据收集和旧流程兜底。 |
+| dsh 包的 `daylog.ts`、`dream.ts` | 原始日志与读取游标，受管整理会话、证据收集和故障恢复。 |
 
 关键类型包括 `RecallHit`、`DreamNote`、`DreamSource` 和 `DreamAgentRun`。整理结果区分新增、修改、作废、待确认问题和跟进线索。
 
@@ -24,35 +24,60 @@ pa-mem 给主 PA 提供可追溯、可纠正的长期记忆。白天保留用户
 
 ### 白天记录与召回
 
-1. 配置了 `dayLogDir` 时，主会话事件写入当天的 JSONL，包含用户话语、模型正文和工具调用及结果；自动召回块不写入。用户话语还进入当日便签。便签、原始日志和 `memory_feedback` 默认只对主会话开放（`mainSessionId` 设为空串时对所有会话开放）。
-2. `agent/pre-step` 从 `recallKinds` 指定来源（默认用户消息和 pa-agentmsg 收件箱）的消息拼出查询；整理会话不做自动召回。寒暄和简短应答直接跳过，不调用远端。需要查时，查询规划给出多个方向，结合词法、实体、向量和重排合并。规划、向量或重排失败时逐级退到不依赖它的路径，最差只用词法。
-3. 有结果才把 `<pa-memory-recall>` 附在当前上下文。用户问到未自动召回时可以 `memory_deep_search`。显式纠正通过 `memory_feedback` 命中目标后作废或修订，用户也可登记「别记」。
+1. 宿主自动记录 L0，保留来源、事件 ID、时间、作者和行动状态。按结果引用保存必要原文片段需要审批。Daylog 保留可回放记录，过滤召回、日记、Shell 和受限来源的原始输出。
+2. 发行配置默认并行召回。收件时先请求输入状态，本步最多花约 350 毫秒读取 5 条 L1 候选并筛选。后台 Recall 用已读候选、双 L2 和近期可见对话查证，最多 6 步或 45 秒。只有同一轮后续自然发生的步骤才会接收额外的 L0 或 L1。重新核对有效性、撤回状态和权限，再按引用去重。用户插话、结束或销毁会取消旧任务。
+3. 用户的记住、修订、遗忘要求通过 journal_write 写入自然语言日记，可附稳定 refs。当天可以按新信息行动。长期理解在夜间成功时更新。
+
+### PA 的日记
+
+主 PA 可用 `journal_write` 追加自由文本，用 `journal_read` 按本地日期回看。自主探索由宿主在成功时追加带 `heartbeat:` 来源的日记，下一次探索可读今天最近两条。夜间整理读取整个未处理周期，逐页确认进度。其他会话沿用原有权限。
+
+日记存在同一 SQLite 库的 `journal_entries` 表中，按天读取。当日用户原话直接从 L0 查询。日记里的感受和猜测属于 PA 自己。涉及用户的长期事实仍须查阅原始出处，日记或反复转述都不能替代证据。
+
+夜间整理可以在 `dream_note` 里写一段最多 2,000 字的第一人称回顾 `reflection`，说明还有什么值得关注、为什么以及哪里尚不确定。次日主 PA 在「昨天的思考」中看到这段话，可以根据新观测改变判断。用户需要跟进的事项继续交给 `followups`。当过滤「别记」内容所需的向量服务不可用时，跳过可选回顾，继续完成夜间整理。详见[日记与跨天回顾](../../.arch/journal.md)。
+
+### 核对共同经历
+
+`pa mem ls L0 --dialogue --json` 列出双方原话。返回的 `meta.nextCursor` 可原样作为 `--cursor` 的值，使用单引号保护里面的双引号。用 `pa mem grep '关键词' --in L0 --source delivered` 可单独找 PA 自己发给用户的回复。用 `pa mem read L0/编号` 核对原文，摘录里的省略号不能充当证据。
+
+一次发送可以留下两种记录。`action` 记录动作和回执，`delivered` 保存默认收件人已确认收到的文字。后者能支持“我曾提出某个想法”。判断其内容是否属实、用户是否认可，还需要独立证据。多人讨论里的意见也按发言者保留。已审批保存的实测结果可以按逐字引文更正原有实验记录。
+
+当用户补充条件或质疑之前的判断时，先核对当时说过的内容。分清已经达成的共识、后来增加的条件和需要更正的旧结论。若要把一次改判写成共同经历，引述改判前后的原话，保留各自的作者和顺序。转述时保留观察者与材料类型。只有文字描述时，写明谁提供了观察，避免把转述记成 PA 直接看过原文件。
+
+主 PA 发送回复时，宿主记下本轮此前查过的至多八条来源引用，优先保留逐条读取的记录。只有确认送达的本人回复才关联这些编号。开放式回顾缺少检索词时，召回分支可以先列近期 L1 或已送达的回复，选定一件事再核实。当用户只要一个例子，已有足够依据就结束检索。夜间分支有来源读取权限时，`delivered` 的 `consulted` 会列出可供核对的线索。回复能证明 PA 当时怎么说。要保存涉及外界的事实，仍需回读每个必要来源并分别引用原话。
+
+同一份 L1 可以引用双方原话，分别保留作者和时间。若本晚已有提案覆盖全部引文，先复用已有 L1。确实有另一项独立事实时，用 `why` 解释区别。撤回单次观测时按来源引用和观测时间关联同一事件的摘要与各段正文。日程等可变对象以后独立的新版本仍可入库，持续排除整个来源引用需要指定 `origin`。邮件归档编号唯一标识单封邮件，收件时间和信头时间可能不同，撤回时按同一个邮件编号处理。
 
 ### 整理与恢复
 
-1. shell 调用 `paMemoryDream.run`，记忆模块恢复上次检查点；shell 开出整理会话后调用 `bind` 绑定。整理先用 `daylog_overview` 按轮看原始日志目录（列过的轮次计入进度），再用 `daylog_turn` 展开一轮、`daylog_result` 读一条记录的全文，可查历史日志、已有事实、「别记」条目，也可用 pa-sense 的 `source_search`、`source_read` 查外部来源。
+1. paMemoryDream.run 复用一个受限分支。任务提示要求先执行 `pa journal read '{"cycle":true}'`，根据 `page` 显示的当前页和总页数，逐页读完整个周期。日记正文无额外注入，历史材料按需查询。
 2. `memory_propose` 提交一条操作（`add`、`supersede`、`merge`、`invalidate`）及其引用和原话。引用和原话必须出现在本轮工具真正返回过的结果里；再对照目标、来源时间和可信等级决定是否接受，每晚新增和改动各有上限。可信等级低的来源不能改动等级更高的旧事实；日程或待办已有的时间和标题不重复记，截止、约定和承诺写进跟进线索。
-3. 先 `dream_note` 再 `dream_finish` 结束本轮。接受的操作、整理记录和日志检查点在同一事务提交，日志游标按已提交的检查点恢复，未读部分下次继续。整理会话出错、超时或没有正常结束时，退回旧的两步整理流程；两条路径都把结果返回给 shell。
+3. 先 `dream_note` 再 `dream_finish` 结束本轮。接受的操作、整理记录和日志检查点在同一事务提交，日志游标按已提交的检查点恢复，未读部分下次继续。整理会话出错、超时或没有正常结束时保留未读进度，并向 shell 返回失败。
 
 ## 对外接口
 
 - Core：`PaMemory.recall(query, opts?): Promise<RecallHit[]>`、`deepSearch(opts): Promise<RecallHit[]>`、`addStagingNote(input): StagingNote | null`。
 - Cordis：`paMemoryDream.run(date: string, drive: (run: DreamAgentRun) => Promise<void>)`，返回本轮结果（完成时带整理记录）。`DreamAgentRun` 提供 `bind(sessionId)`、`finished`、`usedTokens`、`remainingMs` 和取消信号 `signal`。只在配置了 `dayLogDir` 时提供。
-- 对话工具：`memory_deep_search({ query, subQueries?, includeHistory?, limit? })`、`memory_feedback({ action, factId?, targetQuery?, text?, doNotRecord?, replaceFrom? })`，`action` 为 `invalidate`、`amend` 或 `add`。列在 `recentDialogueReaders` 里的会话调用 `memory_deep_search` 时，结果还附带近七天匹配的对话原话；pa-app 默认把注意力中枢（`pa-info`）列入。
-- 整理工具：`daylog_overview({ date?, from? })`、`daylog_turn({ ref })`、`daylog_result({ ref, part?, query? })`、`history_search`、`memory_search`、`memory_history`、`negatives`、`memory_propose({ op, evidence, ... })`、`dream_note({ questions?, followups? })`、`dream_finish({})`。
+- Main 可用 memory_deep_search、journal_read、journal_write 和经审批的 memory_save_result。移动端修改使用 POST，返回 HTTP 202、pending 与 journalId。
+- 日记工具有 `journal_read({ date? })` 和 `journal_write({ content, refs? })`。
+- 整理工具包括 `daylog_overview({ date?, from? })`、`daylog_turn({ ref })`、`daylog_result({ ref, part?, query? })`、`history_search`、`dream_exclude`、`dream_preview`、`memory_propose({ op, evidence, ... })`、`dream_note({ questions?, followups?, reflection? })`、`dream_finish({})`。
 
 ## 配置
 
-DSH 入口 ID 为 `pa-memory`。`dbPath`、`dayLogDir` 选位置，`dayLog.keepDays` 与 `maxMB` 控制留存。`autoRecall`、`recallKinds`、`limit`、`maxStaticEntities` 控制召回；`staging`、`feedback`、`mainSessionId`、`recentDialogueReaders` 控制读写范围。`dreamTimeoutMs` 限制整理时长，默认 30 分钟。嵌入、重排和模型由 `embedUrl`、`rerankUrl`、`chatProvider`、`chatUrl`、`chatModel` 等字段设定；未设 `embedUrl`、`rerankUrl` 时走百炼，需要 `BAILIAN_API_KEY`。凭证只从环境变量读（`BAILIAN_API_KEY`、`PA_CHAT_API_KEY` 或 `OPENAI_API_KEY`）。[完整启动映射](https://github.com/Tobi1chi/pa-mem/blob/main/packages/dsh/cordis.patch.yml)
+DSH 入口 ID 为 `pa-memory`。`dbPath`、`dayLogDir` 选位置，`dayLog.keepDays` 与 `maxMB` 控制留存。`autoRecall`、`parallelRecall`、`recallKinds`、`limit`、`maxStaticEntities` 控制召回；`mainSessionId` 控制读写范围。`dreamTimeoutMs` 限制整理时长，默认 30 分钟。可选的嵌入与重排分别用 `embedUrl` 和 `rerankUrl`，缺少向量服务时仍可词法检索。
 
 ## 数据与持久化
 
-`dbPath` 没有默认值，pa-app 设为 `run/data/pa-mem/mem.db`。SQLite 表分事实、实体、标签、FTS、向量、证据、便签、「别记」条目、整理运行与摘要、整理记录。作废通过有效期表达，不物理删除。原话落到 `dayLogDir`（pa-app 下为 `run/data/pa-mem/daylog/`）中按日期命名的 JSONL。默认只清理已处理且超过 365 天的日志，超过 200 MB 的容量上限时可连未处理日志一起清理。原话会发给配置的模型端点参与召回和整理，日志文件只留在本机。
+`dbPath` 没有默认值，pa-app 设为 `run/data/pa-mem/mem.db`。SQLite 表分事实、实体、标签、FTS、向量、证据、便签、「别记」条目、整理运行与摘要、整理记录。普通作废保留历史。遗忘事务会删除对应事实和证据，物理介质和日志仍可能有副本。原话落到 `dayLogDir`（pa-app 下为 `run/data/pa-mem/daylog/`）中按日期命名的 JSONL。默认只清理已处理且超过 365 天的日志，超过 200 MB 的容量上限时可连未处理日志一起清理。原话会发给配置的模型端点参与召回和整理，日志文件只留在本机。
 
 ## 测试
 
-`npm test`、`npm run typecheck`。core 测检索、降级、拒答、纠正和整理的证据闸门；dsh 包测自动召回、原始日志与保留、整理续读、超时与兜底；providers 测客户端和组合。基于数据集的指标由 [pa-mem-bench](pa-mem-bench.md) 验证。
+`npm test`、`npm run typecheck`。core 测检索、降级、拒答、纠正和整理的证据闸门；dsh 包测自动召回、原始日志与保留、整理续读、超时与未提交保护；providers 测客户端和组合。基于数据集的指标由 [pa-mem-bench](pa-mem-bench.md) 验证。
 
 ## 已知限制与计划
 
 近似实体可能误匹配，长尾信息可能漏召回。大日志的整理时间与成本还需验证。额外 provider 的路由是否统一到 DSH 仍待决定。向量或重排不可用时退到词法，召回效果依查询而异。[待办项](../../.arch/open_items.md#未关闭)
+
+### 忆灵记忆 v9
+
+共享 L0 经历和 L1 事实。L2/user 与 L2/self 独立修订，可共享 L1 证据。两份合计最多 100 条，不设下限。用 `pa mem read L2/self` 查看当前文档，`pa mem refs L1/编号 --reverse` 查看依赖。使用 `pa dream preview` 核对暂存版本与预算。旧库拒绝启动，部署与覆盖范围见[交付记录](../design/daily-memory-rollout.md)。

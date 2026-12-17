@@ -26,7 +26,6 @@ export function useDay(date: string | undefined): Day {
   const ticket = useRef(0)
   const writes = useRef(0)
   const currentDate = useRef(date)
-  currentDate.current = date
 
   const load = useCallback(async () => {
     const mine = ++ticket.current
@@ -46,6 +45,7 @@ export function useDay(date: string | undefined): Day {
   }, [])
 
   useEffect(() => {
+    currentDate.current = date
     setLoading(true)
     void load()
     const refresh = () => { void load() }

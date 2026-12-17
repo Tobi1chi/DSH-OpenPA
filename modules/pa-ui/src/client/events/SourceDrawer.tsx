@@ -26,7 +26,7 @@ export function SourceDrawer({ cardId, reference, agentName, zone, now, close }:
     return () => { abort.abort() }
   }, [cardId, reference])
   return <dialog ref={dialog} aria-label={heading} className={css.drawer} onCancel={close}
-    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    onPointerDown={event => { if (event.target === event.currentTarget) close() }}>
     <div className={css.drawerBody}>
       <header><h2>{heading}</h2><button type="button" className="pa-mini" aria-label={`关闭${heading}`} onClick={close}>×</button></header>
       {error && <p className="pa-error" role="alert">{error}</p>}

@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chatFacts, foldTags, PROACTIVE } from '../src/client/chat/filter.ts'
@@ -53,7 +54,7 @@ test('筛选按整轮归类，用批次来源识别主动提醒，用户来话�
     node(3, 'user', { time: 30, content: [{ text: '【事件 T-8】确认日期\n改到周五' }] }),
   ])
   assert.deepEqual(facts.tags, ['飞书', '网页', PROACTIVE, '邮件'])
-  assert.deepEqual([...facts.turns.get(1)!], ['飞书', PROACTIVE])
+  assert.deepEqual([...(facts.turns.get(1) ?? invariantFailure("Expected facts.turns.get"))], ['飞书', PROACTIVE])
   assert.deepEqual(facts.messageCauses.get(1), { text: '今晚到期', messageId: 'm-82' })
   assert.equal(facts.messageCauses.has(2), false)
   assert.deepEqual(facts.refs, ['T-8', 'T-7'])

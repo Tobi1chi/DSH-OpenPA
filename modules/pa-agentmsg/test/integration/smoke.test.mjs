@@ -255,7 +255,8 @@ test("real DSH request/reply, shutdown recovery, compaction and owner images", {
     return surface.find(text => text.includes("【没结束的事】") && text.includes("SMOKE_DIGEST"));
   }, "new context after dream.done", 40_000);
   assert.match(context, /SMOKE_TOPIC/);
-  assert.match(context, /【最近几轮】/);
+  assert.doesNotMatch(context, /【最近几轮】|SMOKE_OWNER_INTENT|SMOKE_OWNER_INTERRUPTED/);
+  assert.match(context, /【今天要注意】/);
   assert.equal(requests.length, before, "nightly compaction should not ask the model");
 
   assert.equal((await op("graceful")).ok, true);

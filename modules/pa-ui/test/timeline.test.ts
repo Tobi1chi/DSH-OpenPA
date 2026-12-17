@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cardStatus, clock, dayTitle, dueView, duration, headline, planDay, splitTodos, upcoming, whenText } from '../src/client/today/timeline.ts'
@@ -35,7 +36,7 @@ test('别的日子没有现在线；跨天与撞车标出来', () => {
   const plan = planDay([ev('a', '09:00', '10:00')], D, TZ, at('09:30', '2026-12-01'))
   assert.equal(plan.nowIndex, null)
   assert.equal(plan.next, null)
-  const cross = planDay([{ ...ev('x', '09:00'), start: '2026-11-29T22:00:00+08:00', end: '2026-12-01T02:00:00+08:00' }], D, TZ, at('12:00')).slots[0]!
+  const cross = (planDay([{ ...ev('x', '09:00'), start: '2026-11-29T22:00:00+08:00', end: '2026-12-01T02:00:00+08:00' }], D, TZ, at('12:00')).slots[0] ?? invariantFailure("Expected planDay"))
   assert.deepEqual([cross.fromBefore, cross.toAfter], [true, true])
   const clash = planDay([ev('a', '09:00', '10:00'), ev('b', '09:30', '10:30'), ev('c', '10:30', '11:00')], D, TZ, at('08:00'))
   assert.deepEqual(clash.slots.map(s => s.clash), [true, true, false])

@@ -1,3 +1,5 @@
+import { fail as invariantFailure } from "node:assert/strict";
+import { installCli } from "./cli.ts";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import Schema from "@deepseek-ai/schemastery";
@@ -24,8 +26,10 @@ declare module "@deepseek-ai/cordis" {
 }
 
 export const name = "pa-shell";
-export const inject = ["tools", "agents"];
+export const inject = ["tools", "agents", "llm"];
 export interface Config {
+  shellPath?: string;
+  toolMode?: string;
   dreamAt?: string;
   digestAt?: LiveValue<string>;
   digestEnabled?: LiveValue<boolean>;
@@ -39,29 +43,31 @@ const read = <T>(value: LiveValue<T> | undefined) =>
   typeof value === "object" && value !== null && "get" in value ? value.get() : value;
 
 export const Config = Schema.object({
+  shellPath: Schema.string(), toolMode: Schema.union(["legacy","cli"]).default("legacy"),
   dreamAt: Schema.string().default("00:10"), digestAt: Schema.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("08:00").volatile(),
   digestEnabled: Schema.boolean().default(true).volatile(),
   dreamModel: Schema.string().volatile(), dreamExtraTools: Schema.array(Schema.string()).default(dreamSourceTools),
   dreamTokenBudget: Schema.number().default(0), dreamMaxSteps: Schema.natural().default(80),
 });
 
-// 只给主 PA 和信息聚合用的工具，coding agent 看不到。浏览器助理自己限制。
-const paOnly = ["im_send", "voice_call", "send", "raise", "open_topic", "read_topic", "update_card", "watch", "browser", "coding", "calendar", "todo",
-  "memory_feedback", "mail_search", "mail_read", "mail_draft", "mail_send", ...dreamSourceTools];
+// 只给主 PA用的工具，coding agent 看不到。浏览器助理自己限制。
+const paOnly = ["memory_deep_search", "im_send", "voice_call", "send", "raise", "open_topic", "read_topic", "update_card", "watch", "browser", "coding", "calendar", "todo",
+  "memory_save_result", "mail_search", "mail_read", "mail_draft", "mail_send", ...dreamSourceTools];
 
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.inject(["settings"], child => {
     child.effect(() => child.settings.configure({ auto: false }, ctx.fiber));
   });
   installProviderStatus(ctx);
-  const own = (agent: Agent) => ["pa-main", "pa-info"].includes(String(agent.session.id));
+  const own = (agent: Agent) => agent.session.id==="pa-main";
   const isBrowser = (agent: Agent) => ctx.get("agentPresets")?.composedPreset(agent.ctx) === "browser";
   const pa = (agent: Agent) => own(agent) || isBrowser(agent);
-  ctx.on("agent/created", async function ({ agent }) {
+  ctx.on("agent/created", async ({ agent }) => {
     if (String(agent.session.id) === "pa-main" && process.platform !== "win32" && !agent.ctx.tools.get("bash", agent)) {
       await agent.ctx.plugin(bashTool);
     }
     if (pa(agent) || ctx.get("agentPresets")?.composedPreset(agent.ctx) === "dream") return undefined;
+    if (ctx.get("paFork")?.info(agent)) return;
     const bus = ctx.get("paAgentmsg") as { isVoiceBranch?(agent: Agent): boolean } | undefined;
     if (bus?.isVoiceBranch?.(agent)) return undefined;
     const deny = [...paOnly, "pa_read"].filter(tool => ctx.tools.get(tool));
@@ -69,18 +75,19 @@ export function apply(ctx: Context, config: Config = {}): void {
     return undefined;
   });
 
-  // 主 PA、信息聚合和它们的子助理每轮开头知道现在几点
+  installCli(ctx, config);
+
+  // 主 PA 和子助理每轮开头知道现在几点
   const clock = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "full", timeStyle: "short" });
   ctx.on("agent/pre-step", async ({ agent, step }, next) => {
     const decision = await next();
     if (step !== 1 || decision.kind !== "enter" || !decision.messages.length || !pa(agent)) return decision;
-    const main = String(agent.session.id) === "pa-main" && ctx.tools.get("im_send");
-    const text = `现在是北京时间 ${clock.format(Date.now())}${main ? "。给用户的话用 im_send 发，正文用户看不到" : ""}`;
+    const text = `现在是北京时间 ${clock.format(Date.now())}`;
     return { ...decision, messages: [...decision.messages, createUserMessage({ content: [{ type: "text", text: `<system-reminder>${text}</system-reminder>` }],
       source: { kind: "time-context", form: "snapshot", sections: [{ name: "time-context", text }] } as never })] };
   });
 
-  const data = process.env.PA_DATA_DIR!;
+  const data = process.env.PA_DATA_DIR ?? invariantFailure("Expected process.env.PA_DATA_DIR");
   const shutdown = new AbortController();
   const drive = () => dreamDriver(ctx, {
     model: read(config.dreamModel) ?? "", extraTools: config.dreamExtraTools ?? dreamSourceTools, tokenBudget: config.dreamTokenBudget ?? 0,
@@ -93,10 +100,19 @@ export function apply(ctx: Context, config: Config = {}): void {
       const bus = ctx.get("paAgentmsg");
       const night = ctx.get("paMemoryDream");
       if (!bus || !night) return unavailable;
+      if (!config.dreamExtraTools?.includes("journal_read") || !ctx.tools.get("journal_read")) {
+        ctx.logger.warn("Dream 未授权 journal_read，保留未处理的日记和主会话");
+        return unavailable;
+      }
+      if (!ctx.get("paFork") || !ctx.get("paCli")?.restricted) {
+        ctx.logger.warn("Dream 不可用，缺少受限 Fork 环境，保留整理进度");
+        return unavailable;
+      }
       const pending = (async (): Promise<JobResult> => {
         const result = await night.run(date, drive());
         if (shutdown.signal.aborted) return unavailable;
         const ok = await publishDream(bus, date, result);
+        if (ok && result.status === "done") night.published(date);
         const event = ok ? `dream.${result.status}` : undefined;
         return { status: ok ? result.status : "failed", ok, event,
           ...(result.status === "done" ? { newFacts: result.note.added.map(f => ({ id: f.factId, text: f.text })) } : {}) };
@@ -107,10 +123,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     { name: "digest", at: () => read(config.digestEnabled) === false ? undefined : read(config.digestAt) ?? "08:00", run: async (date: string) => {
       const bus = ctx.get("paAgentmsg");
       if (!bus) return unavailable;
-      await dreaming;
+
       if (shutdown.signal.aborted) return unavailable;
-      const r = await bus.publish({ id: `info-digest:${date}`, kind: "digest.morning", source: "pa-shell", occurredAt: new Date().toISOString(),
-        asked: false, summary: `请发 ${date} 的晨报，先向 info 取待看，收到答复后再发。`, refs: [], trust: "system" });
+      const r = await bus.publish({ id: `main-digest:${date}`, kind: "digest.morning", source: "pa-shell", occurredAt: new Date().toISOString(),
+        asked: false, summary: `请发 ${date} 的晨报，用 morning_brief 查待看和可用备稿，复核日程和已解决项目后发一次，明确指定 morning 和覆盖的 items。`, refs: [], trust: "system" });
       const ok = r.accepted || r.duplicate;
       return { status: ok ? "done" : "failed", ok, event: ok ? "digest.morning" : undefined };
     } },
@@ -137,6 +153,17 @@ export function apply(ctx: Context, config: Config = {}): void {
     };
   };
   const stopLogins = serveLogins(data, loginHost);
+  async function restoreDeliveries() {
+    await ctx.get("loader")?.await();
+    if (shutdown.signal.aborted) return;
+    const bus = ctx.get("paAgentmsg"), night = ctx.get("paMemoryDream");
+    if (!bus || !night) return;
+    for (const note of night.pending()) {
+      if (shutdown.signal.aborted) break;
+      if (await publishDream(bus,note.date,{status:"done",note})) night.published(note.date);
+    }
+  }
+  void restoreDeliveries().catch(() => ctx.logger.warn("未完成的夜间事件将在下次启动时重试"));
   const timer = setInterval(() => void tick(), 30_000).unref();
   ctx.effect(() => () => { clearInterval(timer); stopRequests(); stopLogins(); shutdown.abort(); }, "pa-shell daily");
 }

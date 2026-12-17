@@ -20,7 +20,8 @@ function mockWebSocket(t: TestContext) {
     constructor(url: string) { super(); this.url = url; }
     close() {}
   }
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "WebSocket")!;
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "WebSocket");
+  assert.ok(descriptor != null);
   Object.defineProperty(globalThis, "WebSocket", { ...descriptor, value: Socket });
   t.after(() => Object.defineProperty(globalThis, "WebSocket", descriptor));
 }
@@ -229,12 +230,14 @@ test("each CDP dialog is answered once, including successive dialogs with the sa
   const reply = Promise.withResolvers<void>();
   const send = t.mock.method(page, "call", () => reply.promise);
   emit("Opening");
-  const first = page.dialog!;
+  const first = page.dialog;
+  assert.ok(first != null);
   const answer = page.answerDialog(first, true, " 中文 ");
   assert.equal(await page.answerDialog(first, true), false);
   emit("Closed");
   emit("Opening");
-  const second = page.dialog!;
+  const second = page.dialog;
+  assert.ok(second != null);
   reply.resolve();
   assert.equal(await answer, true);
   assert.equal(page.dialog, second);
@@ -245,7 +248,7 @@ test("each CDP dialog is answered once, including successive dialogs with the sa
     ["Page.handleJavaScriptDialog", { accept: false, promptText: undefined }],
   ]);
   emit("Opening");
-  const third = page.dialog!;
+  const third = page.dialog;
   send.mock.mockImplementation(async () => { throw new Error("CDP 操作超时。"); });
   await assert.rejects(page.answerDialog(third, true), /超时/);
   assert.equal(await page.answerDialog(third, false), false);

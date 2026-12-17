@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { launchVoice, readVoice, updateVoiceHotword, type VoiceSnapshot } from '../api.ts'
 import css from './settings.module.css'
 
@@ -11,16 +11,16 @@ export function VoiceSection() {
   const [opening, setOpening] = useState(false)
   const [hint, setHint] = useState('')
 
-  const refresh = () => {
+  const refresh = useCallback(() => {
     setLoading(true)
     setError('')
     void readVoice().then(
       (data) => { setSnapshot(data); setLoading(false) },
       (reason: unknown) => { setError(reason instanceof Error ? reason.message : String(reason)); setLoading(false) },
     )
-  }
+  }, [])
 
-  useEffect(() => { refresh() }, [])
+  useEffect(() => { refresh() }, [refresh])
 
   async function openVoice() {
     const tab = window.open('about:blank', '_blank')

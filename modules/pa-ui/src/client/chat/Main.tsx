@@ -56,7 +56,7 @@ export function Main({ sessionId, controller, usePa, useSession, useConversation
       <header className={css.header}>
         <Avatar identity={identity} slot={status} />
         <h1 className={css.title}>{identity.agentName}</h1>
-        <span className={css.statusChip} data-status={status} role="status"><i />{agentStateLabel(phase, status)}</span>
+        <output className={css.statusChip} data-status={status}><i />{agentStateLabel(phase, status)}</output>
         <div className={css.headerMeta}>
           {facts.lastTime !== undefined && <time className="pa-meta">{clock(facts.lastTime, timeZone)}</time>}
           {facts.lastChannel && <span className="pa-meta">{facts.lastChannel}</span>}
@@ -110,13 +110,13 @@ export function Main({ sessionId, controller, usePa, useSession, useConversation
 function Filters({ tags, selected, select }: { tags: readonly string[]; selected: string | undefined; select(tag?: string): void }) {
   const [expanded, setExpanded] = useState(false)
   const pick = (tag?: string) => { select(tag); setExpanded(false) }
-  return <div className={css.filters} role="group" aria-label="只看">
+  return <fieldset className={css.filters} aria-label="只看">
     <button className="pa-mini" type="button" aria-pressed={selected === undefined} onClick={() => { pick() }}>全部</button>
     {foldTags(tags, selected, expanded).map(tag => <button className="pa-mini" type="button" key={tag}
       aria-pressed={tag === selected} onClick={() => { pick(tag) }}>{tag}</button>)}
     {tags.length > 3 && <button className="pa-mini" type="button" aria-expanded={expanded} aria-label={expanded ? '收起筛选' : '更多筛选'}
       onClick={() => { setExpanded(value => !value) }}>{expanded ? '收起' : '…'}</button>}
-  </div>
+  </fieldset>
 }
 
 type ChatBodyProps = Pick<PropsRuntime<'conversation.session'>, 'sessionId' | 'useSessions' | 'useSession'> & PropsRenderSlots<'conversation.session'>

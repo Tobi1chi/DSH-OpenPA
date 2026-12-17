@@ -1,8 +1,13 @@
+import {chmodSync,existsSync} from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-export function openStore(path: string) {
+export function openStore(path: string,backup=false) {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON");
+  if(backup&&path!==":memory:"&&!existsSync(path+".pre-watch")&&db.prepare("SELECT 1 FROM sqlite_schema WHERE name='topics'").get()&&!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='strategies'").get()){
+    db.prepare("VACUUM INTO ?").run(path+".pre-watch");
+    chmodSync(path+".pre-watch",0o600);
+  }
   function tx<T>(fn: () => T): T {
     db.exec("BEGIN IMMEDIATE");
     try {

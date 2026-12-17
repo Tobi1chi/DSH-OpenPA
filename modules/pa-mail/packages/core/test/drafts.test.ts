@@ -341,7 +341,8 @@ test("草稿锁占用时立即报告已发送、已在 App 发送、草稿已丢
   const s = f.create({ mode: "client" });
   const observer = f.create({ mode: "client" });
   const d = await s.draft(createInput);
-  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite")!;
+  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite");
+  assert.ok(lock != null);
   const db = new DatabaseSync(join(f.dir, "mail.sqlite"));
   try {
     for (const [state, reason] of [["sent", "already-sent"], ["sent-elsewhere", "sent-elsewhere"], ["gone", "gone"], ["sending", "sending"]]) {
@@ -362,7 +363,8 @@ test("其他草稿状态遇锁时，核对、发送和改写均等锁释放", as
   const s = f.create({ mode: "client" });
   for (const operation of ["prepare", "draft", "send"] as const) {
     const d = await s.draft({ ...createInput, subject: operation });
-    const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite")!;
+    const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite");
+    assert.ok(lock != null);
     const execute = () => {
       if (operation === "prepare") return s.prepareSend(d.draftId);
       if (operation === "draft") return s.draft({ draftId: d.draftId, body: "释放后改写" });
@@ -385,7 +387,8 @@ test("停止服务会中止正在等待草稿锁的操作", async t => {
   const f = await setup(t);
   const s = f.create({ mode: "client" });
   const d = await s.draft(createInput);
-  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite")!;
+  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite");
+  assert.ok(lock != null);
   try {
     const pending = assert.rejects(s.prepareSend(d.draftId), /邮件服务已停止/);
     await delay(65);
@@ -398,7 +401,8 @@ test("草稿锁持续占用时，核对最多等 15 秒", async t => {
   const f = await setup(t);
   const s = f.create({ mode: "client" });
   const d = await s.draft(createInput);
-  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite")!;
+  const lock = tryLease(join(f.dir, "draft-locks"), d.draftId.slice(6) + ".sqlite");
+  assert.ok(lock != null);
   const actual = performance.now.bind(performance);
   let elapsed = 0;
   const clock = t.mock.method(performance, "now", () => actual() + elapsed);

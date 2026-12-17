@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import type { DetectorContext, Finding, LlmReviewerPort } from "@pa-policy/core";
 import { decisionsUsage, emptyUsage, type DecisionsUsage } from "./usage.ts";
 
@@ -119,7 +120,7 @@ export function createOpenAiDecisionsReviewer(options: DecisionsReviewerOptions)
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let response: Response | undefined;
     try {
-      response = await fetcher(endpoint!, {
+      response = await fetcher((endpoint ?? invariantFailure("Expected endpoint")), {
         method: "POST",
         headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
         body,
@@ -229,7 +230,7 @@ export function createOpenAiDecisionsReviewer(options: DecisionsReviewerOptions)
       }
     }
 
-    findings.sort((a, b) => b.score! - a.score!);
+    findings.sort((a, b) => (b.score ?? invariantFailure("Expected b.score")) - (a.score ?? invariantFailure("Expected a.score")));
     const issueCounts = new Map<string, number>();
     for (const { kind } of issues) issueCounts.set(kind, (issueCounts.get(kind) ?? 0) + 1);
     for (const [kind, count] of issueCounts) findings.push({ kind, count });

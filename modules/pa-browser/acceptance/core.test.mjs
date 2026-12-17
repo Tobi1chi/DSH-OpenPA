@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-const { payCheck, pageState } = await import(process.env.PA_BROWSER_SRC + '/packages/core/src/index.ts');
+const root = process.env.PA_BROWSER_SRC ?? new URL('..', import.meta.url).href;
+const { payCheck, pageState } = await import(root + '/packages/core/src/index.ts');
 const u = 'https://shop.example.com/x';
 const stop = [['立即支付'], ['去支付 ¥99'], ['确认付款'], ['付款'], ['去付款(3)'], ['支付 128.00 元'], ['开通会员'], ['立即开通 ¥25/月'], ['续费'], ['立即续费'], ['打赏'], ['赞赏作者'], ['充值'], ['确认转账'], ['转账给老王'], ['免密支付'], ['一键下单'], ['先用后付下单'], ['同意并开启自动续费'], ['Pay now'], ['Pay $12.00'], ['Confirm and pay'], ['Send money'], ['投币并支付'],
   ['确定', 'button', '确认使用余额支付 99.00 元？'], ['同意', 'button', '同意后将开启自动续费 ¥25/月，可随时取消'], ['确认', 'button', '将从招商银行(1234)扣款 ¥188，确认支付？'], ['提交订单', 'button', '您已开通免密支付，提交后将自动扣款 ¥66'], ['立即购买', 'button', '先用后付 · 0元下单 确认收货后自动扣款'], ['继续', 'button', '开通会员 25 元/月，自动续费'], ['OK', 'button', 'Your card will be charged $20'], ['Place order', 'button', '1-Click: your default card will be charged']];
@@ -11,6 +12,6 @@ for (const url of ['https://www.alipay.com/', 'https://help.alipay.com/lab/help_
 const st = [['ok', { url: 'https://a.com/', title: '首页', text: '登录 注册 今日推荐 ' + '内容'.repeat(300) }], ['login', { url: 'https://a.com/login?next=/o', title: '登录', text: '用户名 密码 登录', hasPassword: true }], ['login', { url: 'https://passport.a.com/qr', title: '扫码登录', text: '打开手机 App 扫码登录' }], ['login', { url: 'https://a.com/orders', title: '请先登录', text: '登录后查看订单 去登录' }], ['captcha', { url: 'https://a.com/s', title: '安全验证', text: '请完成安全验证 向右拖动滑块填充拼图' }], ['captcha', { url: 'https://a.com', title: 'Just a moment...', text: 'Verify you are human' }], ['refused', { url: 'https://a.com', title: '403 Forbidden', text: '您的访问被拒绝' }], ['ok', { url: 'https://a.com/blog/captcha', title: '滑块验证码的原理', text: '本文介绍滑块验证码的原理。' + '正文'.repeat(400) }], ['ok', { url: 'https://a.com/settings/security', title: '账户安全', text: '修改密码 登录设备管理 ' + '说明'.repeat(60) }], ['ok', { url: 'https://a.com/post/1', title: '403 错误怎么办', text: '很多人遇到访问被拒绝…' + '正文'.repeat(400) }]];
 for (const [want, a] of st) test(`页面 ${want}：${a.title}`, () => assert.equal(pageState(a), want));
 
-const { refuse, accept } = await import('./url.mjs'); const { webUrl } = await import(process.env.PA_BROWSER_SRC + '/packages/core/src/policy.ts');
+const { refuse, accept } = await import('./url.mjs'); const { webUrl } = await import(root + '/packages/core/src/policy.ts');
 for (const x of refuse) test('不开 ' + JSON.stringify(x), () => { const r = webUrl(x); assert.ok(!r, String(r)); });
 for (const [x, y] of accept) test('开 ' + JSON.stringify(x), () => assert.equal(new URL(webUrl(x)).href, y));

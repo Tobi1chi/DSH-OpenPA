@@ -93,7 +93,7 @@ export function installOwnerSections(ctx: Context, owner: string, providersUrl: 
           <i />{provider.label}<span className="pa-meta">{provider.kind}</span>
         </span>)}
       </SettingRow>
-      {!loading && !catalog && <p className="pa-error" role="status">模型目录暂不可用</p>}
+      {!loading && !catalog && <output className="pa-error">模型目录暂不可用</output>}
     </section>
   }
 

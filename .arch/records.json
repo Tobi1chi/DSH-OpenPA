@@ -847,6 +847,70 @@
         "GT-41"
       ],
       "detail": ""
+    },
+    {
+      "id": "GT-66",
+      "scope": [
+        "pa_remote",
+        "pa_sense",
+        "pa_agentmsg",
+        "mobile_app"
+      ],
+      "text": "PA-Mobile 是交互终端、感知执行节点和设备网关。一期 Android 原生模块支持 PA 编写和管理持久化 JS，允许授权联网及专属空间内的文件、目录和 SQLite。",
+      "constraint": "watch 统一事件、定时与动作，原有提醒兼容。手机本地执行、上报状态和唤醒分开。复用 pa-remote 配对通道，pa-sense 为心跳提供带时间的状态与摘要，实体推断注明来源。",
+      "source": "docs/design/mobile-edge.md",
+      "date": "2026-12-13",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-67",
+      "scope": [
+        "pa_journal",
+        "agent_main",
+        "pa_memory",
+        "agent_dream",
+        "pa_agentmsg"
+      ],
+      "text": "主 PA 与 Dreaming 共享同一身份，均可读写自己的当日日记。其他子会话对 pa-mem 保持只读。",
+      "constraint": "在 pa-mem 的 SQLite 库里单列 journal_entries，按日期读取、按条追加。staging_notes 仍只接收主会话中的用户原话。memory_feedback 仅供主 PA 即时纠正。Dreaming 对长期事实的写入仍须通过 memory_propose 和原始证据检查，日记里的推测不能直接成为用户事实。",
+      "source": ".arch/journal.md#当日日记",
+      "date": "2026-12-14",
+      "supersedes": [
+        "GT-48"
+      ],
+      "detail": ""
+    },
+    {
+      "id": "GT-68",
+      "scope": [
+        "pa_journal",
+        "pa_agentmsg",
+        "agent_main"
+      ],
+      "text": "主 PA 随时可写日记，空闲心跳提供回顾机会。没有值得记录的变化时允许静默。",
+      "constraint": "在后续模型回放中整轮移出正常结束的纯静默心跳或仅成功读写日记的心跳，保留原始日志。混入用户或订阅事件、有其他动作、失败或待取结果时保留上下文。保持稳定前缀、感知摘要、记忆检索和正常心跳频率。",
+      "source": ".arch/journal.md#心跳与活跃上下文",
+      "date": "2026-12-14",
+      "supersedes": [],
+      "detail": ""
+    },
+    {
+      "id": "GT-69",
+      "scope": [
+        "pa_journal",
+        "pa_memory",
+        "agent_dream",
+        "pa_shell",
+        "pa_agentmsg",
+        "agent_main"
+      ],
+      "text": "夜间回顾延续 PA 自己的思考，次日结合新观测重新判断。",
+      "constraint": "Dreaming 对照日记、原始日志和前次回顾，在 DreamNote.reflection 中按需记录第一人称思考。沿用 dream.done，在主会话重建时单列「昨天的思考」。兼容缺少该字段的记录。回顾不产生用户事实、授权或提醒，跟进仍走 dream.followups。无需新增 Agent 或定时任务。",
+      "source": ".arch/journal.md#跨天回顾",
+      "date": "2026-12-14",
+      "supersedes": [],
+      "detail": ""
     }
   ],
   "graveyard": [
@@ -1257,6 +1321,37 @@
       "resolution": "用户 2026-12-02 把开发全部交给代理，按建议默认：新建独立仓库 ~/Workspace/AI/pa-sense（core + dsh + conformance + 首批邮件、日程连接器），以后外部来源的连接器放各自仓库",
       "created": "2026-12-02",
       "resolved_at": "2026-12-02"
+    },
+    {
+      "id": "OI-23",
+      "scope": [
+        "pa_journal",
+        "pa_agentmsg",
+        "pa_memory"
+      ],
+      "question": "日记接入后，连续静默与纯日记心跳能否避免活跃上下文逐轮增长并保留缓存前缀？用相同输入对照，核对跨轮异步查询、混入用户消息、进程重启、写入失败和次日恢复，确认无重复动作且推测不进入事实库。见 .arch/journal.md#实现顺序与验收。",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "resolved",
+      "resolution": "2026-12-15 使用隔离 DSH 和 SQLite 验证了连续 10 轮静默及纯日记的实际请求形状、重启回放、异步命令、写入失败和主会话回顾。稳定前缀与缓存键未变。线上缓存读量另行观测。",
+      "created": "2026-12-14",
+      "resolved_at": "2026-12-15"
+    },
+    {
+      "id": "OI-24",
+      "scope": [
+        "pa_journal",
+        "pa_agentmsg"
+      ],
+      "question": "上线后，以相同模型和相近输入对照静默心跳、纯日记轮次的上下文长度与真实缓存读取比例，观察完整夜间重建和跨天回顾。",
+      "kind": "research",
+      "owner": "agent",
+      "blocking": false,
+      "status": "open",
+      "resolution": "",
+      "created": "2026-12-15",
+      "resolved_at": ""
     }
   ],
   "legacy": []

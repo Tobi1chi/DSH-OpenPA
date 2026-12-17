@@ -168,7 +168,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         };
       }
     }
-    if (policy.taint === "ask-bash-network" && state?.tainted && exec.name === "bash"
+    if (policy.taint === "ask-bash-network" && state?.tainted && (exec.name === "bash" || exec.name === "shell")
       && typeof args?.command === "string" && bashNetwork.test(args.command)) {
       const downstream = await next();
       if (downstream.kind !== "allow") return downstream;

@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 const labels: Record<string, string> = {
   link: "链接", button: "按钮", clickable: "可点", editable: "输入框", textbox: "输入框", searchbox: "输入框", date: "输入框",
   dropzone: "上传", combobox: "下拉框", listbox: "列表框", checkbox: "复选框",
@@ -78,8 +79,8 @@ export function parseSnapshot(snapshot: string, elements: ElementInfo[] = []): R
     }
     const status = ref || role === "date" ? statusOf(attributes) : "";
     const node: AX = { level: indent.length, row: { role, text: clean(text), ref, value: tail?.[1], status }, children: [] };
-    while (parents.at(-1)!.level >= node.level) parents.pop();
-    parents.at(-1)!.children.push(node);
+    while ((parents.at(-1) ?? invariantFailure("Expected parents.at")).level >= node.level) parents.pop();
+    (parents.at(-1) ?? invariantFailure("Expected parents.at")).children.push(node);
     parents.push(node);
   }
 

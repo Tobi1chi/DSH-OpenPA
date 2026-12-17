@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ComponentType } from 'react'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { BoardWidget, BoardWidgetProps } from './contract.ts'
 
 const SLOT = 'pa.board.widget' as const
@@ -21,9 +21,14 @@ export function widgetCatalog(slots: Context['slots']) {
     const widget = (component as Partial<Registration>).widget
     return widget ? [widget] : []
   })
+  let cached: { version: ReturnType<typeof version>; widgets: BoardWidget[] } | undefined
+  function snapshot() {
+    const current = version()
+    if (!cached || cached.version !== current) cached = { version: current, widgets: read() }
+    return cached.widgets
+  }
   return function useWidgets(): readonly BoardWidget[] {
-    const revision = useSyncExternalStore(subscribe, version)
-    return useMemo(read, [revision])
+    return useSyncExternalStore(subscribe, snapshot)
   }
 }
 

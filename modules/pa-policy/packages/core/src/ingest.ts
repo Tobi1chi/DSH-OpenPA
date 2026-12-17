@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { AuditLog, contentHash } from "./audit.ts";
 import { combineFindings } from "./combine.ts";
 import { resolvePolicy, type PolicyConfig } from "./config.ts";
@@ -100,7 +101,7 @@ export function createIngestGate(config: PolicyConfig & { auditDir: string }, op
     }
 
     const { findings, flagged } = combineFindings(localFindings, reviewed, policy);
-    const score = flagged.reduce((max, finding) => Math.max(max, finding.score!), 0);
+    const score = flagged.reduce((max, finding) => Math.max(max, (finding.score ?? invariantFailure("Expected finding.score"))), 0);
     let verdict: Verdict = sanitize || detect || wrap ? "clean" : "bypassed";
     const quarantine = flagged.length > 0 && policy.onFlag === "quarantine" && score >= policy.quarantineScore;
     if (quarantine) {

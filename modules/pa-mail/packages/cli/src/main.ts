@@ -33,7 +33,7 @@ draft 可用 --reply-to mail:编号、--reply-all、--account、--subject 和 --
 --to、--cc、--bcc 可重复。正文用 --body 或 --body-stdin，改写用 --draft draft:编号。
 send 需要在终端输入「发送」。使用 --resend-unknown 时需要再次确认。`;
 
-const write = (message: string) => process.stdout.write(message.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "") + "\n");
+const write = (message: string) => process.stdout.write(message.replace(/[\p{Cc}--[\t\n]]/gv, "") + "\n");
 const asJson = (value: unknown) => process.stdout.write(JSON.stringify(value, null, 2) + "\n");
 
 async function ask(label: string, fallback?: string): Promise<string> {

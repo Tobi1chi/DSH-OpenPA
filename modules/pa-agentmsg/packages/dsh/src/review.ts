@@ -1,4 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
+import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { AgentmsgError, type Core } from "@pa-agentmsg/core";
 
@@ -42,5 +43,40 @@ export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" |
       if (!goal.trim()) return "写一句这个话题要办什么。";
       return attempt(() => `${core.tidyCard(topic, { goal }).id} 的目标已改。`);
     },
+  }));
+}
+
+export function mountBrief(scope:Context,core:Core,main:string,date?:string,allowed?:(a:Agent)=>boolean,
+  updates?:(agent:Agent)=>Promise<unknown>){
+  scope.tools.register(defineTool({
+    ...(date?{
+      name:"dream_brief",
+    }:{
+      name:"morning_brief",
+    }),description:date?"空参数查看待看。提供 body、items（待看编号数组）保存备稿。":"查看待看与晨报草稿。单独传 updates=true 查跨来源线索，不生成或发送晨报。",
+    parameters:{body:string,items:{type:"array",items:string},
+      ...updates?{updates:{type:"boolean" as const,description:"用户邀请回顾新进展时查过去一天的同主题索引。正文按需回读。"}}:{}},output,
+    async execute({body,items,updates:links},{agent}){
+      if(allowed&&(!agent||!allowed(agent)))throw Error("未授权");
+      if (links) {
+        if (!agent || !updates || body !== undefined || items !== undefined) throw Error("单独使用 updates，限主会话");
+        return `相关外部资料索引，仅供核对。\n${JSON.stringify(await updates(agent)).replaceAll("<","\\u003c")}`;
+      }
+      return JSON.stringify(core.brief(date??"9999-12-31",date?body:undefined,items));
+    }
+  }),allowed?{when:({agent})=>allowed(agent)}:undefined);
+  if(date)scope.tools.register(defineTool({
+    name:"dream_topic",description:"浏览共享主题和修订。archive 填本页消息 ID，选存有长期价值的协作证据。",parameters:{topic:string,after:{type:"integer"},archive:string},output,
+    async execute({topic,after,archive}){
+      const result=core.forum.execute(main,{op:topic?"read":"ls",topic,after:after??0},true);
+      if(archive){
+        const m=(result as {updates?:{id:string;from:string;body:string;createdAt:number}[]}).updates?.find(x=>x.id===archive);
+        if(!m)throw Error("消息不可用");
+        const observe=scope.get("paExperience" as never) as ((data:object)=>unknown)|undefined;
+        if(!observe)throw Error("记忆服务未加载");
+        return JSON.stringify(observe({source:"discussion",event:topic+"/"+m.id,at:new Date(m.createdAt).toISOString(),author:m.from,trust:"system",text:"协作意见 "+topic+"/"+m.id+" "+m.from+" "+m.body.slice(0,800)})??"来源已排除");
+      }
+      return JSON.stringify(result);
+    }
   }));
 }

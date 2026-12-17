@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -93,7 +94,8 @@ export function createBrowser(o: BrowserOptions): Browser {
   let connecting: Promise<void> | undefined;
   async function ready(): Promise<void> {
     if (display === undefined || front && !front.closed) return;
-    await (connecting ??= holdFront(display, o.onLog).then(next => { front = next; if (front) front.held = controls.state().paused || waiting.size > 0; }).finally(() => { connecting = undefined; }));
+    connecting ??= holdFront(display, o.onLog).then(next => { front = next; if (front) front.held = controls.state().paused || waiting.size > 0; }).finally(() => { connecting = undefined; });
+    await connecting;
   }
   /** Put the window in front of the user, and keep it there until the task goes on. */
   async function bringForward(cdp: CDP, id: string, page: Target): Promise<void> {
@@ -242,7 +244,7 @@ export function createBrowser(o: BrowserOptions): Browser {
     async function mutate<T>(page: Target, ...args: string[]): Promise<T | undefined> {
       const stop = new AbortController();
       let opened = false;
-      const grace = once(dialogPages.get(page.targetId)!, "dialog", { signal: stop.signal }).then(() => {
+      const grace = once((dialogPages.get(page.targetId) ?? invariantFailure("Expected dialogPages.get")), "dialog", { signal: stop.signal }).then(() => {
         opened = true;
         return delay<undefined>(500, undefined, { signal: stop.signal });
       });
@@ -276,7 +278,7 @@ export function createBrowser(o: BrowserOptions): Browser {
       return word ? `这一步要先问用户，没有点。控件“${text}”含“${word}”。${viewUrl}` : "";
     }
 
-    async function bind(cdp: CDP, targetId: string): Promise<void> {
+    async function bind(targetId: string): Promise<void> {
       if (!dialogPages.has(targetId)) {
         // Chrome delivers dialog events only to Page clients that were already listening.
         const page = new CDP(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
@@ -301,7 +303,7 @@ export function createBrowser(o: BrowserOptions): Browser {
     async function newTarget(cdp: CDP): Promise<Target> {
       const { targetId } = await cdp.call<{ targetId: string }>("Target.createTarget", { url: "about:blank", newWindow: true });
       mapping.windows.push({ id: targetId });
-      await bind(cdp, targetId);
+      await bind(targetId);
       return { targetId, url: "about:blank", title: "", type: "page" };
     }
 
@@ -311,9 +313,10 @@ export function createBrowser(o: BrowserOptions): Browser {
       while (active && !pages.some(p => p.targetId === active)) active = mapping.windows.find(w => w.id === active)?.opener;
       active ??= mapping.windows.find(w => pages.some(p => p.targetId === w.id))?.id;
       let switched = false;
-      let next: Target | undefined;
-      while ((next = pages.find(page => page.openerId && mapping.windows.some(w => w.id === page.openerId) &&
-          !mapping.windows.some(w => w.id === page.targetId)))) {
+      while (true) {
+        const next = pages.find(page => page.openerId && mapping.windows.some(w => w.id === page.openerId) &&
+          !mapping.windows.some(w => w.id === page.targetId));
+        if (!next) break;
         mapping.windows.push({ id: next.targetId, opener: next.openerId });
         active = next.targetId;
         switched = true;
@@ -331,7 +334,7 @@ export function createBrowser(o: BrowserOptions): Browser {
         return newTarget(cdp);
       }
       if (active !== old) {
-        await bind(cdp, current.targetId);
+        await bind(current.targetId);
         notes.push(switched ? `已切到新窗口 ${pageLine(current)}。` : "原窗口已关闭，已切回之前的窗口。");
       } else if (before !== mapping.windows.length) save();
       return current;
@@ -352,12 +355,12 @@ export function createBrowser(o: BrowserOptions): Browser {
         const notes: string[] = [];
         const old = mapping.current;
         const page = await refresh(cdp, notes);
-        if (old === page.targetId) await bind(cdp, page.targetId);
+        if (old === page.targetId) await bind(page.targetId);
         return await operation(cdp, page, notes, !old || notes.includes(pageGone), lease);
       } finally {
         lease.leave();
         cdp?.close();
-        const remaining = active.get(id)! - 1;
+        const remaining = (active.get(id) ?? invariantFailure("Expected active.get")) - 1;
         if (remaining) active.set(id, remaining);
         else { active.delete(id); stepsBySession.delete(id); }
         if (mappings.get(id) === mapping) {
@@ -544,16 +547,20 @@ export function createBrowser(o: BrowserOptions): Browser {
 
     return {
       forgetPages() { heard.clear(); bound = undefined; },
-      open: ({ url, newWindow }, signal) => (url = webUrl(url) ?? "") ? text(async (cdp, page, notes, created) => {
-        if (newWindow && !created) page = await newTarget(cdp);
-        const opened = await ab<Target>("open", "--", url);
-        heard.delete(page.targetId);
-        page = { ...page, ...opened };
-        await observeDialog(page, notes);
-        const current = await refresh(cdp, notes);
-        if (current.targetId === page.targetId && !current.title && page.title) Object.assign(current, page);
-        return joinLines(await observeDialog(current, notes) ? "" : (await snapshot(current)).state, pageLine(current), ...notes);
-      }, signal) : Promise.resolve("只能打开 http 或 https 网页。"),
+      open: ({ url: input, newWindow }, signal) => {
+        const url = webUrl(input);
+        if (!url) return Promise.resolve("只能打开 http 或 https 网页。");
+        return text(async (cdp, page, notes, created) => {
+          if (newWindow && !created) page = await newTarget(cdp);
+          const opened = await ab<Target>("open", "--", url);
+          heard.delete(page.targetId);
+          page = { ...page, ...opened };
+          await observeDialog(page, notes);
+          const current = await refresh(cdp, notes);
+          if (current.targetId === page.targetId && !current.title && page.title) Object.assign(current, page);
+          return joinLines(await observeDialog(current, notes) ? "" : (await snapshot(current)).state, pageLine(current), ...notes);
+        }, signal);
+      },
       read: (args, signal) => text(async (_cdp, page, notes) => {
         if (await observeDialog(page, notes)) return joinLines(pageLine(page), ...notes);
         const { rows, state } = await snapshot(page);
@@ -670,7 +677,7 @@ export function createBrowser(o: BrowserOptions): Browser {
         }
         const selected = mapping.windows.find(w => w.id === (targetId ?? page.targetId));
         if (!selected) return "找不到这个窗口，请先 browser_window list。";
-        if (action === "switch") await bind(cdp, selected.id);
+        if (action === "switch") await bind(selected.id);
         else {
           await cdp.call("Target.closeTarget", { targetId: selected.id });
           heard.delete(selected.id);

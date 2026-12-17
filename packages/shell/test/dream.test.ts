@@ -4,18 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Context } from "@deepseek-ai/cordis";
-import AgentRegistry from "@deepseek-ai/dsh-agent";
-import AgentLoop from "@deepseek-ai/dsh-agent-loop";
-import LlmRuntime, { LlmAdapter, ToolCallId, type StreamChunk } from "@deepseek-ai/dsh-llm";
-import SessionStore from "@deepseek-ai/dsh-session";
-import SessionProjections from "@deepseek-ai/dsh-session-projection";
-import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
-import * as nativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
-import Tools from "@deepseek-ai/dsh-tools";
+import { LlmAdapter, ToolCallId, type StreamChunk } from "@deepseek-ai/dsh-llm";
+import { SessionId } from "@deepseek-ai/dsh-session";
+import { installHost, installMemory } from "./host.ts";
 import { createAgenda } from "@pa-agenda/core";
 import { createCore } from "@pa-agentmsg/core";
 import { PaMemory } from "@pa-mem/core";
-import * as memoryPlugin from "@pa-mem/dsh";
 import * as sensePlugin from "@pa-sense/dsh";
 import { mountDreamSurfacing } from "../../../modules/pa-agentmsg/packages/dsh/src/reaction.ts";
 import { mountDreamCards } from "../../../modules/pa-agentmsg/packages/dsh/src/review.ts";
@@ -47,10 +41,10 @@ test("夜间助理核对日程与来源，跟进只给 info，周报只给主 PA
   const stale = core.openTopic("main", { goal: "2026-11-29 晨报待看" }).topic;
   const ctx = new Context();
   try {
-    for (const plugin of [SessionProjections, AgentRegistry, SessionStore, LlmRuntime, SystemPrompt, Tools, nativeExecutor, AgentLoop]) {
-      await ctx.plugin(plugin).await();
-    }
-    ctx.provide("agentPresets", { async mount() {}, composedPreset: () => "dream" } as unknown as Context["agentPresets"]);
+    await installHost(ctx);
+    // Scripted native handler exercise only. No Shell process or isolation assertion.
+    ctx.provide("paCli", { restricted:true, enabled:()=>false, track(){} });
+    await ctx.agents.create({sessionId: SessionId("pa-main"),agentOptions:{provider:"fake",model:"scripted"}});
     ctx.provide("paAgentmsg", {
       attentionRules: core.attentionRules,
       mountDreamSurfacing: (scope, day) => mountDreamSurfacing(scope, core, day),
@@ -67,19 +61,7 @@ test("夜间助理核对日程与来源，跟进只给 info，周报只给主 PA
         return [{ ref, at, kind: "fixture", text: quote }, { ref: "fixture:2", at, kind: "fixture", text: neighbor }];
       },
     });
-    const oldKey = process.env.PA_CHAT_API_KEY;
-    try {
-      process.env.PA_CHAT_API_KEY = "test";
-      await ctx.plugin(memoryPlugin, {
-        dbPath, dayLogDir: join(tmp.path, "daylog"), dayLog: { keepDays: 0, maxMB: 0 },
-        autoRecall: false, guide: false, persona: false, feedback: false, staging: false, recallKinds: [],
-        mainSessionId: "pa-main", maxStaticEntities: 400, limit: 5,
-        chatProvider: "openai", chatUrl: "http://127.0.0.1:1", embedUrl: "http://127.0.0.1:1", rerankUrl: "http://127.0.0.1:1",
-      }).await();
-    } finally {
-      if (oldKey === undefined) delete process.env.PA_CHAT_API_KEY;
-      else process.env.PA_CHAT_API_KEY = oldKey;
-    }
+    await installMemory(ctx, dbPath, join(tmp.path, "daylog"));
     const calls = [
       ["source_read", { ref, around: 1 }],
       ["memory_propose", { op: "add", text: neighbor, evidence: [{ ref, quote: neighbor }] }],
@@ -109,7 +91,7 @@ test("夜间助理核对日程与来源，跟进只给 info，周报只给主 PA
         .flatMap(block => block.type === "text" ? [block.text] : []).join("\n"));
     });
     const result = await ctx.paMemoryDream.run(date, dreamDriver(ctx, {
-      model: "fake/scripted", extraTools: dreamSourceTools, tokenBudget: 0, maxSteps: 12,
+      model: "fake/scripted", extraTools: [...dreamSourceTools,"journal_read"], tokenBudget: 0, maxSteps: 12,
     }, new AbortController().signal));
     assert.equal(result.status, "done");
     assert.match(toolResults[1], /^未接受/);
@@ -139,7 +121,7 @@ test("夜间助理核对日程与来源，跟进只给 info，周报只给主 PA
     assert.match(inbox.text, /你答应周五核对量规清单/);
     const event = core.message(inbox.messageIds[0]);
     assert.deepEqual(event?.refs, [ref]);
-    assert.deepEqual(JSON.parse(event!.body.split("\n").at(-1)!), { followups });
+    assert.deepEqual(JSON.parse((event.body.split("\n").at(-1) ?? assert.fail("Expected event"))), { followups });
     assert.equal(await publishDream(core, "2026-12-08", { status: "failed" }), true);
     assert.match(core.take("main", { ...take, turn: 3 })?.text ?? "", /【上周】\n2026-11-30 至 2026-12-06/);
     assert.equal(await publishDream(core, "2026-12-09", { status: "failed" }), true);

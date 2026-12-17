@@ -18,6 +18,14 @@ export default class PaCompactionEngine extends BasicCompactionEngine {
     if (source?.fresh !== undefined) {
       return { summary: [{ type: "text", text: source.fresh }], provider: "pa-agentmsg", model: "none" };
     }
+    const service = agent.ctx.get("paCognition" as never) as {prepare(agent: Agent): {boundary:number}|undefined} | undefined;
+    const boundary = service?.prepare(agent)?.boundary;
+    if (boundary) {
+      const visible = new Set(agent.session.snapshotEvents().slice(boundary).map(e=>agent.session.deriveEventMessage(e)?.id));
+      const messages = input.messages.filter(m=>m.role==="system" || visible.has(m.id));
+      if (!messages.some(m=>m.role!=="system")) return { summary: [], provider:"pa-agentmsg",model:"none" };
+      input = {...input,messages};
+    }
     const result = await super.summarize(input, agent, signal);
     const cards = source?.openCards();
     return cards ? { ...result, summary: [...result.summary, { type: "text", text: `【没结束的事】\n${cards}` }] } : result;

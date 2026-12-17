@@ -38,8 +38,8 @@ test("mail items carry the sender as pa-mail reports it (one address)", async ()
     subscribeNew: () => () => {},
   };
   const connector = createMailConnector(mail);
-  const [hit] = await connector.search!("报价", {}, 5);
-  const [read] = await connector.read!("mail:9");
+  const [hit] = await (connector.search ?? assert.fail("Expected connector.search")).bind(connector)("报价", {}, 5);
+  const [read] = await (connector.read ?? assert.fail("Expected connector.read")).bind(connector)("mail:9");
   assert.deepEqual([hit.meta?.from, read.meta?.from], ["老王 <wang@example.test>", "老王 <wang@example.test>"]);
 });
 

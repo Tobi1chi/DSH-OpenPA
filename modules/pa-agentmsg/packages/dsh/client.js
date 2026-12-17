@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
           return () => { abort.abort() }
         }, [])
         return h('div', null, roles.map(agent => h(ModelRow, {
-          key: agent.id, title: agent.main ? agentName : agent.id === 'info' ? '信息' : agent.name,
+          key: agent.id, title: agent.main ? agentName : agent.name,
           value: value?.roleModels?.[agent.id], fallback: agent.defaultModel || '使用默认模型',
           groups, disabled: disabled || loading, onChange: model => write(['roleModels', agent.id], model),
         })), error && h('p', { className: 'pa-error', role: 'alert' }, error))

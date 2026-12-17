@@ -1,8 +1,9 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { addrText, Archive } from "./archive.ts";
-import { privateDirectory, validAddress, type Account } from "./config.ts";
+import { addrText, type Archive } from "./archive.ts";
+import { privateDirectory, validAddress, } from "./config.ts";
 import { compose, draftContent, draftHasRichContent, forDelivery, parseRecipient } from "./draft-mime.ts";
 import { draftFolderAllowed, findDraft, findUpload, removeDraft, sentMessage, type DraftContext } from "./draft-remote.ts";
 import { DraftStore, draftQuote, draftView, type DraftRow, type StoredDraftView } from "./draft-store.ts";
@@ -122,7 +123,7 @@ export class Drafts {
       }
       const old = previous && draftView(previous);
       const replyId = input.replyTo ?? old?.replyToMailId;
-      const replyRow = replyId && this.archive.row(replyId);
+      const replyRow = replyId ? this.archive.row(replyId) : undefined;
       const original = replyId ? this.archive.read({ id: replyId, maxChars: 1_048_576 }).messages[0] : undefined;
       const accountId = previous?.account ?? input.account ?? original?.account;
       if (input.account && previous && input.account !== accountId) throw new MailError("草稿只能在原账号里修改。");
@@ -144,7 +145,7 @@ export class Drafts {
       if (!all.every(a => validAddress(a.address))) throw new MailError("有收件人地址格式不正确，请填写单个完整的邮箱地址。");
       const originalSubject = original?.subject ?? "";
       const subject = input.subject ?? old?.subject ?? (original ? (/^\s*(?:re|回复|答复)\s*[:：]/i.test(originalSubject) ? originalSubject : `Re: ${originalSubject}`) : "");
-      if (/[\r\n\x00]/.test(subject)) throw new MailError("主题里不能有换行或空字符。");
+      if (/[\r\n]/.test(subject) || subject.includes("\0")) throw new MailError("主题里不能有换行或空字符。");
       let text = input.body;
       const quote = input.quote ?? (previous ? draftQuote(previous) : undefined)
         ?? (old?.replyToMailId ? /\n> /.test(old.text) : true);
@@ -153,7 +154,7 @@ export class Drafts {
         text += `\n\n${replyDate(original.date)}，${addrText(original.from)} 写道：\n${quoted}`;
       }
       const references: string[] = replyRow ? JSON.parse(replyRow.refs) : [];
-      if (replyRow && replyRow.in_reply_to) references.push(replyRow.in_reply_to);
+      if (replyRow?.in_reply_to) references.push(replyRow.in_reply_to);
       if (original?.messageId) references.push(original.messageId);
       const uniqueRefs = [...new Set(references)];
       // Keep the original root and as many recent references as fit.
@@ -185,7 +186,7 @@ export class Drafts {
   }
 
   private async upload(id: string): Promise<DraftView> {
-    const pending = this.drafts.upload(id)!;
+    const pending = this.drafts.upload(id) ?? invariantFailure("Expected this.drafts.upload");
     const account = this.context.account(pending.account);
     const { quote, ...next } = JSON.parse(pending.view) as StoredDraftView;
     const previous = pending.base_revision === null ? undefined : this.drafts.get(id);

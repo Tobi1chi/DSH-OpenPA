@@ -30,13 +30,13 @@ test("dream tools review and mark yesterday, while info can look up recent outco
     const ctx = { tools: { register(tool: ToolDefinition, options?: { when?: (input: { agent: Agent }) => boolean }) {
       registrations.set(tool.name, { tool, when: options?.when });
     } } } as unknown as Context;
-    const execute = async (name: string, args = {}) => String(await registrations.get(name)!.tool.execute(args, {} as ToolRunContext));
+    const execute = async (name: string, args = {}) => String(await (registrations.get(name) ?? assert.fail("Expected registrations.get")).tool.execute(args, {} as ToolRunContext));
     return { ctx, registrations, execute };
   }
   const dream = tools();
   mountDreamSurfacing(dream.ctx, core, "2026-11-30");
   assert.deepEqual([...dream.registrations.keys()], ["surfacing_yesterday", "surfacing_mark"]);
-  assert.equal(dream.registrations.get("surfacing_yesterday")!.tool.readOnly, true);
+  assert.equal((dream.registrations.get("surfacing_yesterday") ?? assert.fail("Expected dream.registrations.get")).tool.readOnly, true);
   assert.match(await dream.execute("surfacing_yesterday"), /工具箱清点过了/);
   assert.match(await dream.execute("surfacing_mark", {
     id: surfacing.id, outcome: "useful", evidence: "用户已清点", ref: "m-43",
@@ -46,10 +46,12 @@ test("dream tools review and mark yesterday, while info can look up recent outco
   const agent = (id: string) => ({ session: { id } } as unknown as Agent);
   registerRecentSurfacings(info.ctx, core, a => String(a.session.id));
   assert.deepEqual([...info.registrations.keys()], ["surfacing_recent"]);
-  const recent = info.registrations.get("surfacing_recent")!;
+  const recent = info.registrations.get("surfacing_recent");
+  assert.ok(recent != null);
   assert.equal(recent.tool.readOnly, true);
-  assert.equal(recent.when!({ agent: agent("info") }), true);
-  assert.equal(recent.when!({ agent: agent("main") }), false);
+  assert.ok(recent.when);
+  assert.equal(recent.when({ agent: agent("info") }), true);
+  assert.equal(recent.when({ agent: agent("main") }), false);
   const result = await info.execute("surfacing_recent", { query: "清点" });
   assert.match(result, /"outcome":"useful"/);
   assert.match(result, /"ref":"m-43"/);
@@ -67,7 +69,7 @@ test("the im_send middleware commits only successful tool calls from the main se
   } } as unknown as Context;
   const records: string[] = [];
   const capture = installSurfacingCapture(ctx, { recordSurfacing: record => records.push(record.id) }, "pa-main");
-  const run = (id: string, session: string, isError: boolean) => around!({ name: "im_send", agent: { session: { id: session } } }, async () => {
+  const run = (id: string, session: string, isError: boolean) => (around ?? assert.fail("Expected around"))({ name: "im_send", agent: { session: { id: session } } }, async () => {
     await Promise.resolve();
     capture({ ...surfacing, id });
     return { isError };

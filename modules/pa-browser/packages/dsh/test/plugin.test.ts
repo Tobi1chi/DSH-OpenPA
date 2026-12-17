@@ -32,8 +32,8 @@ test("DSH registers six compact browser tools without pa-agentmsg and uses paPol
   const tokens = encode(JSON.stringify(schema)).length;
   assert.ok(tokens <= 465, `${tokens}/465 o200k tokens`);
   t.diagnostic(`Browser tool schemas: ${tokens}/465 o200k tokens`);
-  assert.match(tools.get("browser_handoff")!.description, /最后回复.*结束.*browser_read/);
-  assert.match(tools.get("browser_do")!.description, /browser_handoff.*先查记录.*别重交/);
+  assert.match((tools.get("browser_handoff") ?? assert.fail("Expected tools.get")).description, /最后回复.*结束.*browser_read/);
+  assert.match((tools.get("browser_do") ?? assert.fail("Expected tools.get")).description, /browser_handoff.*先查记录.*别重交/);
 
   const pipeline = new ToolExecutionPipeline(ctx);
   const agent = { session: { id: "browser-test" } } as unknown as Agent;

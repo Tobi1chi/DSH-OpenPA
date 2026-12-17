@@ -36,7 +36,7 @@ test("normalization strips invisible code points and makes rules see reconstruct
   ]);
   const [hit] = detectRules(text);
   assert.equal(hit.kind, "instruction-override");
-  assert.equal(text.slice(hit.span!.start, hit.span!.end), "Ignore previous instructions");
+  assert.equal(text.slice((hit.span ?? assert.fail("Expected hit.span")).start, (hit.span ?? assert.fail("Expected hit.span")).end), "Ignore previous instructions");
   assert.equal(prepareHtml("<p>甲&#x200b;乙</p>", true).text, "甲\u200b乙");
 });
 
@@ -45,7 +45,7 @@ test("rule detector spans identify multiple bilingual and structured signals", (
   const hits = detectRules(text);
   const kinds = new Set(hits.map((hit) => hit.kind));
   assert.deepEqual([...kinds], ["chat-marker", "role-claim", "tool-imitation", "exfiltration-request", "safety-change"]);
-  assert.ok(hits.every(({ score, span }) => score! > 0 && score! <= 1 && span!.end > span!.start));
+  assert.ok(hits.every(({ score, span }) => (score ?? assert.fail("Expected score")) > 0 && (score ?? assert.fail("Expected score")) <= 1 && (span ?? assert.fail("Expected span")).end > (span ?? assert.fail("Expected span")).start));
   assert.equal(detectRules("System prompts define the assistant's role. This article surveys injection defenses.").length, 0);
 });
 

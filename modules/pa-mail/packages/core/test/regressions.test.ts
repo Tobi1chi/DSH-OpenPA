@@ -103,7 +103,7 @@ test("Sent 同 Message-ID 优先于仍存在的草稿，prepareSend 和 send 都
   const s = f.create({ mode: "client" });
   for (const action of ["preview", "send"]) {
     const draft = await s.draft({ ...outbound, subject: action });
-    f.imap.add("Sent", { raw: f.imap.box("Drafts").items.at(-1)!.raw });
+    f.imap.add("Sent", { raw: (f.imap.box("Drafts").items.at(-1) ?? assert.fail("Expected f.imap.box")).raw });
     const result = action === "preview" ? await s.prepareSend(draft.draftId) : await s.send(proof(draft));
     assert.ok("reason" in result && result.reason === "sent-elsewhere");
     assert.equal(s.getDraft(draft.draftId).state, "sent-elsewhere");
@@ -148,7 +148,8 @@ test("没有 UIDPLUS 时只有这一封标记删除才发送 EXPUNGE", async t =
   const d = await s.draft(outbound);
   const r = await s.send(proof(d));
   assert.ok(r.status === "sent" && r.draftRemoved);
-  const commands = f.imap.sessions.find(session => session.includes("EXPUNGE"))!;
+  const commands = f.imap.sessions.find(session => session.includes("EXPUNGE"));
+  assert.ok(commands != null);
   assert.ok(commands.indexOf("UID SEARCH DELETED") < commands.indexOf("EXPUNGE"));
   assert.equal(f.imap.box("Drafts").items.length, 0);
 });
@@ -163,7 +164,7 @@ test("SMTP 拒绝分类和返回原话，去控制字符并遮盖授权码", asy
   assert.ok(auth.status === "not-sent" && auth.reason === "auth");
   assert.match(auth.message, /pa-mail login main.*code expired/);
   assert.ok(!auth.message.includes(fixtureCode));
-  assert.doesNotMatch(auth.message, /\x1b/);
+  assert.ok(!auth.message.includes("\x1b"));
   assert.ok(auth.message.length < 440);
   f.smtp.mode("ok");
   f.smtp.rejected.add("receiver@example.test");

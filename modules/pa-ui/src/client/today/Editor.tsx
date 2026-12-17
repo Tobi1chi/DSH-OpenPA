@@ -1,3 +1,4 @@
+
 /** 日程与待办的编辑框。 */
 import { useId, useState, type ReactNode } from 'react'
 import { Button, Checkbox, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -85,7 +86,7 @@ export function EventEditor({ event, date, timeZone, agentName, submit, remove, 
     const range = () => {
       if (allDay) return { start: day, end: null as string | null }
       // 结束早于开始当作跨到第二天；原来就跨多天的，没动时间就保留原来的结束日期。
-      const endDay = endDate0 && end === clockOf(event?.end, timeZone) && day === dateOf(Date.parse(event!.start), timeZone) ? endDate0
+      const endDay = event && endDate0 && end === clockOf(event?.end, timeZone) && day === dateOf(Date.parse(event.start), timeZone) ? endDate0
         : end && end <= start ? addDays(day, 1) : day
       return { start: zonedIso(day, start, timeZone), end: end ? zonedIso(endDay, end, timeZone) : null }
     }
@@ -123,8 +124,8 @@ export function EventEditor({ event, date, timeZone, agentName, submit, remove, 
         </>
         : <Button variant="ghost" className={css.danger} disabled={busy} onClick={() => { remove(event, false) }}>删除</Button>)}>
       <Field label="标题">{id => <Input id={id} data-modal-autofocus value={title} onChange={(e) => { setTitle(e.target.value) }} />}</Field>
-      {repeating
-        ? <p className={css.hint}>{repeatText(event.repeat!)}重复。标题、地点、备注会改整组；要改时间，直接跟{agentName}说。</p>
+      {event?.repeat
+        ? <p className={css.hint}>{repeatText(event.repeat)}重复。标题、地点、备注会改整组；要改时间，直接跟{agentName}说。</p>
         : <>
           <div className={css.fields}>
             <Field label="日期">{id => <Input id={id} type="date" value={day} onChange={(e) => { setDay(e.target.value) }} />}</Field>

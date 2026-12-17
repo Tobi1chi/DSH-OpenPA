@@ -11,24 +11,33 @@ import { Row, firstLine } from '../ui/Row.tsx'
 import { sourceName } from '../ui/sources.ts'
 import { clock, duration } from '../today/timeline.ts'
 import { Bubble, ChannelTag, Meta } from './Bubble.tsx'
-import { channelOf, contentText, noteOf, replyView, taskText, turnFacts, type NodeLike, type NoteIcon } from './classify.ts'
+import { channelOf, noteOf, replyView, taskText, turnFacts, type NodeLike, type NoteIcon } from './classify.ts'
 import { chatFacts } from './filter.ts'
 import { inboxEntries, nextInboxReply } from './inbox.ts'
 import type { SayData } from './say.ts'
 import { useSurfacing } from './useSurfacing.ts'
 import css from './chat.module.css'
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Any = any
+interface Block { type: string; kind: string; text: string; attachment?: object }
+interface RowData {
+  blocks: Block[]; content: Block[]; time: number; source: unknown; status: string
+  referenceLabels?: unknown; skillNames?: string[]; batchStart?: boolean
+}
+interface Turn {
+  turn: number; status: string; start?: { time: number }
+  end?: { time: number; data: { reason: { kind: string } } }
+}
+interface ChatNode extends NodeLike { data: RowData; location: { kind: string; turn?: Turn } }
+interface Snapshot { locations: { getTurn(turn: number): readonly string[] }; nodes: { get(key: string): ChatNode | undefined } }
 
 /** DSH 按行给的东西里用到的部分。 */
 interface NodeProps {
-  node: Any
+  node: ChatNode
   groupPart?: string
   sessionId: string
   turnProcess?: { hasContent: boolean; foldable: boolean; open: boolean; setOpen(open: boolean): void }
-  loadImage: Any
-  useChat: <T>(select: (snapshot: Any) => T) => T
+  loadImage: unknown
+  useChat: <T>(select: (snapshot: Snapshot) => T) => T
   usePa: <T>(select: (state: PaState) => T) => T
   renderFactorySlot: (name: string, props: object) => ReactNode
   controller: PaController
@@ -40,13 +49,13 @@ const NOTE_ICONS: Record<NoteIcon, ReactNode> = {
   system: <IconContextInjectionOutlineRegular size={14} />, mail: <IconGlobeOutlineRegular size={14} />,
 }
 
-const turnOf = (node: Any): Any => node.location.kind === 'turn' || node.location.kind === 'step' ? node.location.turn : undefined
+const turnOf = (node: ChatNode): Turn | undefined => node.location.kind === 'turn' || node.location.kind === 'step' ? node.location.turn : undefined
 
-function turnNodes(snapshot: Any, turn: number): (NodeLike | undefined)[] {
+function turnNodes(snapshot: Snapshot, turn: number): (ChatNode | undefined)[] {
   return (snapshot.locations.getTurn(turn) as readonly string[]).map(key => snapshot.nodes.get(key))
 }
 
-const textBlocks = (data: Any): string => (data.blocks as Any[]).filter(b => b.kind === 'text').map(b => b.text).join('\n\n').trim()
+const textBlocks = (data: RowData): string => (data.blocks).filter(b => b.kind === 'text').map(b => b.text).join('\n\n').trim()
 
 /** 助理这一步：思考一行淡色；正文按这轮有没有说过话决定。 */
 export const Step = memo(function Step({ node, groupPart, sessionId, turnProcess, loadImage, useChat, usePa, renderFactorySlot }: NodeProps) {
@@ -56,11 +65,11 @@ export const Step = memo(function Step({ node, groupPart, sessionId, turnProcess
   const view = useChat(s => !isMain ? 'plain'
     : turn === undefined ? 'inner' : replyView(turnFacts(turnNodes(s, turn.turn)), turn.status === 'closed'))
   const running = data.status === 'running'
-  const folded = turnProcess !== undefined && turnProcess.foldable && !turnProcess.open
+  const folded = turnProcess?.foldable && !turnProcess.open
   const reasoning = groupPart === 'response' || (groupPart === undefined && folded) ? []
-    : (data.blocks as Any[]).filter(b => b.kind === 'reasoning' && b.text.trim() !== '')
+    : (data.blocks).map((block, position) => ({ block, position })).filter(({ block: b }) => b.kind === 'reasoning' && b.text.trim() !== '')
   const text = groupPart === 'reasoning' ? '' : textBlocks(data)
-  const images = groupPart === 'reasoning' ? [] : (data.blocks as Any[]).filter(b => b.kind === 'image').map(b => ({ attachment: b.attachment }))
+  const images = groupPart === 'reasoning' ? [] : (data.blocks).filter(b => b.kind === 'image').map(b => ({ attachment: b.attachment }))
   let body: ReactNode = null
   if (text !== '') {
     if (view === 'plain') body = (
@@ -76,8 +85,8 @@ export const Step = memo(function Step({ node, groupPart, sessionId, turnProcess
   if (reasoning.length === 0 && body === null && images.length === 0) return null
   return (
     <>
-      {reasoning.map((block, i) => (
-        <Row key={i} icon={<IconThinkOutlineRegular size={14} />} title={running ? '正在想' : '想了想'} running={running} summary={firstLine(block.text)}>
+      {reasoning.map(({ block, position }) => (
+        <Row key={position} icon={<IconThinkOutlineRegular size={14} />} title={running ? '正在想' : '想了想'} running={running} summary={firstLine(block.text)}>
           {renderFactorySlot('conversation.chat.reasoning.content', { text: block.text, running })}
         </Row>
       ))}
@@ -95,13 +104,13 @@ export const UserRow = memo(function UserRow({ node, sessionId, loadImage, usePa
   const content = useMemo(() => {
     const attachments: object[] = []
     const extraBlocks: unknown[] = []
-    for (const block of data.content as Any[]) {
+    for (const block of data.content) {
       if (block.type === 'text') continue
       if (block.type === 'image' && block.attachment) attachments.push({ type: 'image', image: { attachment: block.attachment } })
       else if (block.type === 'file' && block.attachment) attachments.push({ type: 'file', file: block.attachment })
       else extraBlocks.push(block)
     }
-    const text = (data.content as Any[]).filter(b => b.type === 'text').map(b => b.text).join('')
+    const text = (data.content).filter(b => b.type === 'text').map(b => b.text).join('')
     return { text, attachments, extraBlocks, ...(data.referenceLabels ? { referenceLabels: data.referenceLabels } : {}) }
   }, [data.content, data.referenceLabels])
   const facts = useMemo(() => ({

@@ -1,7 +1,8 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import type { Account } from "./config.ts";
-import { Store } from "./store.ts";
+import type { Store } from "./store.ts";
 import type { ArchivedAttachment, ParsedMail } from "./mime.ts";
 import type { Addr, ExternalEvent, MailView, OwnerNote, ReadQuery, ReadResult, SearchQuery, SearchResult } from "./types.ts";
 import { MailError } from "./types.ts";
@@ -204,9 +205,9 @@ export class Archive {
   }
 
   statistics(account: string) {
-    const { n, latest } = this.db.prepare("SELECT count(*) AS n,max(date) AS latest FROM mail WHERE account=?").get(account)!;
-    const last = this.db.prepare("SELECT max(completed_at) AS last FROM cursors WHERE account=?").get(account)!.last;
-    const pending = this.db.prepare("SELECT count(*) AS n FROM outbox WHERE account=?").get(account)!.n;
+    const { n, latest } = (this.db.prepare("SELECT count(*) AS n,max(date) AS latest FROM mail WHERE account=?").get(account) ?? invariantFailure("Expected this.db.prepare"));
+    const last = (this.db.prepare("SELECT max(completed_at) AS last FROM cursors WHERE account=?").get(account) ?? invariantFailure("Expected this.db.prepare")).last;
+    const pending = (this.db.prepare("SELECT count(*) AS n FROM outbox WHERE account=?").get(account) ?? invariantFailure("Expected this.db.prepare")).n;
     return { mailCount: Number(n), lastMailAt: typeof latest === "string" ? latest : undefined,
       lastSyncAt: typeof last === "number" ? new Date(last).toISOString() : undefined, pendingEvents: Number(pending) };
   }
@@ -300,5 +301,5 @@ function queryDate(value: string, end = false): string {
   return new Date(ms).toISOString();
 }
 function integer(x: number | undefined, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number {
-  return Number.isFinite(x) ? Math.max(min, Math.min(max, Math.trunc(x!))) : fallback;
+  return Number.isFinite(x) ? Math.max(min, Math.min(max, Math.trunc((x ?? invariantFailure("Expected x"))))) : fallback;
 }

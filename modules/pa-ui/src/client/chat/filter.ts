@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 import { channelOf, contentText, sayOutcome, type NodeLike } from './classify.ts'
 import { channelLabel } from '../ui/sources.ts'
 import { inboxEntries } from './inbox.ts'
@@ -100,7 +101,7 @@ export function chatFacts(nodes: Iterable<ChatNode | undefined>): ChatFacts {
       turn.cause ??= proactiveCause(data, entries)
       if (data.source?.kind === 'pa-agentmsg') {
         if (entries.some(entry => entry.kind?.startsWith('mail.'))) turn.tags.add('邮件')
-        for (const match of text.matchAll(/^\s*(T-\d+) /gm)) remember(match[1]!)
+        for (const match of text.matchAll(/^\s*(T-\d+) /gm)) remember((match[1] ?? invariantFailure("Expected match")))
         for (const topic of data.source.topics ?? []) remember(topic)
       }
     } else if (node.kind === 'tool-call' && (data.name === 'browser' || data.toolName === 'browser')) {

@@ -63,7 +63,7 @@ export function createMailConnector(mail: MailSource, warn?: (message: string) =
   }
 
   return {
-    id: "mail", label: "邮件", capabilities: { push: true, days: true, search: true, read: true },
+    id: "mail", label: "邮件", capabilities: { push: true, days: true, search: true, read: true, events: ["new","account"] },
     start(sink: SourceSink) {
       const report = () => sink.state(state(mail));
       report();

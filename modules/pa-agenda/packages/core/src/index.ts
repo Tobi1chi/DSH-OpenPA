@@ -135,7 +135,7 @@ export function createAgenda({
     if (end && (allDay ? end <= start : compareInstant(instant(end, timeZone), instant(start, timeZone)) <= 0)) {
       throw new AgendaError("结束时间要晚于开始时间。");
     }
-    let repeat;
+    let repeat: AgendaEvent["repeat"];
     if (e.repeat) {
       if (!rules.has(e.repeat.every)) throw new AgendaError("重复规则请用 day、weekday、week、month 或 year。");
       const until = e.repeat.until == null ? undefined : parseTime(e.repeat.until, timeZone, "重复截止");

@@ -15,10 +15,11 @@ export function preferSteer(ctx: Context): () => void {
   let own: Behavior = 'queue'
   let off: (() => void) | undefined
   const hold = () => {
-    const value = store!.getSnapshot()
+    if (!store) return
+    const value = store.getSnapshot()
     if (value === 'steer') return
     own = value
-    store!.set('steer')
+    store.set('steer')
   }
   const attach = () => {
     if (store !== undefined) return

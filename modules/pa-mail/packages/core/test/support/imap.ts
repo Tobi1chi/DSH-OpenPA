@@ -297,7 +297,7 @@ export function message(input: {
   headers?: string[]; encoding?: string; charset?: string;
 } = {}): Buffer {
   const subject = input.subject ?? "Test mail";
-  const encodedSubject = /[^\x00-\xff]/.test(subject) ? `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=` : subject;
+  const encodedSubject = /[\u0100-\u{10ffff}]/u.test(subject) ? `=?UTF-8?B?${Buffer.from(subject).toString("base64")}?=` : subject;
   const head = [
     `From: ${input.from ?? "Writer <writer@example.test>"}`, `To: ${input.to ?? "pa@example.test"}`,
     ...(input.cc ? [`Cc: ${input.cc}`] : []),

@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from '../required.ts'
 import type { BoardLayout, PhoneLayout, WidgetPlacement } from '../../shared/identity.ts'
 
 export const SPANS = [4, 6, 8, 12] as const
@@ -44,8 +45,8 @@ export function movePlacement(rows: readonly WidgetPlacement[], shown: readonly 
   if (from < 0 || to < 0 || from === to) return [...rows]
   const reordered = [...shown]
   reordered.splice(from, 1)
-  reordered.splice(to, 0, shown[from]!)
-  const order = new Map(reordered.map((row, i) => [row.id, shown[i]!.order]))
+  reordered.splice(to, 0, (shown[from] ?? invariantFailure("Expected shown")))
+  const order = new Map(reordered.map((row, i) => [row.id, (shown[i] ?? invariantFailure("Expected shown")).order]))
   return rows.map(row => ({ ...row, order: order.get(row.id) ?? row.order })).sort((a, b) => a.order - b.order)
 }
 

@@ -167,7 +167,7 @@ test("headed Chrome: host, browser tasks and o200k budgets", {
   const chrome = process.env.PA_BROWSER_IT_CHROME ?? join(root, "opt/google/chrome/chrome");
   assert(existsSync(chrome), "找不到测试 Chrome");
   // The SSH test runner gives Chrome a private HOME, network and PID namespace.
-  const dataDir = await mkdtemp(join(process.env.HOME!, "data-"));
+  const dataDir = await mkdtemp(join((process.env.HOME ?? assert.fail("Expected process.env.HOME")), "data-"));
   const runtime = join(dataDir, "units");
   const display = 237;
   const [cdpPort, rfbPort, viewPort] = await Promise.all(Array.from({ length: 3 }, availablePort));
@@ -315,7 +315,7 @@ test("headed Chrome: host, browser tasks and o200k budgets", {
         const sessions = [browser.session("concurrent-a"), browser.session("concurrent-b")];
         const urls = [flowUrl + "/flow", flowUrl + "/records"];
         const opened = await Promise.all(sessions.map((session, i) => session.open({ url: urls[i] })));
-        opened.forEach((result, i) => assert(result.includes(urls[i]), result));
+        opened.forEach((result, i) => { assert(result.includes(urls[i]), result); });
         const closed = await Promise.all(sessions.map(session => session.window({ action: "close" })));
         assert.deepEqual(closed, ["已关闭窗口。", "已关闭窗口。"]);
         assert.deepEqual(await pages(), before);
@@ -325,7 +325,7 @@ test("headed Chrome: host, browser tasks and o200k budgets", {
 
   await t.test("a handed-off window stays in front while other tasks click and open windows", async () => {
     const xprop = async (...args: string[]) => (await exec("xprop", ["-display", ":" + display, ...args])).stdout;
-    const front = async () => xprop("-id", /0x\w+/.exec(await xprop("-root", "_NET_ACTIVE_WINDOW"))![0], "WM_NAME");
+    const front = async () => xprop("-id", (/0x\w+/.exec(await xprop("-root", "_NET_ACTIVE_WINDOW")) ?? assert.fail("Expected value"))[0], "WM_NAME");
     const [user, other] = [browser.session("front-user"), browser.session("front-other")];
     await user.open({ url: flowUrl + "/records" });
     await other.open({ url: flowUrl + "/flow" });

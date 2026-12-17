@@ -31,7 +31,7 @@ a.pa-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .pa-meta { font-size: 12px; color: var(--pa-muted); font-variant-numeric: tabular-nums; }
 .pa-error { margin: 0 0 6px; color: var(--pa-danger); font-size: 13px; }
 .pa-field { max-width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--pa-control-border); border-radius: 9px; background: var(--pa-paper); color: var(--pa-ink); font-size: 14px; }
-.pa-segment { display: inline-flex; padding: 3px; background: var(--pa-panel); border-radius: 10px; }
+.pa-segment { margin: 0; min-width: 0; border: 0; display: inline-flex; padding: 3px; background: var(--pa-panel); border-radius: 10px; }
 .pa-segment button { min-height: 26px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--pa-secondary); font-size: 13px; cursor: pointer; }
 .pa-segment button[aria-pressed='true'] { background: var(--pa-paper); color: var(--pa-ink); font-weight: 600; box-shadow: 0 1px 2px #0002; }
 :is(.pa-btn, .pa-mini, .pa-link, .pa-field, .pa-segment button):focus-visible { outline: 2px solid var(--pa-accent-ink); outline-offset: 2px; }
@@ -65,8 +65,8 @@ a.pa-btn { display: inline-flex; align-items: center; text-decoration: none; }
 }
 /* 对话列：气泡之间拉开，过程行贴近 */
 :root[data-pa-ui='pa'] [data-chat-flow-kind='pa-say'] { --dsh-chat-flow-gap: 10px; }
-:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] { --dsh-chat-flow-gap: 10px !important; }
-:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] + * { --dsh-chat-flow-gap: 6px !important; }
+:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] { --dsh-chat-flow-gap: 10px; }
+:root[data-pa-ui='pa'] [data-chat-flow-kind='turn-process'] + * { --dsh-chat-flow-gap: 6px; }
 :root[data-pa-ui='pa'] [data-chat-flow-kind='user'],
 :root[data-pa-ui='pa'] [data-chat-flow-kind='steering'] { --dsh-chat-flow-gap: 16px; }
 

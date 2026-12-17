@@ -17,7 +17,7 @@ import { createContextManager, decideSwap, excerpts, type SwapState } from "../s
 import { answeredByImSend, delegatedTool, isOurs, isToken, ownerId, ownerMessage, preStep, steerOwner, steerWithAttachments, stripWakeTokens, textOf, turnSettlements, unansweredToolStep, wake, type PaImGateway } from "../src/host.ts";
 import { apply, Config, imSender, promptFor } from "../src/plugin.ts";
 import { watchSpool, writeSpool } from "../src/spool.ts";
-import { registerInfoMessenger, registerTools } from "../src/tools.ts";
+import { registerMessenger, registerTools } from "../src/tools.ts";
 
 const local = (s: string) => Date.parse(s + "+08:00");
 const at = local("2026-11-29T06:00:00");
@@ -54,7 +54,7 @@ async function until<T>(read: () => T | undefined, timeoutMs = 2000): Promise<T>
 test("swap waits for idleness and 30 minutes after the owner last spoke", () => {
   assert.equal(decideSwap(swap), "swap");
   assert.equal(decideSwap({ ...swap, idle: false }), "wait");
-  assert.equal(decideSwap({ ...swap, lastOwnerAt: swap.lastOwnerAt! + 1 }), "wait");
+  assert.equal(decideSwap({ ...swap, lastOwnerAt: (swap.lastOwnerAt ?? assert.fail("Expected swap.lastOwnerAt")) + 1 }), "wait");
   assert.equal(decideSwap({ ...swap, lastOwnerAt: null }), "swap");
   assert.equal(decideSwap({ ...swap, state: "done" }), "skip");
   assert.equal(decideSwap({ ...swap, state: "failed" }), "skip");
@@ -226,7 +226,7 @@ test("fresh context for main includes open and due goals only for its own topics
   const manager = createContextManager({
     path, agents: ["a", "b"], main: "a", core, config: { windowStart: "00:00", windowEnd: "00:00" },
     getAgent: agent,
-    async compact(a) { fresh.set(a.session.id, contextSources.get(a.session.id)!.fresh!); },
+    async compact(a) { fresh.set(a.session.id, ((contextSources.get(a.session.id) ?? assert.fail("Expected contextSources.get")).fresh ?? assert.fail("Expected contextSources.get"))); },
     log(level, text) { if (level === "warn") assert.fail(text); },
   });
   t.after(() => manager.close());
@@ -241,14 +241,14 @@ test("fresh context for main includes open and due goals only for its own topics
       questions: [{ text: "新钥匙放哪里？", about: ["f123"] }] }, digest: ["[f122] 周五领车"] } });
   manager.tick();
   await until(() => fresh.size === 2 ? true : undefined);
-  const [open, due] = fresh.get("a")!.split(/【今天要注意】|【最近几轮】/);
+  const [open, due] = (fresh.get("a") ?? assert.fail("Expected fresh.get")).split(/【今天要注意】|【最近几轮】/);
   assert.ok(open.includes(soon.topic) && open.includes(later.topic));
-  assert.doesNotMatch(fresh.get("a")!, new RegExp(`${hidden.topic} |整理旧凭据`));
+  assert.doesNotMatch((fresh.get("a") ?? assert.fail("Expected fresh.get")), new RegExp(`${hidden.topic} |整理旧凭据`));
   assert.match(due, /订周五的车/);
   assert.match(open, /【用户的承诺】用户答应核对箱单/);
   assert.match(due, /【用户的承诺】用户答应核对箱单/);
   assert.doesNotMatch(due, /更新年报/);
-  assert.doesNotMatch(fresh.get("b")!, /订周五的车/);
+  assert.doesNotMatch((fresh.get("b") ?? assert.fail("Expected fresh.get")), /订周五的车/);
   const remembered = manager.lastRemembered("a");
   assert.match(remembered, /【昨晚记住的】\n这是你自己记住的，不用主动告诉用户/);
   assert.match(remembered, /2026-12-02 \[f123\] 车钥匙在门口/);
@@ -256,8 +256,8 @@ test("fresh context for main includes open and due goals only for its own topics
   assert.match(remembered, /2026-12-02 \[f125\] 已作废：旧电话/);
   assert.match(remembered, /待确认：新钥匙放哪里？（\[f123\]）/);
   assert.match(remembered, /2026-12-02 \[f122\] 周五领车/);
-  assert.ok(fresh.get("a")!.includes(remembered));
-  assert.doesNotMatch(fresh.get("b")!, /昨晚记住的/);
+  assert.ok((fresh.get("a") ?? assert.fail("Expected fresh.get")).includes(remembered));
+  assert.doesNotMatch((fresh.get("b") ?? assert.fail("Expected fresh.get")), /昨晚记住的/);
 });
 
 test("recent exchanges include only successful im_send text in turn order", () => {
@@ -314,7 +314,7 @@ function registeredTools(core: Core, format?: ReturnType<typeof messageFormat>) 
   const ctx = { tools: { register(tool: ToolDefinition) { tools.set(tool.name, tool); return () => {}; } } } as unknown as Context;
   registerTools(ctx, core, agent => agent.id, "Asia/Shanghai", format);
   return Object.assign((name: string, args: object, agent = "a") =>
-    tools.get(name)!.execute(args, { agent: { id: agent } } as ToolRunContext), { tools });
+    (tools.get(name) ?? assert.fail("Expected tools.get")).execute(args, { agent: { id: agent } } as ToolRunContext), { tools });
 }
 
 test("daily notify cap config accepts raw environment values and keeps zero unlimited", () => {
@@ -336,7 +336,7 @@ test("send_message preserves the delegated result and its renderer", async () =>
   let wrapper!: ToolDefinition;
   const ctx = { tools: { get: () => original } } as unknown as Context;
   const agent = { ctx: { tools: { register(t: ToolDefinition) { wrapper = t; return () => {}; } } } } as Agent;
-  registerInfoMessenger(ctx, agent, {} as Core, "a", "Asia/Shanghai");
+  registerMessenger(ctx, agent);
   assert.deepEqual(await wrapper.execute(args, exec), reply);
   assert.deepEqual(wrapper.output.render(args, reply), original.output.render());
   value = "原工具的错误提示";
@@ -495,7 +495,7 @@ test("fake paImGateway image and text parts are appended and recognized by pre-s
       return [image, { type: "text", text: "文件 /notes.txt" }];
     },
   };
-  await steerWithAttachments(agent, "看下这张图", ownerSource, [photo], service.toContentParts!.bind(service),
+  await steerWithAttachments(agent, "看下这张图", ownerSource, [photo], (service.toContentParts ?? assert.fail("Expected service.toContentParts")).bind(service),
     new AbortController().signal, () => true);
   assert.deepEqual(received[0].content, [{ type: "text", text: "看下这张图" }, image, { type: "text", text: "文件 /notes.txt" }]);
   const calls: unknown[] = [];
@@ -542,7 +542,7 @@ test("cancellation and detach drop in-flight conversions without reordering the 
       const agent = fakeAgent(m => received.push([current.generation, ownerId(m.source)]));
       const source = { ...ownerSource, id: d.id };
       if (!d.userMessage.attachments.length) return steerOwner(agent, d.text, source);
-      return steerWithAttachments(agent, d.text, source, d.userMessage.attachments, gateway.toContentParts!, current.controller.signal,
+      return steerWithAttachments(agent, d.text, source, d.userMessage.attachments, (gateway.toContentParts ?? assert.fail("Expected gateway.toContentParts")), current.controller.signal,
         () => session === current && read.prepare("SELECT state FROM owner_inbox WHERE id=?").get(d.id)?.state === "queued");
     },
   } });
@@ -611,7 +611,7 @@ test("send and raise expose optional free text kinds and statuses and dynamic fi
     transport: { status: () => "idle", wake() {}, sendUser() {} } });
   t.after(() => core.close());
   const run = registeredTools(core, messageFormat(config));
-  const schema = run.tools.get("send")!.parameters as {
+  const schema = (run.tools.get("send") ?? assert.fail("Expected run.tools.get")).parameters as {
     properties: Record<string, { enum?: string[]; description: string }>; required: string[];
   };
   assert.deepEqual(schema.required, ["topic", "body"]);
@@ -624,7 +624,7 @@ test("send and raise expose optional free text kinds and statuses and dynamic fi
   await run("open_topic", { goal: "去机场" });
   assert.match(String(await run("send", { topic: "T-1", to: "b", type: " Hand-off ", body: "查车次", note_to_self: "改签记录" })), /已发 m-1/);
   assert.match(String(await run("read_topic", { topic: "T-1" }, "b")), /note_to_self：改签记录/);
-  assert.equal((run.tools.get("raise")!.parameters as { properties: { request: { type: string } } }).properties.request.type, "string");
+  assert.equal(((run.tools.get("raise") ?? assert.fail("Expected run.tools.get")).parameters as { properties: { request: { type: string } } }).properties.request.type, "string");
   assert.match(String(await run("raise", { reason: "", request: "m-1" }, "b")), /卡在哪里/);
   assert.match(String(await run("raise", { reason: "车次找不到", request: "m-1" }, "b")), /已 raise m-2/);
   assert.equal(core.request("m-1")?.state, "raised");

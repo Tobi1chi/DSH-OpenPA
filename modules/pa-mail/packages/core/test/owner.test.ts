@@ -49,7 +49,8 @@ test("PA 邮箱只信顶层 trusted authserv、严格校验 From 域和 To/Cc，
   const forwarded = note("无分隔");
   assert.deepEqual({ verified: forwarded?.verified, text: forwarded?.text }, { verified: true, text: "" });
   assert.match(forwarded?.how || "", /无法分清/);
-  const event = f.events.find(e => e.id.endsWith("good@test"))!;
+  const event = f.events.find(e => e.id.endsWith("good@test"));
+  assert.ok(event != null);
   assert.equal(event.kind, "mail.new");
   assert.equal(event.asked, false);
   assert.equal(event.trust, "external");

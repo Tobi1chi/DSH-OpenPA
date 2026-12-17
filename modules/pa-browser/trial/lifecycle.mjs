@@ -380,7 +380,7 @@ async function stateRoundTrip(name, site) {
   } finally {
     await source?.close();
     await target?.close();
-    try { await truncate(stateFile, 0); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    await truncateIfPresent(stateFile);
     await stopOwned(scope);
   }
 }
@@ -442,7 +442,7 @@ async function m7(name, site) {
   return { state, daemon, termination, killed, note: 'Chrome user-data-dir 重启由 playwright-core 控制；MCP 无 state save/load，stdio 服务器是被终止的工具进程。' };
 }
 
-async function m7Control(name, site) {
+async function m7Control(_name, site) {
   const cleanClose = [];
   for (let i = 0; i < sampleCount; i++) cleanClose.push(await observed(() => profileRestart('Browser.close', site), site));
   return { cleanClose, note: '使用同一 Chrome 启动参数，和信号样本一样在认证状态验证后等待 2 秒，通过 CDP Browser.close 正常关闭以作为对照。' };
@@ -1081,7 +1081,7 @@ async function m8Sample(name, site) {
     await x11?.cleanup();
     await stopOwned(scope);
     for (const filename of ['vnc-password', 'Xauthority']) {
-      try { await truncate(join(scope, 'xs', filename), 0); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      await truncateIfPresent(join(scope, 'xs', filename));
     }
   }
 }
@@ -1124,3 +1124,7 @@ async function main() {
 export { launchChrome, toolTarget, connectCore, pageTarget, login, startX11, screenClick, requirePass, pageId, reportError };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+
+async function truncateIfPresent(path) {
+  try { await truncate(path, 0); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+}

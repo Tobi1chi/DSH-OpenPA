@@ -79,7 +79,7 @@ createServer(async (req, res) => {
   const messages = json.messages ?? []
   const tools = new Set((json.tools ?? []).map(t => t.function?.name))
   const isReal = m => m.role === 'user' && !/^\s*(<|Time sampled|\{)/.test(textOf(m.content))
-  let at = messages.findLastIndex(isReal)
+  const at = messages.findLastIndex(isReal)
   const q = at < 0 ? '' : textOf(messages[at].content)
   // 找最近一条能命中剧本的用户消息
   const userTexts = messages.map((m, i) => [m, i]).filter(([m]) => isReal(m))

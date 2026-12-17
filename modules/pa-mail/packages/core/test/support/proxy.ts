@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { connect, type Socket } from "node:net";
 import { listen } from "./socket.ts";
 
@@ -21,9 +22,9 @@ export async function fakeProxy(kind: "http" | "socks5" | "socks4", destinations
         const reply = kind === "http" ? "HTTP/1.1 200 Connection Established\r\n\r\n"
           : kind === "socks4" ? Buffer.from([0, 90, 0, 0, 0, 0, 0, 0]) : Buffer.from([5, 0, 0, 1, 127, 0, 0, 1, 0, 0]);
         socket.write(reply);
-        if (leftover.length) upstream!.write(leftover);
-        upstream!.pipe(socket);
-        socket.pipe(upstream!);
+        if (leftover.length) (upstream ?? invariantFailure("Expected upstream")).write(leftover);
+        (upstream ?? invariantFailure("Expected upstream")).pipe(socket);
+        socket.pipe((upstream ?? invariantFailure("Expected upstream")));
         socket.resume();
       });
     }

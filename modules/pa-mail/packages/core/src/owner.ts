@@ -1,3 +1,4 @@
+import { fail as invariantFailure } from "node:assert/strict";
 import { Resolver } from "node:dns/promises";
 import type { ImapFlow } from "imapflow";
 import { dkimVerify } from "mailauth/lib/dkim/verify.js";
@@ -66,7 +67,7 @@ async function checkDkim(source: Buffer, lookup: ServiceOptions["dnsResolver"], 
   try {
     const lookupTxt = async (name: string, rr: string) => {
       stop.throwIfAborted();
-      return (lookup ? await lookup(name, rr) : await resolver!.resolveTxt(name)) as string[][] | string[];
+      return (lookup ? await lookup(name, rr) : await (resolver ?? invariantFailure("Expected resolver")).resolveTxt(name)) as string[][] | string[];
     };
     const timedOut = new Promise<never>((_, reject) => {
       if (stop.aborted) reject(stop.reason);

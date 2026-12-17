@@ -31,7 +31,7 @@
           "status": "super_node",
           "type": "super_node",
           "stage": "感知",
-          "spec": "连接器声明可观测状态和事件。网关提供列、搜、读工具，把 sense.<来源>.<种类> 事件逐条送往总线，另给心跳提供状态与聚合变化。\n提供服务：paSense\n使用服务：paAgenda、paAgentmsg、paMailSource\n注册工具：source_list、source_read、source_search\n发布事件：sense.*\n代码：modules/pa-sense",
+          "spec": "连接器声明可观测状态和事件。网关提供列、搜、读工具，把 sense.<来源>.<种类> 事件逐条送往总线，另给心跳提供状态与聚合变化。\n提供服务：paSense\n使用服务：paAgenda、paAgentmsg、paExperience、paMailSource\n注册工具：source_list、source_read、source_search\n发布事件：sense.*\n代码：modules/pa-sense",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -287,7 +287,7 @@
           "status": "fog",
           "type": "port",
           "stage": "感知",
-          "spec": "不用大模型轮询网页，只有实质变化才唤醒注意力中枢。",
+          "spec": "不用大模型轮询网页，只有实质变化才唤醒Watch。",
           "impl": "planned",
           "file_path": "",
           "last_tag": ""
@@ -336,7 +336,7 @@
       "status": "super_node",
       "type": "stage",
       "stage": "",
-      "spec": "筛选常规外部消息，判断现在说、留到晨报还是不说。主 PA 可另设结构化订阅。\n包含：注意力中枢",
+      "spec": "筛选常规外部消息，判断现在说、留到晨报还是不说。主 PA 可另设结构化订阅。\n包含：Watch",
       "impl": "built",
       "file_path": "",
       "last_tag": "",
@@ -344,12 +344,12 @@
       "promoted": true,
       "children": [
         {
-          "id": "agent_info",
-          "label": "注意力中枢",
+          "id": "agent_watch",
+          "label": "Watch",
           "status": "solid",
           "type": "agent",
           "stage": "注意力",
-          "spec": "筛选常规外部消息，判断现在说、攒进晨报还是不说。跟进用户的承诺，设置复查提醒。需要联系用户时交给主 PA。\n常驻会话 pa-info\n订阅：sense.*、mail.*、dream.followups\n工具：source_list、source_search、source_read、memory_deep_search、surfacing_recent、watch、open_topic、update_card、read_topic、send、raise",
+          "spec": "短时检查外部事件，给出带引用的候选判断，宿主执行配额与重试。\n收到事件时按次 Fork，只允许读取本批次授权的引用。",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -359,11 +359,9 @@
         }
       ],
       "inner_edges": [],
-      "entry_children": [
-        "agent_info"
-      ],
+      "entry_children": [],
       "exit_children": [
-        "agent_info"
+        "agent_watch"
       ],
       "refs": []
     },
@@ -373,7 +371,7 @@
       "status": "super_node",
       "type": "stage",
       "stage": "",
-      "spec": "只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。\n包含：pa-imgateway · IM 网关、pa-remote · 远程边缘、pa-voice · 语音、pa-ui · 网页界面、主 PA",
+      "spec": "只有这里对用户说话：聊天回复、主动提醒、晨报和网页界面。\n包含：pa-imgateway · IM 网关、pa-remote · 远程边缘、pa-voice · 语音、pa-ui · 网页界面、主 PA、PA-Mobile",
       "impl": "built",
       "file_path": "",
       "last_tag": "",
@@ -487,6 +485,38 @@
                 "date": ""
               },
               "refs": []
+            },
+            {
+              "id": "pa_imgateway__wecom",
+              "label": "@pa-imgateway/wecom",
+              "status": "solid",
+              "type": "port",
+              "stage": "交互",
+              "spec": "企业微信智能机器人长连接通道。代码：modules/pa-imgateway/wecom",
+              "file_path": "modules/pa-imgateway/wecom",
+              "last_tag": "",
+              "impl": "built",
+              "verify": {
+                "level": "unit",
+                "date": ""
+              },
+              "refs": []
+            },
+            {
+              "id": "pa_imgateway__weixin",
+              "label": "@pa-imgateway/weixin",
+              "status": "solid",
+              "type": "port",
+              "stage": "交互",
+              "spec": "插件包。代码：modules/pa-imgateway/weixin",
+              "file_path": "modules/pa-imgateway/weixin",
+              "last_tag": "",
+              "impl": "built",
+              "verify": {
+                "level": "unit",
+                "date": ""
+              },
+              "refs": []
             }
           ],
           "inner_edges": [
@@ -506,13 +536,17 @@
             "pa_imgateway__feishu",
             "pa_imgateway__conformance",
             "pa_imgateway__dsh",
-            "pa_imgateway__telegram"
+            "pa_imgateway__telegram",
+            "pa_imgateway__wecom",
+            "pa_imgateway__weixin"
           ],
           "exit_children": [
             "pa_imgateway__app",
             "pa_imgateway__feishu",
             "pa_imgateway__core",
-            "pa_imgateway__telegram"
+            "pa_imgateway__telegram",
+            "pa_imgateway__wecom",
+            "pa_imgateway__weixin"
           ],
           "refs": [
             "modules/pa-imgateway"
@@ -524,7 +558,7 @@
           "status": "solid",
           "type": "plugin",
           "stage": "交互",
-          "spec": "无 Tailscale 的 P2P 优先远程接入与媒体边缘（Go pion/webrtc sidecar + Noise IK 零知识加密）：提供桌面扫码配对与设备吊销、冷控制面多路复用、浏览器只读/租约接管桥与低带宽 WebRTC 音视频桥。\n提供服务：paRemote\n使用服务：paAgentmsg、paBrowser、paImGateway、paMobileMemory、paSense\n发布事件：mobile.sample\n代码：modules/pa-remote",
+          "spec": "Go sidecar 通过 Noise IK 加密配对连接，承载控制、设备吊销、浏览器接管与 WebRTC。按配对隔离边缘命令、回执和感知记录，向主 PA 提供节点操作。\n提供服务：paMobileEdge、paRemote\n使用服务：paAgentmsg、paBrowser、paImGateway、paMobileMemory、paSense\n发布事件：mobile.sample\n代码：modules/pa-remote",
           "file_path": "modules/pa-remote",
           "last_tag": "",
           "impl": "built",
@@ -679,7 +713,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "交互",
-          "spec": "处理用户交办、晨报和主动联系。空闲心跳查看状态与变化摘要，按需查原文或设置 watch。被唤醒后自行决定是否行动和联系用户。\n常驻会话 pa-main\n订阅：digest.morning\n工具：im_send、voice_call、send、raise、open_topic、read_topic、update_card、watch、browser、coding、send_message、web_search、pa_read、calendar、todo、memory_deep_search、memory_feedback、mail_search、mail_read、mail_draft、mail_send、source_list、source_search、source_read",
+          "spec": "处理用户交办、晨报和主动联系。对 Watch 和自主探索分支送来的建议独立判断。提醒与承诺由定时器和现状卡跟进。\n常驻会话 pa-main\n订阅：digest.morning\n工具：discussion、morning_brief、im_send、voice_call、send、raise、open_topic、read_topic、update_card、watch、browser、coding、send_message、web_search、pa_read、calendar、todo、memory_deep_search、memory_save_result、journal_read、journal_write、mail_search、mail_read、mail_draft、mail_send、source_list、source_search、source_read、node、observe、service、script",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -689,12 +723,15 @@
         },
         {
           "id": "mobile_app",
-          "label": "手机 App",
-          "status": "fog",
-          "type": "port",
           "stage": "交互",
-          "spec": "原生推送、审批卡片与受控的手机数据采集。",
-          "impl": "planned",
+          "label": "PA-Mobile",
+          "spec": "独立 pa-mobile 仓库。Flutter 提供对话与管理，Android 原生 Sense Runtime 承载实体、JS 程序、事件和自动化。详见 docs/design/mobile-edge.md 与手机仓库 .arch/dashboard.html。",
+          "refs": [
+            "docs/design/mobile-edge.md"
+          ],
+          "status": "solid",
+          "type": "port",
+          "impl": "built",
           "file_path": "",
           "last_tag": ""
         },
@@ -748,12 +785,19 @@
           "contract": "工具 im_send、voice_call"
         },
         {
+          "from": "pa_remote",
+          "to": "mobile_app",
+          "kind": "bidirectional",
+          "contract": "已配对的命令下发、状态上报与执行回执"
+        },
+        {
           "from": "pa_ui",
           "to": "agent_main",
           "contract": "网页对话进主会话 pa-main"
         }
       ],
       "entry_children": [
+        "pa_remote",
         "pa_imgateway",
         "pa_ui",
         "agent_main"
@@ -773,7 +817,7 @@
       "status": "super_node",
       "type": "stage",
       "stage": "",
-      "spec": "夜里读当天的日志，写长期记忆，记下用户有没有理会昨天的提醒，把要跟进的事交给注意力中枢。\n包含：pa-mem · 记忆、夜间整理",
+      "spec": "白天按需写日记。夜里核对原始证据、整理长期记忆和提醒反馈，次日主会话接续思考，Watch接收跟进事项。\n包含：pa-mem · 记忆、自主探索、Recall、夜间整理、PA 日记与跨天回顾",
       "impl": "built",
       "file_path": "",
       "last_tag": "",
@@ -786,7 +830,7 @@
           "status": "super_node",
           "type": "super_node",
           "stage": "整理",
-          "spec": "长期记忆库与召回（命中时在对话尾部附召回块）、当日原始日志、夜间整理用的读日志和提交记忆工具、主 PA 的记忆纠正。\n提供服务：paMemoryDream、paMobileMemory\n注册工具：daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_deep_search、memory_feedback、memory_history、memory_propose、memory_search、negatives\n代码：modules/pa-mem",
+          "spec": "忆灵白天保存 L0 与自然语言日记，夜间按来源排除，成功提交后切换静态双 L2。主 PA 与 Dreaming 可读写日记。日记和主观回顾不能代替用户事实的原始证据。\n提供服务：paCognition、paExperience、paMemoryCommands、paMemoryDream、paMobileMemory\n使用服务：paAgentmsg、paCli、paFork、paSense\n注册工具：daylog_overview、daylog_result、daylog_turn、dream_exclude、dream_finish、dream_note、dream_preview、history_search、journal_read、journal_write、memory_deep_search、memory_feedback、memory_history、memory_propose、memory_save_result、memory_search、negatives\n代码：modules/pa-mem",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -869,33 +913,98 @@
           ]
         },
         {
-          "id": "agent_dream",
-          "label": "夜间整理",
+          "id": "agent_heartbeat",
+          "label": "自主探索",
           "status": "solid",
           "type": "agent",
           "stage": "整理",
-          "spec": "每晚开一个新会话，读当天日志，提交长期记忆、写晨间笔记、把承诺交给注意力中枢、记下用户对昨天主动提醒的反应、整理现状卡。\nDSH 预设 dream，每晚一个新会话\n工具：card_close、card_retitle、cards_review、daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_history、memory_propose、memory_search、negatives、source_list、source_read、source_search、surfacing_mark、surfacing_yesterday",
+          "spec": "沿用双 L2、近期交流和自己的线索，可以安静结束或约定下一次探索。用户来信优先。\n空闲时用主模型按次 Fork。授权后只读 pa mem，宿主确认日记和内部话题。",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
           "refs": [
             "profile/cordis.patch.yml"
           ]
+        },
+        {
+          "id": "agent_recall",
+          "label": "Recall",
+          "status": "solid",
+          "type": "agent",
+          "stage": "整理",
+          "spec": "快速筛选先交给本步。后续步骤接收已经核实且未交付的补充引用，轮次结束即取消。\n主会话并行启动的只读 Fork，通过 pa mem 核对 L1 和 L0。",
+          "impl": "built",
+          "file_path": "",
+          "last_tag": "",
+          "refs": [
+            "profile/cordis.patch.yml"
+          ]
+        },
+        {
+          "id": "agent_dream",
+          "label": "夜间整理",
+          "status": "solid",
+          "type": "agent",
+          "stage": "整理",
+          "spec": "PA 每晚在独立会话中回看日记和日志，核实长期记忆，整理现状卡与提醒反馈。可为次日的自己留下思考，承诺由主 PA 复查。\npaFork 从主会话派生，每晚核对共同证据并独立修订 user 和 self\n工具：card_close、card_retitle、cards_review、daylog_overview、daylog_result、daylog_turn、dream_brief、dream_exclude、dream_finish、dream_note、dream_preview、dream_topic、history_search、journal_read、journal_write、memory_history、memory_propose、memory_search、morning_brief、negatives、source_list、source_read、source_search、surfacing_mark、surfacing_yesterday",
+          "impl": "built",
+          "file_path": "",
+          "last_tag": "",
+          "refs": [
+            "profile/cordis.patch.yml"
+          ]
+        },
+        {
+          "id": "pa_journal",
+          "stage": "整理",
+          "label": "PA 日记与跨天回顾",
+          "verify": {
+            "level": "api",
+            "date": "2026-12-15"
+          },
+          "spec": "pa-mem 里的日记独立于 L0 原话。自主探索不向主会话写入空轮次。Dreaming 读完本周期日记后核对来源，自己的推想不能充当用户事实。",
+          "refs": [
+            ".arch/journal.md"
+          ],
+          "status": "solid",
+          "type": "port",
+          "impl": "built",
+          "file_path": "",
+          "last_tag": ""
         }
       ],
       "inner_edges": [
         {
           "from": "agent_dream",
           "to": "pa_memory",
-          "contract": "工具 daylog_overview、daylog_result、daylog_turn、dream_finish、dream_note、history_search、memory_history、memory_propose、memory_search、negatives"
+          "contract": "工具 daylog_overview、daylog_result、daylog_turn、dream_exclude、dream_finish、dream_note、dream_preview、history_search、journal_read、journal_write、memory_history、memory_propose、memory_search、negatives"
+        },
+        {
+          "from": "agent_heartbeat",
+          "to": "pa_journal",
+          "contract": "有新进展才写入个人日记，交给夜间整理复核"
+        },
+        {
+          "from": "pa_memory",
+          "to": "agent_recall",
+          "contract": "初步候选、近期可见对话与本轮问题"
+        },
+        {
+          "from": "pa_memory",
+          "to": "pa_journal",
+          "contract": "按本地日期读取日记，追加带时间和可选出处的条目"
         }
       ],
       "entry_children": [
         "pa_memory",
-        "agent_dream"
+        "agent_dream",
+        "agent_heartbeat"
       ],
       "exit_children": [
-        "agent_dream"
+        "pa_memory",
+        "agent_dream",
+        "agent_heartbeat",
+        "agent_recall"
       ],
       "refs": []
     },
@@ -1126,7 +1235,7 @@
       "status": "super_node",
       "type": "stage",
       "stage": "",
-      "spec": "DSH 运行时、消息总线，以及组装和定时任务。\n包含：pa-agentmsg · 消息总线、pa-shell · 组装与定时、DeepSeek Harness",
+      "spec": "DSH 运行时、消息总线，以及组装和定时任务。\n包含：pa-fork · 会话分支、pa-agentmsg · 消息总线、pa-shell · 组装与定时、DeepSeek Harness",
       "impl": "built",
       "file_path": "",
       "last_tag": "",
@@ -1134,12 +1243,30 @@
       "promoted": true,
       "children": [
         {
+          "id": "pa_fork",
+          "label": "pa-fork · 会话分支",
+          "status": "solid",
+          "type": "plugin",
+          "stage": "底座",
+          "spec": "从父会话最近完成的轮次派生独立会话，管理分支的身份、取消和释放。\n提供服务：paFork\n使用服务：paAgentmsg、paCognition\n代码：packages/fork",
+          "file_path": "packages/fork",
+          "last_tag": "",
+          "impl": "built",
+          "verify": {
+            "level": "none",
+            "date": ""
+          },
+          "refs": [
+            "packages/fork"
+          ]
+        },
+        {
           "id": "pa_agentmsg",
           "label": "pa-agentmsg · 消息总线",
           "status": "super_node",
           "type": "super_node",
           "stage": "底座",
-          "spec": "管理消息、话题、现状卡、主动提醒及反应。watch 支持定时、话题和事件，结构化订阅在聚合前逐条匹配。消息先落库再唤醒，处理完才算送达。\n提供服务：paAgentmsg\n使用服务：paImGateway、paPolicy、paSense\n注册工具：card_close、card_retitle、cards_review、open_topic、raise、read_topic、send、send_message、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
+          "spec": "管理消息、话题、现状卡、主动提醒及反应。watch 支持定时、话题和事件，结构化订阅在聚合前逐条匹配。消息先落库再唤醒，处理完才算送达。\n提供服务：paAgentmsg\n使用服务：paCli、paCognition、paExperience、paFork、paImGateway、paMobileEdge、paPolicy、paSense\n注册工具：card_close、card_retitle、cards_review、discussion、dream_brief、dream_topic、morning_brief、node、observe、open_topic、raise、read_topic、script、send、service、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n发布事件：dream.done\n代码：modules/pa-agentmsg",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -1201,7 +1328,7 @@
           "status": "solid",
           "type": "plugin",
           "stage": "底座",
-          "spec": "组装发行 profile；每晚开夜间整理会话，早上发晨报事件；网页设置与登录；bin/pa 命令。\n提供服务：paJobs\n使用服务：paAgenda、paAgentmsg、paMemoryDream\n注册工具：calendar、todo\n发布事件：digest.morning、dream.done、dream.failed、dream.followups\n代码：packages/shell",
+          "spec": "组装发行 profile、Shell 执行与分支命令通道；每晚开夜间整理会话，早上发晨报事件；网页设置与登录；bin/pa 命令。\n提供服务：paCli、paJobs\n使用服务：paAgenda、paAgentmsg、paCognition、paFork、paMemoryCommands、paMemoryDream\n注册工具：calendar、shell、todo\n发布事件：digest.morning、dream.done、dream.failed、dream.followups\n代码：packages/shell",
           "file_path": "packages/shell",
           "last_tag": "",
           "impl": "built",
@@ -1274,17 +1401,38 @@
       ],
       "inner_edges": [
         {
+          "from": "pa_fork",
+          "to": "pa_agentmsg",
+          "kind": "bidirectional",
+          "dep": true,
+          "contract": "调用 paAgentmsg ⇄ 调用 paFork"
+        },
+        {
+          "from": "pa_agentmsg",
+          "to": "pa_shell",
+          "dep": true,
+          "contract": "调用 paCli"
+        },
+        {
           "from": "pa_shell",
           "to": "pa_agentmsg",
           "contract": "调用 paAgentmsg；发布事件 digest.morning、dream.done、dream.failed、dream.followups"
+        },
+        {
+          "from": "pa_shell",
+          "to": "pa_fork",
+          "dep": true,
+          "contract": "调用 paFork"
         }
       ],
       "entry_children": [
         "pa_agentmsg",
         "pa_shell",
+        "pa_fork",
         "dsh_core"
       ],
       "exit_children": [
+        "pa_fork",
         "pa_agentmsg",
         "pa_shell"
       ],
@@ -1292,6 +1440,30 @@
     }
   ],
   "edges": [
+    {
+      "from": "stage_base",
+      "to": "stage_digest",
+      "contract": "pa-fork · 会话分支 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paExperience；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paCognition；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryCommands；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryDream；pa-shell · 组装与定时 → 夜间整理：每晚开整理会话，一直跑到结束；pa-agentmsg · 消息总线 → 自主探索：持久化计时，到期且主会话空闲时派生"
+    },
+    {
+      "from": "stage_digest",
+      "to": "stage_base",
+      "dep": true,
+      "contract": "pa-mem · 记忆 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-mem · 记忆 → pa-shell · 组装与定时：调用 paCli；pa-mem · 记忆 → pa-fork · 会话分支：调用 paFork；夜间整理 → pa-agentmsg · 消息总线：工具 card_close、card_retitle、cards_review、dream_brief、dream_topic、morning_brief、surfacing_mark、surfacing_yesterday"
+    },
+    {
+      "from": "stage_digest",
+      "to": "stage_sense",
+      "kind": "bidirectional",
+      "dep": true,
+      "contract": "pa-mem · 记忆 → pa-sense · 来源接入：调用 paSense；夜间整理 → pa-sense · 来源接入：工具 source_list、source_read、source_search ⇄ pa-sense · 来源接入 → pa-mem · 记忆：调用 paExperience"
+    },
+    {
+      "from": "stage_base",
+      "to": "stage_interaction",
+      "kind": "bidirectional",
+      "contract": "pa-agentmsg · 消息总线 → pa-remote · 远程边缘：调用 paMobileEdge；pa-agentmsg · 消息总线 → 主 PA：定时提醒、显式订阅或经审核的主动建议；pa-shell · 组装与定时 → 主 PA：事件 digest.morning ⇄ pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-voice · 语音 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-shell · 组装与定时：调用 paJobs；主 PA → pa-agentmsg · 消息总线：工具 discussion、morning_brief、send、raise、open_topic、read_topic、update_card、watch、send_message、node、observe、service、script；主 PA → DeepSeek Harness：工具 coding、web_search"
+    },
     {
       "from": "stage_base",
       "to": "stage_act",
@@ -1307,12 +1479,6 @@
     },
     {
       "from": "stage_interaction",
-      "to": "stage_base",
-      "kind": "bidirectional",
-      "contract": "pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-voice · 语音 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-shell · 组装与定时：调用 paJobs；主 PA → pa-agentmsg · 消息总线：工具 send、raise、open_topic、read_topic、update_card、watch、send_message；主 PA → DeepSeek Harness：工具 coding、web_search ⇄ pa-agentmsg · 消息总线 → 主 PA：连续空闲后的心跳，或显式 watch 命中的事件和订阅备注；pa-shell · 组装与定时 → 主 PA：事件 digest.morning"
-    },
-    {
-      "from": "stage_interaction",
       "to": "stage_act",
       "contract": "pa-remote · 远程边缘 → pa-browser · 浏览器：调用 paBrowser；pa-ui · 网页界面 → pa-browser · 浏览器：调用 paBrowser；主 PA → 浏览器助理：工具 browser；主 PA → pa-policy · 审查与审批：工具 pa_read"
     },
@@ -1320,7 +1486,7 @@
       "from": "stage_interaction",
       "to": "stage_digest",
       "dep": true,
-      "contract": "pa-remote · 远程边缘 → pa-mem · 记忆：调用 paMobileMemory；主 PA → pa-mem · 记忆：工具 memory_deep_search、memory_feedback"
+      "contract": "pa-remote · 远程边缘 → pa-mem · 记忆：调用 paMobileMemory；主 PA → pa-mem · 记忆：工具 memory_deep_search、memory_save_result、journal_read、journal_write"
     },
     {
       "from": "stage_interaction",
@@ -1333,41 +1499,6 @@
       "to": "stage_act",
       "dep": true,
       "contract": "pa-mail · 邮件 → pa-policy · 审查与审批：调用 paPolicy"
-    },
-    {
-      "from": "stage_base",
-      "to": "stage_digest",
-      "contract": "pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryDream；pa-shell · 组装与定时 → 夜间整理：每晚开整理会话，一直跑到结束"
-    },
-    {
-      "from": "stage_attention",
-      "to": "stage_sense",
-      "dep": true,
-      "contract": "注意力中枢 → pa-sense · 来源接入：工具 source_list、source_search、source_read"
-    },
-    {
-      "from": "stage_attention",
-      "to": "stage_digest",
-      "dep": true,
-      "contract": "注意力中枢 → pa-mem · 记忆：工具 memory_deep_search"
-    },
-    {
-      "from": "stage_attention",
-      "to": "stage_base",
-      "dep": true,
-      "contract": "注意力中枢 → pa-agentmsg · 消息总线：工具 surfacing_recent、watch、open_topic、update_card、read_topic、send、raise"
-    },
-    {
-      "from": "stage_digest",
-      "to": "stage_base",
-      "dep": true,
-      "contract": "夜间整理 → pa-agentmsg · 消息总线：工具 card_close、card_retitle、cards_review、surfacing_mark、surfacing_yesterday"
-    },
-    {
-      "from": "stage_digest",
-      "to": "stage_sense",
-      "dep": true,
-      "contract": "夜间整理 → pa-sense · 来源接入：工具 source_list、source_read、source_search"
     },
     {
       "from": "user",
@@ -1383,17 +1514,12 @@
     {
       "from": "stage_attention",
       "to": "stage_interaction",
-      "contract": "注意力中枢 → 主 PA：用 send 转交要告诉用户的事"
-    },
-    {
-      "from": "stage_sense",
-      "to": "stage_attention",
-      "contract": "pa-sense · 来源接入 → 注意力中枢：事件 sense.*；pa-mail · 邮件 → 注意力中枢：事件 mail.account、mail.new"
+      "contract": "Watch → 主 PA：宿主验证判断后入队"
     },
     {
       "from": "stage_digest",
-      "to": "stage_attention",
-      "contract": "夜间整理 → 注意力中枢：事件 dream.followups"
+      "to": "stage_interaction",
+      "contract": "自主探索 → 主 PA：仅经免打扰和配额检查的建议，由主 PA 判断是否联系用户；Recall → 主 PA：仅同一轮下一次推理前交付有效引用；夜间整理 → 主 PA：成功事务保存周期边界、静态双文档和反思，dream.done 仅通知批次"
     }
   ]
 }
