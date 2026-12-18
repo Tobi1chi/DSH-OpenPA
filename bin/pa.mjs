@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pa memory-init | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
+// pa memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -20,10 +20,10 @@ const cli = (name, args, opts) => {
 // 主 PA 的口吻：运行目录下的 persona.md（或 PA_PERSONA_FILE 指的文件），没有就用默认口吻。
 const readPersona = file => existsSync(file) ? readFileSync(file, "utf8").trim() : "";
 
-function env() {
+function env({ readOnly = false } = {}) {
   const out = { ...process.env }, file = process.env.PA_ENV ?? join(root, ".env");
   if (existsSync(file)) {
-    chmodSync(file, 0o600);
+    if (!readOnly) chmodSync(file, 0o600);
     for (const line of readFileSync(file, "utf8").split("\n")) {
       const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/.exec(line);
       if (m?.[2]) out[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
@@ -36,6 +36,7 @@ function env() {
   const models = {
     PA_MAIN_MODEL: out.PA_MAIN_MODEL || fallback, PA_BROWSER_MODEL: out.PA_BROWSER_MODEL || (out.OPENAI_API_KEY ? terra : flash),
     PA_CODING_MODEL: out.PA_CODING_MODEL || (out.OPENAI_API_KEY ? terra : flash),
+    PA_HEARTBEAT_MODEL: out.PA_HEARTBEAT_MODEL || "", PA_VOICE_FORK_MODEL: out.PA_VOICE_FORK_MODEL || "",
     PA_BACKGROUND_MODEL: out.PA_BACKGROUND_MODEL || "", PA_WATCH_MODEL: out.PA_WATCH_MODEL || "", PA_RECALL_MODEL: out.PA_RECALL_MODEL || "", PA_DREAM_MODEL: out.PA_DREAM_MODEL || fallback,
   };
   // 模型写成「服务商/模型」。除 DeepSeek 直连和带 key 的 openai 外，其余服务商都走 pi-ai 的目录路由，
@@ -106,6 +107,18 @@ async function start() {
     process.exit(1);
   }
   const use = setup(), e = env();
+  if (e.PA_PI_ROUTES.split(",").includes("openai-codex")) {
+    // An explicit pi-ai models list replaces the catalog. Keep the installed IDs
+    // and defer to native metadata as soon as the catalog knows Astra 6.3.
+    const { getBuiltinModels } = await import("@earendil-works/pi-ai/providers/all");
+    const models = getBuiltinModels("openai-codex").map(({ id }) => ({ id }));
+    if (!models.some(m => m.id === "gpt-6.3-astra")) {
+      e.PA_CODEX_MODELS = JSON.stringify([...models, {
+        id: "gpt-6.3-astra", name: "GPT-6.3 Astra", contextWindow: 272000, input: ["text", "image"],
+        reasoningEfforts: { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+      }]);
+    }
+  }
   if (!e.DEEPSEEK_API_KEY && !e.OPENAI_API_KEY) { console.error(`先在 ${join(root, ".env")} 里填 DEEPSEEK_API_KEY`); process.exit(1); }
   const fd = openSync(log, "a", 0o600);
   writeFileSync(fd, `=== start ${new Date().toISOString()}\n`);
@@ -194,9 +207,20 @@ const commands = {
   routes: () => {
     const e=env();
     const background=e.PA_BACKGROUND_MODEL||e.PA_MAIN_MODEL;
-    console.log(JSON.stringify({main:e.PA_MAIN_MODEL,background,recall:e.PA_RECALL_MODEL||background,watch:e.PA_WATCH_MODEL||background,dream:e.PA_DREAM_MODEL,pi:e.PA_PI_ROUTES},null,2));
+    console.log(JSON.stringify({
+      main:e.PA_MAIN_MODEL, mainEffort:e.PA_MAIN_EFFORT, background,
+      recall:e.PA_RECALL_MODEL||background, watch:e.PA_WATCH_MODEL||background,
+      heartbeat:e.PA_HEARTBEAT_MODEL||background, voice:e.PA_VOICE_FORK_MODEL||e.PA_MAIN_MODEL,
+      dream:e.PA_DREAM_EXPLICIT==="1" ? e.PA_DREAM_MODEL : e.PA_MAIN_MODEL,
+      browser:e.PA_BROWSER_MODEL, coding:e.PA_CODING_MODEL, pi:e.PA_PI_ROUTES,
+    },null,2));
   },
   trace: async () => (await import("../packages/fork/src/trace.ts")).inspectTrace(data,rest),
+  async "memory-import"() {
+    const { importMemory } = await import("./memory-import.mjs");
+    try { importMemory(rest, env, alive); }
+    catch (error) { console.error(error.message); process.exitCode = 1; }
+  },
   async "memory-init"() {
     const { PaMemory } = await import("@pa-mem/core");
     const dbPath = join(data, "pa-mem/mem.db");
@@ -222,5 +246,5 @@ const commands = {
     { env: { ...process.env, PA_DATA_DIR: data }, stdio: "inherit" })),
   dump: () => process.exit(spawnSync(bin("dsh"), ["--profile", "pa", "--dump-config"], { env: env(), stdio: "inherit" }).status ?? 1),
 };
-if (!commands[cmd]) { console.log("pa routes | trace | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
+if (!commands[cmd]) { console.log("pa routes | trace | memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
 await commands[cmd]();

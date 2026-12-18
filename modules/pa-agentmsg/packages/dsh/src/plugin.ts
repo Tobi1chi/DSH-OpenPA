@@ -191,9 +191,12 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   const selected = (c: AgentConfig) => {
     const key = value(config.roleModels)?.[c.id];
     const separator = key?.indexOf("/") ?? -1;
-    if (key && separator > 0) return { provider: key.slice(0, separator), model: key.slice(separator + 1) };
     const fallback = ctx.agentDefaultModel.currentSelection();
-    return c.provider || c.model ? { provider: c.provider || fallback.provider, model: c.model || fallback.model } : fallback;
+    const route = key && separator > 0
+      ? { provider: key.slice(0, separator), model: key.slice(separator + 1) }
+      : { provider: c.provider || fallback.provider, model: c.model || fallback.model };
+    if (c.main && route.provider === fallback.provider && route.model === fallback.model) return fallback;
+    return route;
   };
   ctx.inject(["settings"], child => {
     const settings = Reflect.get(child, "settings") as { configure(options: { auto: boolean }, owner: Context["fiber"]): () => void };
@@ -529,7 +532,8 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     backgroundRoute:role=>value(config.roleModels)?.[role]||process.env["PA_"+role.toUpperCase()+"_MODEL"]||value(config.roleModels)?.background||process.env.PA_BACKGROUND_MODEL,
     modelRoles: () => [...configs.map(({ id, name, main, provider, model }) => ({
       id, name, main, defaultModel: provider && model ? provider + "/" + model : undefined,
-    })),...["background","recall","watch"].map(id=>({id,name:({background:"后台默认",recall:"记忆回查",watch:"关注判断"} as Record<string,string>)[id],defaultModel:process.env["PA_"+id.toUpperCase()+"_MODEL"]||process.env.PA_BACKGROUND_MODEL}))],
+    })), ...Object.entries({ background: "后台默认", recall: "记忆回查", watch: "关注判断", heartbeat: "空闲探索" })
+      .map(([id, name]) => ({ id, name, defaultModel: process.env["PA_" + id.toUpperCase() + "_MODEL"] || undefined }))],
     openCards: core.openCards,
     closedCards: core.closedCards,
     cardDetail: id => core.card(id) ? core.cardDetail(id) : null,

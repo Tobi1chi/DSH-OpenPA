@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { parseArgs } from "node:util";
 import { homedir } from "node:os";
@@ -19,7 +19,10 @@ requireCdpPort(c.cdpPort);
 switch (command) {
   case "install": {
     const target = resolve(values["runtime-dir"] ?? join(homedir(), ".config/systemd/user"));
-    const files = units(c, dataDir, realpathSync(process.argv[1]));
+    // Chrome can outlive several PA releases. Pin an existing data link to its persistent target.
+    const serviceDataDir = lstatSync(dataDir, { throwIfNoEntry: false })?.isSymbolicLink()
+      ? realpathSync(dataDir) : dataDir;
+    const files = units(c, serviceDataDir, realpathSync(process.argv[1]));
     if (!values.print) mkdirSync(target, { recursive: true });
     for (const [name, contents] of Object.entries(files)) {
       if (values.print) console.log(`# ${name}\n${contents}`);

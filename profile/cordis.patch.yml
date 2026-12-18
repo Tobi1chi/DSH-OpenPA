@@ -29,6 +29,7 @@
     # PA_PI_ROUTES 里的服务商（模型配置用到的 + PA_PI_PROVIDERS）用 pi-ai 目录默认值，凭据靠 pa login。
     providers: !!js >-
       Object.assign(Object.fromEntries((process.env.PA_PI_ROUTES || '').split(',').filter(Boolean).map(id => [id, {}])),
+      !process.env.PA_CODEX_MODELS ? {} : { 'openai-codex': { models: JSON.parse(process.env.PA_CODEX_MODELS) } },
       !process.env.OPENAI_API_KEY ? {} : { openai: {
         apiKeyEnv: 'OPENAI_API_KEY', api: 'openai-responses',
         baseURL: process.env.PA_OPENAI_BASE || 'https://api.openai.com/v1', reasoning: process.env.PA_OPENAI_EFFORT || 'medium',
@@ -38,6 +39,7 @@
   config:
     provider: !!js process.env.PA_MAIN_MODEL.split('/')[0]
     model: !!js process.env.PA_MAIN_MODEL.split('/')[1]
+    reasoningEffort: !!js process.env.PA_MAIN_EFFORT || undefined
 
 - id: web-deepseek-api
   config:

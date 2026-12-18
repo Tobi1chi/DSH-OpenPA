@@ -98,7 +98,8 @@ export class Worker {
 
   private async connect(): Promise<ImapFlow> {
     const { account, options } = this;
-    if (!this.authSuspect && !this.loginActive) this.status = { state: this.failures ? "reconnecting" : "connecting" };
+    // Keep the last connection error visible until a retry succeeds or reports a new one.
+    if (!this.authSuspect && !this.loginActive && !this.failures) this.status = { state: "connecting" };
     const client = imapClient(account, options.timing);
     this.client = client;
     client.on("exists", info => {

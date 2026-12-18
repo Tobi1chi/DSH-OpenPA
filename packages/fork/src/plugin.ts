@@ -35,6 +35,7 @@ type Identity = {
   history: History;
   windowSize: number;
 };
+const isBackground = (role: Options["role"]) => role === "recall" || role === "watch" || role === "heartbeat";
 declare module "@deepseek-ai/cordis" {
   interface Context {
     paFork: ReturnType<typeof service>;
@@ -53,7 +54,7 @@ export function service(ctx: Context) {
     const base = parent.model.current() ?? parent.options;
     if (model) {
       if (
-        (role === "watch" || role === "recall") &&
+        isBackground(role) &&
         model.provider &&
         model.provider !== base.provider &&
         !process.env.PA_BACKGROUND_PROVIDERS?.split(",").includes(model.provider)
@@ -61,20 +62,21 @@ export function service(ctx: Context) {
         throw Error("Background provider not authorized");
       return model;
     }
-    if (role !== "recall" && role !== "watch") return base;
+    if (role === "dream") return base;
     const settings = ctx.get("paAgentmsg" as never) as
       | { backgroundRoute?(role: string): string | undefined }
       | undefined;
-    const key =
-      settings?.backgroundRoute?.(role) ||
-      process.env["PA_" + role.toUpperCase() + "_MODEL"] ||
-      process.env.PA_BACKGROUND_MODEL;
+    const key = role === "voice"
+      ? process.env.PA_VOICE_FORK_MODEL
+      : settings?.backgroundRoute?.(role) ||
+        process.env["PA_" + role.toUpperCase() + "_MODEL"] ||
+        process.env.PA_BACKGROUND_MODEL;
     if (!key) return base;
     const [, provider, id] = /^([^/\s]+)\/(\S+)$/.exec(key) ?? [];
     if (!id) throw Error("Invalid background provider/model");
     if (provider !== base.provider && !process.env.PA_BACKGROUND_PROVIDERS?.split(",").includes(provider))
       throw Error("Background provider not authorized");
-    return { provider, model: id, maxTokens: 2048 };
+    return role === "voice" ? { provider, model: id } : { provider, model: id, maxTokens: 2048 };
   }
   async function create(options: Options) {
     const {
@@ -107,7 +109,7 @@ export function service(ctx: Context) {
     const inherit = cycles?.inherit(parent);
     const cycle = cycles?.prepare(parent);
     const from = cycle?.boundary ?? 0;
-    const background = role === "recall" || role === "watch";
+    const background = isBackground(role);
     const pool =
       background && options.mirror !== false && parent.session.id === "pa-main"
         ? JSON.stringify([
