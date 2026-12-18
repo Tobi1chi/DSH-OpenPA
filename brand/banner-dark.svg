@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" role="img" aria-label="DSH-OpenPA — Open Personal Agent Platform">
+  <defs>
+    <linearGradient id="bg-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E1122" />
+      <stop offset="55%" stop-color="#141935" />
+      <stop offset="100%" stop-color="#0D101D" />
+    </linearGradient>
+    <linearGradient id="accent-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7C8BFF" />
+      <stop offset="100%" stop-color="#4F60EE" />
+    </linearGradient>
+    <radialGradient id="glow-dark" cx="15%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#5B6BFF" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#5B6BFF" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid-dark" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#8A96FF" stroke-opacity="0.065" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0.5" y="0.5" width="959" height="219" rx="20" fill="url(#bg-dark)" stroke="#252C52" stroke-width="1" />
+  <rect x="1" y="1" width="958" height="218" rx="20" fill="url(#glow-dark)" />
+  <rect x="1" y="1" width="958" height="218" rx="20" fill="url(#grid-dark)" />
+
+  <!-- Subtle right-side cognitive wave / dual-track motif -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 650 156 C 708 156, 730 78, 792 78 C 844 78, 868 128, 922 128" stroke="#7C8BFF" stroke-opacity="0.28" stroke-width="2" />
+    <path d="M 672 172 C 734 172, 756 106, 816 106 C 864 106, 886 144, 926 144" stroke="#9AA5FF" stroke-opacity="0.24" stroke-width="1.5" stroke-dasharray="4 6" />
+    <circle cx="792" cy="78" r="4.5" fill="#8C99FF" fill-opacity="0.88" />
+    <circle cx="816" cy="106" r="3.5" fill="#A5B0FF" fill-opacity="0.72" />
+    <circle cx="732" cy="118" r="3" fill="#7C8BFF" fill-opacity="0.45" />
+  </g>
+
+  <!-- Emblem: Open Dual-Orbit Cognitive Symbiosis Mark -->
+  <g transform="translate(74, 52)">
+    <rect x="0" y="0" width="116" height="116" rx="26" fill="#171D3D" stroke="#2D376B" stroke-width="1.25" />
+    <!-- Outer open ring (Open substrate) -->
+    <path d="M 85 33 A 36 36 0 1 0 92 66" fill="none" stroke="url(#accent-dark)" stroke-width="5.5" stroke-linecap="round" />
+    <!-- Inner counter-orbit (Background cognitive track) -->
+    <path d="M 39 76 A 23 23 0 1 1 78 46" fill="none" stroke="#9BA6FF" stroke-opacity="0.48" stroke-width="3.5" stroke-linecap="round" />
+    <!-- Twin symbiosis nodes -->
+    <circle cx="58" cy="58" r="8.5" fill="url(#accent-dark)" />
+    <circle cx="84" cy="34" r="4.5" fill="#9BA6FF" />
+    <circle cx="38" cy="77" r="3.5" fill="#7C8BFF" />
+  </g>
+
+  <!-- Wordmark & Tagline -->
+  <g transform="translate(222, 86)">
+    <text x="0" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-0.8" fill="#F4F6FF">DSH-OpenPA</text>
+    <text x="2" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="2.4" fill="#8C99FF">OPEN PERSONAL AGENT PLATFORM  ·  COGNITIVE SYMBIOSIS</text>
+    <text x="2" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#A7B0CE">Experience, think, and build together on one persistent cognitive substrate</text>
+  </g>
+</svg>

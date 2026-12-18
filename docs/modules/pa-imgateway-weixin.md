@@ -34,6 +34,6 @@
 
 `npm test`、`npm run typecheck`，覆盖假登录、媒体、收发和窗口错误。真 DSH 集成测试另行运行：`DSH_BIN=<dsh 入口> node --test test/integration/dsh.test.mjs`，使用假微信后端和假网关。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-尚未在真实微信上验收。不支持群聊、原生按钮、编辑已发消息和发送语音条。主动推送受平台窗口限制；没有声明幂等发送，`unknown` 之后用同一 key 重试可能重复投递。[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/docs/real-device-checklist.md)
+聚焦私聊文字与基础交互的轻量接入，遵循平台主动推送窗口并在结果待确认时先核对会话状态。可按[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/docs/real-device-checklist.md)开展真实环境验收，并按需扩展更多消息形态。

@@ -22,14 +22,16 @@
 
 ## Setup & Installation
 
-Requires Linux and Node.js >= 24.9.
+Requires Linux and Node.js >= 24.9. See [installation](docs/install.md) for mobile remote access, optional initialization and additional dependencies.
 
 ```sh
 git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
 cd DSH-OpenPA
 npm ci --ignore-scripts
 npm run build
-cp env.example .env   # Fill DEEPSEEK_API_KEY; other fields are optional
+test -e .env || cp env.example .env
+chmod 600 .env
+# Set DEEPSEEK_API_KEY or OPENAI_API_KEY locally before starting
 bin/pa start
 ```
 
@@ -85,7 +87,7 @@ Enter your app password/authorization code when prompted, then run `bin/pa resta
 
 ## Models & Runtime Data
 
-- **Model Assignment**: Main PA and info aggregation default to `deepseek-official/deepseek-flash`; when `OPENAI_API_KEY` is set, the browser assistant defaults to `openai/gpt-6.1-terra`. Defaults can be set in `.env` and edited live in the web UI under **Model Assignment** (main PA, info aggregation, browser, and night consolidation), which also lists authenticated providers.
+- Main handles conversation and review. Recall, Watch and Heartbeat can share a background route. Coding and Browser have dedicated model settings. Check `bin/pa routes` for startup defaults, then inspect the web overrides. See [model settings](docs/config.md#模型分工) and [context tracks](docs/context.md#多模型上下文轨).
 - **Notifications & Approvals**: Digest schedule and toggle map to `pa-shell.digestAt` and `pa-shell.digestEnabled`; remaining notification preferences are persisted by the message bus and IM gateway.
 - **Provider Routing**: Format models as `provider/model`. Except direct DeepSeek and key-configured `openai`, providers route through DSH's `pi-ai` catalog defaults. For a ChatGPT subscription: run `bin/pa login openai-codex` (choose device-code flow on headless servers and enter the code in a browser), set the model to `openai-codex/gpt-6.1-terra`, and run `bin/pa restart`. Quota is shared with Codex; requests fail directly when exhausted.
 - **Data Layout**: All runtime state resides under `run/` (`run/data` for memory, agenda, and messages; `run/home` for DSH sessions). Copy the entire `run/` directory when migrating hosts.

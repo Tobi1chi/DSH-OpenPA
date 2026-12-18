@@ -21,4 +21,4 @@
 - `dsh.bundle.patch` 指向 `cordis.patch.yml`，用 `insert` 加入插件条目。条目 `id` 也是该插件设置表单的 ID。
 - 有网页部分时，`exports["./client"]` 指向客户端文件，`dsh.client` 写 `"platform": "web"`，`inject` 列出客户端要 `require` 或依赖的包，例如 `@pa-ui/dsh`、`@deepseek-ai/dsh-client-ui-settings`。客户端文件用 `window.__ModuleLoader__.load({ id: <包名>, factory: require => ({ apply, inject }) })` 包装，或像 pa-ui 一样构建成这个格式。
 
-用 `dsh plugin --profile <profile> add <包路径>` 在独立的开发 profile 试装。要随 `pa-app` 启动，把包加进 pa-app 的 workspaces，登记到 `bin/pa.mjs` 的 `bundles` 列表，需要时补充发行 patch `profile/cordis.patch.yml`。临时试一个已装进 pa-app 的包，可在启动时设 `PA_TEST_BUNDLE=<包名>`。`bin/pa start` 每次都重写运行 profile 的 `package.json`，往运行 profile 里 `dsh plugin add` 的包会在下次启动时丢掉。用户层 `cordis.patch.yml` 不会被改写。开发联调见[参与开发](../contributing.md)。
+用 `dsh plugin --profile <profile> add <包路径>` 即可在独立的开发 profile 快速试装。要随 `pa-app` 长期启动，把包加入 `pa-app` 的 workspaces、登记到 `bin/pa.mjs` 的 `bundles` 列表并按需补充 `profile/cordis.patch.yml`；临时试跑已装进 `pa-app` 的包，只需在启动时指定 `PA_TEST_BUNDLE=<包名>`。用户层 `cordis.patch.yml` 会在每次启动后持续保留。开发联调见[参与开发](../contributing.md)。

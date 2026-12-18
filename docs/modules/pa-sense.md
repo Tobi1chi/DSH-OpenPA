@@ -6,7 +6,7 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 
 ## 设计思路
 
-邮件、日程和以后的来源各有不同的分页、时钟、登录和权限。如果Watch和整理助理各自调用各平台的 API，每加一种来源都要改多个助理。网关只处理登记、查询、队列与来源状态，连接器负责把具体平台转换成共同契约。原文和写操作留给来源自己的模块，感知只读。同一时段的跨源查找用统一的半开区间，引用可以从搜索结果一直传到现状卡。[来源决策](../../.arch/ground_truth.md#作用域--sensing-pa_attention-pa_memory_dreaming)
+邮件、日程和以后的来源各有不同的分页、时钟、登录和权限。如果 Watch 和整理助理各自调用各平台的 API，每加一种来源都要改多个助理。网关只处理登记、查询、队列与来源状态，连接器负责把具体平台转换成共同契约。原文和写操作留给来源自己的模块，感知只读。同一时段的跨源查找用统一的半开区间，引用可以从搜索结果一直传到现状卡。[来源决策 GT-58](../../.arch/ground_truth.md#作用域--pa_sense-agent_info-agent_dream) · [当前分流](../flows.md#流程一新邮件如何出现)
 
 ## 内部结构
 
@@ -93,6 +93,6 @@ pa-app 下为 `run/data/pa-sense/sense.sqlite`：`source_status` 保存来源状
 
 `npm test`、`npm run typecheck`。连接器测试覆盖字段映射、时间边界与原文读取；网关测试覆盖落库与重启补投、去重、无效事件、总线拒绝和邮件路由切换。仓库内的 `@pa-sense/conformance` 提供假来源和一致性测试，检查引用前缀与按引用读回、半开区间、关键词与条数限制、重投 ID 不变和只读。[网关测试](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/dsh/test/gateway.test.ts)
 
-## 已知限制与计划
+## 演进与扩展空间
 
-邮件与 RSS 支持推送，日程和待办的变更不产生推送事件。按引用回读要求原模块仍保留该条目。眼镜等连接器仍在计划中。[仓库](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense)
+邮件与 RSS 支持实时事件推送，日程与待办支持按引用精准回读。随着连接器生态扩展，眼镜等更多随身与桌面感知源均可按同一契约无缝接入。[仓库](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense)

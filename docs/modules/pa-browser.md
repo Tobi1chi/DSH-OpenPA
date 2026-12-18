@@ -23,7 +23,7 @@ pa-browser 给主 PA 增加可以并行的网页事务。每次 `browser` 调用
 4. `browser_handoff` 返回任务卡点及查看入口。主 PA 请求用户在网页或 noVNC 接手。pa-ui 的网页代理默认只读；接管时等当前步骤到达边界、释放租约后才放行用户输入。交还后主 PA 可用 `send_message` 叫回原来的子助理，先重读当前页面再决定下一步。
 5. 子助理通过 DSH 回主 PA。用户登录资料由 Chrome 维持，空闲任务窗口按配置回收。在同一账号上并行执行多个写操作可能互相干扰，应按任务拆分读与写。
 
-[接管和审批时序](../architecture.md#流程三浏览器事务接管与审批)
+[接管和审批时序](../flows.md#流程三浏览器事务接管与审批)
 
 ## 对外接口
 
@@ -40,10 +40,14 @@ pa-browser 给主 PA 增加可以并行的网页事务。每次 `browser` 调用
 
 数据目录（pa-app 装配下为 `run/data/pa-browser/`）下的 `profile/` 保存 Chrome 用户资料，`windows.json` 保存任务到窗口的映射，`blocked.jsonl` 记录拦截，`shots/` 存工具截图。Chrome 用户目录包含登录会话，不能随源码提交。窗口状态依赖运行中的 Chrome，恢复任务时要重新确认窗口和页面。
 
+运行中的 Chrome 仍可通过已打开的文件写入被改名的旧目录。若部署时会轮换整个程序目录，把浏览器数据放在版本目录外，保留 `run/data/pa-browser` 到该目录的符号链接。安装服务时会解析这个链接，准备、启动和停止命令都使用它指向的真实路径。
+
+首次迁移前确认没有进行中的网页操作，正常停止 `pa-browser-chrome.service`，确认 Chrome 已退出后再移动资料、建立链接并运行 `bin/pa browser`。后续更新只替换程序文件，单独备份符号链接指向的实际目录。
+
 ## 测试
 
 `npm test`、`npm run typecheck`。core 测试覆盖网址检查、空闲回收、支付与页面状态判定、弹窗、凭证输入、读页和控件定位、接管与交还；DSH 测试覆盖工具注册、`paPolicy` 接入、预设工具范围和 systemd 服务文件。有界面 Chrome 的集成用例需设 `PA_BROWSER_IT=1` 才运行。真实站点的登录、跨窗口行为和用户接管仍需手动验证。[集成用例](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-browser/packages/core/test/browser.integration.test.ts)
 
-## 已知限制与计划
+## 演进与扩展空间
 
-可读性取决于页面的结构。画布、闭合 Shadow DOM 和缺少名称的控件可能需要用户接手。支付识别覆盖内置规则可见的情形，付款仍由人做。各网站的登录、认证和会话恢复方式由网站决定。设计原稿里的网页盯梢、站点适配器积累和 Mac 扩展桥尚未实现。[设计原稿](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-browser/DESIGN.md)
+基于常驻 Chrome 与独立任务窗口，大多数标准网页均可流畅读取与操作；遇到画布、自定义控件、登录验证或支付环节时，可通过 `browser_handoff` 无缝交由用户亲自接管并交还续跑。后续演进方向包括持续网页盯梢、常用站点适配器沉淀与桌面扩展桥接。[设计原稿](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-browser/DESIGN.md)

@@ -22,14 +22,16 @@
 
 ## 环境与安装
 
-需要 Linux 和 Node.js >= 24.9。
+需要 Linux 和 Node.js >= 24.9。新装、[手机远程访问与可选初始化](docs/install.md)请按安装指南准备凭据和相应依赖。
 
 ```sh
 git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
 cd DSH-OpenPA
 npm ci --ignore-scripts
 npm run build
-cp env.example .env   # 填写 DEEPSEEK_API_KEY，其余选填
+test -e .env || cp env.example .env
+chmod 600 .env
+# 在本机配置推理凭据后再启动
 bin/pa start
 ```
 
@@ -85,7 +87,7 @@ bin/pa mail add gmail
 
 ## 模型与运行数据
 
-- **模型分工**：主 PA 与信息聚合默认使用 `deepseek-official/deepseek-flash`；填写 `OPENAI_API_KEY` 后，浏览器助理默认改用 `openai/gpt-6.1-terra`。可在 `.env` 中预设，也可在网页「模型分工」中实时调整主 PA、信息聚合、浏览器与夜间整理模型，并查看已登录服务商。
+- 主 PA 负责对话与验收。Recall、Watch 和心跳可选用后台默认模型。Coding 与 Browser 独立选路。运行 `bin/pa routes` 检查启动配置，再核对网页覆盖。见[模型分工](docs/config.md#模型分工)和[上下文轨](docs/context.md#多模型上下文轨)。
 - **打扰与审批**：网页「打扰和审批」中的晨报时间和开关对应 `pa-shell.digestAt` 与 `pa-shell.digestEnabled`，其余偏好由消息总线与通道网关保存。
 - **模型格式与路由**：写为 `服务商/模型`。除 DeepSeek 直连和配置了 API Key 的 `openai` 外，其余服务商均通过 DSH 的 `pi-ai` 通道使用目录默认接口与模型。例如使用 ChatGPT 订阅：先运行 `bin/pa login openai-codex`（服务器环境选择设备码登录并按提示在浏览器输入代码），再将模型设为 `openai-codex/gpt-6.1-terra` 并 `bin/pa restart`。该路线与 Codex 共用订阅额度，额度耗尽时请求会直接失败。
 - **数据目录**：运行状态集中存放在 `run/`。`run/data` 保存记忆、日程与消息，`run/home` 保存 DSH 会话；迁移主机时拷贝整个 `run/` 目录即可。

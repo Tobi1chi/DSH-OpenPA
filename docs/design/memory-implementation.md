@@ -1,5 +1,7 @@
 # OpenPA 忆灵记忆重构执行规格 · P7–P14
 
+> **历史任务书 · P7–P14**。三层结构见[记忆模块](../modules/pa-mem.md)。即时纠正与换日约定后由 [P15–P20](daily-memory-rollout.md) 更新。
+
 接续 [P0–P6 交付记录](fork-rollout.md) 与 [原执行规格](fork-implementation.md)。本文是开发任务，未列为实测的数字均为初始设计值。路径相对 DSH-OpenPA。
 
 ## 交给原开发会话的指令

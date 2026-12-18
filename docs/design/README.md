@@ -36,4 +36,4 @@
 ![手机事件详情](screenshots/17-手机事件详情.png)
 ![手机对话](screenshots/18-手机对话.png)
 
-截图来自模拟数据环境。项目当前采用 [A 版头像](../../brand/A-靛蓝底奶白猫.png)。自定义入口见[扩展指南](../extend/README.md)。
+截图来自模拟数据环境，示例 PA 头像采用 [A 版像素猫](../../brand/A-靛蓝底奶白猫.png)（仓库品牌横幅见 [亮色](../../brand/banner-light.svg) / [暗色](../../brand/banner-dark.svg)）。自定义入口见[扩展指南](../extend/README.md)。

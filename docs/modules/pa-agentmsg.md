@@ -2,11 +2,18 @@
 
 ## 定位
 
-pa-agentmsg 管理常驻助理之间的交办、话题和现状卡，同时承接外部事件、主人消息、定时提醒与主动通知记录。由它跟踪消息是否已经领用和完成，由 DSH 运行助理及其工具。主 PA 是发行版唯一的常驻角色。
+pa-agentmsg 是 OpenPA 的 **Message Bus**。它接收主人消息和外部事件，保存工作进度、讨论、订阅与回执线索。Main 是发行版唯一的常驻角色。DSH 管执行，工作记录由总线跨轮保留。
+
+| 要做的事 | 合适的入口 | 追到实现 |
+| --- | --- | --- |
+| 让 Main 收到一条主人输入或一批事件 | `userMessage`、`publish`，分别看 `owner_inbox` 与 `inbox` | [core](../../modules/pa-agentmsg/packages/core/src/index.ts) · [主会话适配](../../modules/pa-agentmsg/packages/dsh/src/host.ts) |
+| 长期跟进一件事 | `open_topic / update_card` 管现状卡，`watch` 管时间和订阅 | [Watch](../../modules/pa-agentmsg/packages/core/src/watch.ts) · [定时与感知](../flows.md) |
+| 让多个任务对照材料 | `discussion` 管共享 Topic、游标和定向请求 | [forum.ts](../../modules/pa-agentmsg/packages/core/src/forum.ts) · [命令示例](#共享讨论与-watch) |
+| 启动或续叫 Worker | `coding / browser / send_message` 由 DSH 处理 | [派工、回传和回执](../delegation.md) |
 
 ## 设计思路
 
-用一张可更新的卡表示同一件「在跟的事」，消息记录经过，卡片留下当前状态。长期事项无需持续占用一个独立对话，复盘时可追到原文。常驻角色各有一个可恢复会话；短时并行任务继续走 DSH 子助理，不由总线运行。自动发现的信息先到Watch。用户主动交办和任务结果保留直达路径，避免用统一预算推迟它们。见[消息和角色决策](../../.arch/ground_truth.md#作用域--pa_agentmsg)与[弃用的统一预算](../../.arch/graveyard.md)。
+用一张可更新的卡表示同一件「在跟的事」，消息记录经过，卡片留下当前状态。长期事项无需持续占用一个独立对话，复盘时可追到原文。常驻角色各有一个可恢复会话；短时并行任务继续走 DSH 子助理，不由总线运行。符合条件的自动发现可经 Watch 复核。用户主动交办和任务结果保留直达路径，避免用统一预算推迟它们。见[消息和角色决策](../../.arch/ground_truth.md#作用域--pa_agentmsg)与[弃用的统一预算](../../.arch/graveyard.md)。
 
 ## 内部结构
 
@@ -17,21 +24,23 @@ pa-agentmsg 管理常驻助理之间的交办、话题和现状卡，同时承�
 ## 关键流程
 
 ```mermaid
-flowchart LR
-  E["外部事件、主人消息或交办"] --> B["持久消息与角色 inbox"]
+flowchart TD
+  E["匹配的事件或交办"] --> B["持久消息与角色 inbox"]
+  U["主人消息"] --> O["owner_inbox"]
+  O -->|用户输入| P
   B --> W["向 DSH 发唤醒信号"]
-  W --> P["pre-step 领取当前批次"]
+  W --> P["pre-step 保留用户输入<br/>领取本批工作"]
   P --> T["运行会话工具"]
   T --> S["按轮结算"]
   S -->|可重试或重启恢复| B
-  T --> C["更新现状卡，或转发带引用的消息"]
+  T --> C["更新现状卡<br/>或转发带引用的消息"]
 ```
 
 1. 核心根据稳定 ID 接收并去重事件。匹配角色与 watch 订阅后写入收件箱。邮件走 pa-sense 或直投时，共用去重逻辑。主人原话从 `userMessage` 走独立入口。外部摘要可经内容检查，并带清晰的外部标记。
-2. 核心经 Transport 唤醒空闲角色或向运行中会话插话，适当合并非紧急批次。DSH pre-step 领取消息并注入卡片。核心在会话结束时按完成、错误、取消或丢失结算；恢复时结合历史中已见过的主人消息处理未结算项。
+2. 核心经 Transport 唤醒空闲角色或向运行中会话插话，适当合并非紧急批次。DSH pre-step 领取消息并注入卡片。核心在轮次结束时按完成、错误、取消或丢失结算；恢复时结合历史中已见过的主人消息处理未结算项。
 3. 角色用 `send` 发请求、答复和通知。回复关联原消息，现状卡更新带版本。请求到期或执行受阻时可 `raise`，卡点沿调用链转交。主 PA 发给用户的内容按话题关联按钮、消息和起因。
 4. `watch` 可以按事件、话题或时间订阅。一次性提醒到期时，核心消费 watch 并在同一处理阶段生成系统消息。主 PA 管理承诺复查；用户交办的提醒由主 PA 直接处理。只有送往主 PA 的自动主动通知需要核对打扰预算。
-5. 提醒发出后，总线可记录原因、引用与后续反应。夜间整理可查看并标记反应，Watch可参考近期结果。规则卡记录用户明确交代的筛选规则，夜间整理开场时也会读到。
+5. 提醒发出后，总线可记录原因、引用与后续反应。夜间整理可查看并标记反应，Watch 可参考近期结果。规则卡记录用户明确交代的筛选规则，夜间整理开场时也会读到。
 
 ## 对外接口
 
@@ -39,7 +48,8 @@ flowchart LR
 - `paAgentmsg.setUserRecipient(r: UserRecipient): () => void` 注册送达方；`imSend(m: ImSendArgs & { session: string })` 返回稳定 key、按钮与话题，或错误。
 - `openCards(): OpenCard[]`、`closedCards(limit?)`、`cardDetail(id): CardDetail | null`、`reminders()`、`activityCounts(range)`、`recentActivity(options?)`、`pendingDigest()`、`surfacingForCall(callId)`、`attentionRules()`、`modelRoles()`、`onChange(cb)` 供网页与其他模块读取。
 - 工具 `send({ topic, body, type?, to?, refs?, reply_to?, ... })`、`raise({ reason, request?, refs?, ... })`、`open_topic({ goal, owner?, ... })`、`read_topic({ topic?, after?, limit? })`、`update_card({ topic, version, ... })`。统一入口 `watch` 保留定时、话题、事件模式和 `cause` 参数，另支持[结构化订阅](#结构化订阅)。
-- 发行订阅：Watch订阅 `sense.*`、`mail.*`、`dream.followups`，主 PA 订阅 `digest.morning`。夜间整理会话经 `mountDreamSurfacing(scope, date)` 获得 `surfacing_yesterday`、`surfacing_mark`，经 `mountDreamCards(scope)` 获得 `cards_review`、`card_close`、`card_retitle`，都由 shell 挂载。夜间整理可以给办完、过时或被取代的现状卡结案，也可以改写截断的目标；它不处理长期清单（`待看`、`attention-rules`），也不给用户承诺结案。主 PA 用 `surfacing_recent` 查近期反应。
+- 主 PA 在发行配置中订阅 `digest.morning`。`w-0` 显示为 `sense.*`、`mail.*`、`dream.followups` 的兜底规则。实际入队还需检查直接投递、是否为普通观测、静默与显式订阅等条件，见[感知分流](../flows.md#流程一新邮件如何出现)。
+- [整理工具挂载](../../modules/pa-agentmsg/packages/dsh/src/plugin.ts)由 Shell 发起。`mountDreamSurfacing(scope, date)` 提供 `surfacing_yesterday` 和 `surfacing_mark`。`mountDreamCards(scope, date)` 提供 `cards_review`、`card_close`、`card_retitle`，并通过 [`mountBrief`](../../modules/pa-agentmsg/packages/dsh/src/review.ts) 给 Dream 加入 `dream_brief` 和 `dream_topic`。Main 单独使用 `morning_brief`。夜间整理可以给办完、过时或被取代的现状卡结案，也可以改写截断的目标；它不处理长期清单（`待看`、`attention-rules`），也不给用户承诺结案。主 PA 用 `surfacing_recent` 查近期反应。
 
 ## 结构化订阅
 
@@ -117,17 +127,17 @@ Watch 分开核对事件时间、主机收件时间和当前时间。待看摘�
 
 `npm test` 与 `npm run typecheck`。core 测试覆盖话题、交办、提醒、收件箱、投递重试、重启恢复和主动提醒记录，DSH 测试覆盖 pre-step 领取、上下文切换时机、spool、工具注册、提示词、反应工具、`im_send` 记录和周报。仓库 `test/integration` 和 `reports/` 另有集成与验收记录。[插件源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/packages/dsh/src/plugin.ts)
 
-## 已知限制与计划
+## 演进与扩展空间
 
-待跟进卡的关闭取决于用户交代或来源证据，Watch的判断仍可能漏掉相关片段。重试与恢复依赖外部来源和送达方保留稳定 ID，消息「已进入队列」与「用户已收到」是两个状态。运行中插话、重启恢复和夜间压缩的组合有持续验证项。[架构待办](../../.arch/open_items.md#未关闭)
+现状卡随用户确认或来源证据自然闭环；稳定的外部 ID 与分层状态（已入队 / 已送达）让重试与恢复始终清晰可查。围绕运行中插话、重启恢复与夜间压缩的组合场景，持续在[架构演进议题](../../.arch/open_items.md#未关闭)中推进实测优化。
 
 ### 分支与回复
 
-Voice 复用 paFork，通话的 pending、话题、真实播放记录和交接仍在 voice.ts 管理。主 PA 的角色任务由 roleTask 在请求尾部提供。命令模式的送达依据 DSH 结果元数据 paActions，UI、会话摘要及 Daylog 均读取结构化记录。仅执行 shell 或返回退出码 0 不能确认消息已经送达。配置与回退见[交付记录](../design/fork-rollout.md)。
+语音流水线接入 `paFork` 后，通话的 pending、话题、真实播放记录与交接由 [voice.ts](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 统一管理。主 PA 的角色说明由 `roleTask` 提供，动态字段见[请求装配](../context.md#一次请求怎样装配)。命令模式下通过 DSH 结构化结果元数据 `paActions` 核验真实送达，供 UI、会话摘要与 Daylog 一致读取。配置与演进见[交付记录](../design/fork-rollout.md)。
 
 ## 共享讨论与 Watch
 
-默认发行版只有主 PA 常驻。Main 直接派出的 Coding、Browser 使用 DSH 会话 ID 作为协作身份，调用 discussion，无需持有主 PA 的 Shell 通道。此版共享范围是同一主会话下获准加入的任务，讨论区只放适合这些任务共同查看的内容。不要把私信或认证材料放进主帖。
+以下命令在 Main 的 CLI 模式内执行。原生工具模式使用 `discussion`。Main 直接派出的 Coding、Browser 使用 DSH 会话 ID 作为协作身份，调用 discussion，无需持有主 PA 的 Shell 通道。此版共享范围是同一主会话下获准加入的任务，讨论区只放适合这些任务共同查看的内容。不要把私信或认证材料放进主帖。
 
 ~~~sh
 pa topic create '{"title":"双端复验","body":"记录各端复现步骤"}'
@@ -141,7 +151,9 @@ pa topic followers T-1
 pa topic close T-1 --version 2
 ~~~
 
-以上编号是示例。原有 pa msg read JSON 继续读卡片。主帖与回复共用消息序号，编辑和关闭按主帖版本提交。列表、摘要和夜间查阅不确认阅读。通知按结构化 mentions 和 replyTo 计算，普通关注不触发模型。私下协作优先使用 DSH send_message，跨分支可用 pa msg request T-1 JSON、pa msg inbox、pa msg answer m-N JSON。收件人用 to 指定在线 ID。释放未完成请求向 Main 报告，超时为 30 分钟。
+以上编号是示例。原有 pa msg read JSON 继续读卡片。主帖与回复共用消息序号，编辑和关闭按主帖版本提交。列表、摘要和夜间查阅不确认阅读。通知按结构化 mentions 和 replyTo 计算，普通关注不触发模型。向特定 Worker 补充要求时优先用 DSH `send_message`，跨分支可用 pa msg request T-1 JSON、pa msg inbox、pa msg answer m-N JSON。收件人用 to 指定在线 ID。接收方释放时，未完成请求转为 `unreachable` 并向 Main 报告。协作请求超时为 30 分钟。给 Worker 创建请求不会自动启动它。
+
+共享讨论还会在总线内部产生 `topic.created`、`topic.updated` 和 `message.created`。显式订阅可触发直接投递或 Fork 判断。`topic.closed` 清理绑定该话题的 Watch。核对 [`forum` 的发布回调](../../modules/pa-agentmsg/packages/core/src/index.ts) 时要区分这套触发规则和关注游标。
 
 pa watch '{}' 列举。w-0 控制默认来源判断，idle-main 表示发行版空闲心跳。可用 edit 指定编号，paused 暂停或恢复。every 以分钟为单位，idle 表示需要主会话空闲。按条件判断用 target=fork、task 和 context，默认 snapshot。直接提醒用 at、note。回调逐条给出 action 和 reason，宿主按顺序关联事件及其引用。可选的 refs 必须来自对应条目。晨报通过 pa brief 查看草稿、待看与未确认批次。向用户发送时传 morning=true 和实际覆盖的 items。结果不明时先查渠道，避免再次发送。
 

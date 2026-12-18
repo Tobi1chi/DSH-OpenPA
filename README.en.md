@@ -1,45 +1,57 @@
 <div align="center">
 
-<img src="brand/A-靛蓝底奶白猫.png" width="96" alt="DSH-OpenPA" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="brand/banner-light.svg">
+  <img src="brand/banner-light.svg" width="100%" alt="DSH-OpenPA — Open Personal Agent Platform" />
+</picture>
 
-# DSH-OpenPA
-
-**Always-on Personal Agent built on DeepSeek Harness (Symbiosis System · Docs & Ecosystem Hub)**
+**An open personal agent platform that co-evolves with you — experience, think and build together**
 
 [简体中文](README.md) · **English**
 
 ![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.5-4150D6?style=flat-square)
 ![Node](https://img.shields.io/badge/Node-%3E%3D24.9-339933?style=flat-square)
-![Modules](https://img.shields.io/badge/Modules-17-5B6EE1?style=flat-square)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-[Symbiosis](#symbiosis) · [Architecture Map](https://raw.githack.com/Tobi1chi/DSH-OpenPA/main/.arch/dashboard.html) · [UI Preview](#ui-preview) · [Capabilities](#what-it-does-today) · [Quick Start](#installation) · [Modules](#modules) · [Docs](#documentation)
+[Cold-start skill](#wake-up-your-pa-with-the-cold-start-skill) · [Build together](#plug-your-world-into-one-cognitive-substrate) · [UI preview](#ui-preview) · [Paradigm shift](#paradigm-shift-from-single-task-tools-to-long-term-cognitive-symbiosis) · [Installation](#installation) · [Docs](#documentation)
 
 </div>
 
-> This repository contains the server, web UI, core plugins and docs. Git submodules pin pa-mem, pa-voice, pa-imgateway and pa-remote. See [the server guide](SERVER.en.md).
+## Wake up your PA with the cold-start skill
 
----
+Hand the [OpenPA cold-start skill](.agents/skills/openpa-cold-start/SKILL.md) to a coding agent with access to your target host (or point it to the local file if you have cloned this repository), and describe in one sentence how you want to work together:
 
-## Symbiosis
+> Use the OpenPA cold-start skill to build an engineering and research partner who remembers my project arc and challenges my assumptions with evidence. Start with web chat and seed its initial memory from the project notes I choose.
 
-PA runs continuously on a Linux host—watching what matters and asking you before taking consequential actions.
+Or start from a companion you already have in mind:
 
-- **Clear division of work**: PA remembers exact words, tracks deadlines, checks progress, organizes context, and runs delegated tasks. You make judgment calls, handle relationships, correct facts, sign in to platforms, and approve outward actions.
-- **Quiet by default**: It archives mail and tracks threads silently, surfacing through the web UI or a paired IM channel only when useful and backed by evidence.
-- **Local source of truth**: Raw mail, transcripts, memories, schedules, and browser profiles remain on your host; cloud inference endpoints only receive task-relevant context.
+> Use the OpenPA cold-start skill to wake up a creative partner shaped by my character notes and past drafts, complete with a custom workbench board and state avatars.
 
-```mermaid
-flowchart LR
-  Sources["External Sources<br/>pa-sense · pa-mail · pa-agenda"] --> Policy["Ingest Gate<br/>pa-policy"]
-  Policy --> Bus["Attention Hub & Message Bus<br/>pa-agentmsg"]
-  Bus --> PA["Main PA · Memory & Dreaming<br/>DSH · pa-mem"]
-  PA --> Browser["Resident Chrome Takeover<br/>pa-browser"]
-  PA --> Gate["Approvals & Daily Budget<br/>DSH Approval · Quiet Follow-up"]
-  Gate --> Surface["Web Board / Feishu / Telegram<br/>pa-ui · pa-imgateway"]
-```
+Installation, model routing, persona setup, initial memory seeding and visual customization all flow through one guided path. Start from a single spark, bring your core context in before first launch so your PA wakes up in your world on day one, and keep evolving it at your own pace. [Manual installation](#installation).
 
----
+## Plug your world into one cognitive substrate
+
+You spend two weeks chasing noise in a microphone you built. Six months later, you remember the flat trace on the oscilloscope. Your PA pulls up the lab notes from the day you finally ruled out the power supply—your very first suspect. When the next board arrives, that shared history immediately gives you a head start.
+
+**Together with your coding agent, you can give your PA new senses, signature skills and bespoke interfaces.** Better yet, every extension creates **compounding cognition**: any data source, tool or workbench card you wire in connects directly to the same long-term memory, background Watch perception, nightly Dream reflection and multi-agent delegation network. You are growing a personal operating system shaped around your own mind.
+
+### From a serial log to a personal lab
+
+1. **Bring an experiment into view.** Share a sample log with your coding agent and follow the [source connector guide](docs/extend/sources.md) to turn each disconnect into a structured, readable event. Right away, you can ask: *"What happened just before the last dropout?"*
+2. **Investigate in parallel.** Connect live data and use [Watch](docs/modules/pa-agentmsg.md#结构化订阅) to spot recurrences continuously. Recall surfaces earlier lab evidence while Coding inspects firmware changes and you plan the next controlled experiment with Main.
+3. **Shape your own workbench.** Start from the [working widget example](modules/pa-ui/assets/pa-ui-extend/example) to build a dedicated experiment card combining firmware versions, waveforms and reproduction steps. Turn proven procedures into a [reusable skill](docs/extend/skills.md) ready for the next board.
+
+### What else can grow on the same substrate?
+
+| Direction | Where to plug in | What compounding cognition unlocks |
+| --- | --- | --- |
+| **Creative partner** | Connect storyboards, worldbuilding and drafts as [readable sources](docs/extend/sources.md) | Preserve the reasoning behind every revision. Months later when writing the ending, surface a clue cut from the first draft with fresh perspective. |
+| **Personal research lab** | Organize hypotheses and evidence in a [Topic](docs/delegation.md#四种编号四种操作) | Have one worker reproduce a result while another hunts for counterexamples. Turn disagreements into living research notes that carry across days. |
+| **Wearables & hardware** | Extend the [mobile edge](docs/design/mobile-edge.md) or [add a channel](docs/extend/channels.md) | Push next-step prompts to smart glasses, put a physical trigger button on your bench and continue the thread by voice after leaving your desk. |
+| **Long-term learning engine** | Build a [board or chat rail](docs/extend/slots.md) from mistakes and self-explanations | Capture the exact moment your mental model shifted. Next time a similar problem appears, have your PA open with a counterexample that tests true understanding. |
+
+Start with the materials that matter most to you. Hand an idea to your coding agent, grow your first custom capability and let it join the rest of the symbiosis loop. [Extension guide](docs/extend/README.md) · [UI extension skill](modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [Module map](docs/modules/README.md)
 
 ## UI Preview
 
@@ -51,7 +63,7 @@ flowchart LR
         <source media="(prefers-color-scheme: light)" srcset="docs/design/screenshots/01-%E7%9C%8B%E6%9D%BF.png">
         <img src="docs/design/screenshots/01-%E7%9C%8B%E6%9D%BF.png" alt="Desktop Board (auto light/dark)" width="100%">
       </picture>
-      <p align="center"><sub>Desktop Board · Today focus, pending decisions, activity heatmap, and calendar (auto light/dark)</sub></p>
+      <p align="center"><sub>Desktop Board · Today focus, pending decisions, activity heatmap and calendar (auto light/dark)</sub></p>
     </td>
     <td width="28%" valign="top">
       <img src="docs/design/screenshots/15-%E6%89%8B%E6%9C%BA%E7%9C%8B%E6%9D%BF.png" alt="Mobile Board" width="100%">
@@ -60,139 +72,89 @@ flowchart LR
   </tr>
 </table>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/design/screenshots/06-%E5%AF%B9%E8%AF%9D.png" alt="Chat and Live Browser Takeover" width="100%">
-      <p align="center"><sub>Main Chat + Status Card & Live Browser Takeover Rail</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/design/screenshots/05-%E4%BA%8B%E4%BB%B6-%E9%82%AE%E4%BB%B6.png" alt="Events and Mail Source" width="100%">
-      <p align="center"><sub>Event Timeline + Original Mail Drawer</sub></p>
-    </td>
-  </tr>
-</table>
+Screenshots showcase the workbench with synthetic data. [Explore the full gallery: chat, events, approvals and settings](docs/design/README.md).
 
-<details>
-<summary>More Settings Screenshots (Identity · Model Roles · Quiet Hours & Approvals)</summary>
-<br />
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <img src="docs/design/screenshots/08-%E8%AE%BE%E7%BD%AE-%E7%8C%AB%E7%8C%AB.png" alt="Identity & Appearance" width="100%">
-      <p align="center"><sub>Persona, Name, Avatar & Tone</sub></p>
-    </td>
-    <td width="33%" valign="top">
-      <img src="docs/design/screenshots/11-%E8%AE%BE%E7%BD%AE-%E6%A8%A1%E5%9E%8B%E5%88%86%E5%B7%A5.png" alt="Model Roles" width="100%">
-      <p align="center"><sub>Role-based Model Routing</sub></p>
-    </td>
-    <td width="33%" valign="top">
-      <img src="docs/design/screenshots/12-%E8%AE%BE%E7%BD%AE-%E6%89%93%E6%89%B0%E5%92%8C%E5%AE%A1%E6%89%B9.png" alt="Notifications & Approvals" width="100%">
-      <p align="center"><sub>Morning Digest, Quiet Hours & Approvals</sub></p>
-    </td>
-  </tr>
-</table>
-</details>
+## Paradigm shift: from single-task tools to long-term cognitive symbiosis
 
-> Screenshots use synthetic data. See [UI Design](docs/design/README.md) (in Chinese) for all 18 screens and design guidelines.
+Most agents are built around single-shot tasks: send a prompt, run a few tools, close the session. OpenPA is built for something different — **cognitive symbiosis**.
 
----
+When you have long preferred design A, yet today's measurements favor B, a genuinely useful PA remembers your preference, presents the new evidence and counterexamples, explains why its own view shifted and hands the final decision back to you. You share one history while cultivating independent perspectives. [Design philosophy](docs/philosophy.md).
 
-## What It Does Today
+Built on [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) for the model loop, tools, sessions and approvals, OpenPA weaves multi-channel conversation, parallel cognition, async execution and multi-day memory into one persistent personal agent:
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Chat, Board & Agenda</strong><br/>
-      Talk in the web UI, inspect status cards on the daily board, update local calendar/todos, and set explicit reminders (<code>pa-ui</code> · <code>pa-agenda</code> · <code>pa-agentmsg</code>).
-    </td>
-    <td width="50%" valign="top">
-      <strong>Mail Triage & Morning Digest</strong><br/>
-      Archive and search mail read-only, surface items needing immediate attention, fold useful updates into the morning digest, and draft replies sent only after approval (<code>pa-mail</code> · <code>pa-sense</code>).
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Nightly Dreaming & Feedback</strong><br/>
-      Consolidate transcripts and follow-ups during the nightly idle window; review memories next day, correct errors, or ask PA to forget items (<code>pa-mem</code>).
-    </td>
-    <td width="50%" valign="top">
-      <strong>Browser Takeover, Multi-Channel & Safety</strong><br/>
-      Run web tasks in a resident Chrome via noVNC with instant human takeover; logins/submissions default to approval and payments are human-only. Web, Feishu, and Telegram share one main session. WeCom/Weixin are standalone adapters, voice supports live calls, and smart-glasses integration remains planned.
-    </td>
-  </tr>
-</table>
+| Paradigm breakthrough | What it unlocks | Architecture & code |
+| --- | --- | --- |
+| **One Main × parallel forks** | Stay in fluid conversation with one Main while Recall, Watch and Heartbeat project relevant context to reason and verify independently in the background. | [Context tracks](docs/context.md) · [Branch tests](packages/shell/test/branches.test.ts) |
+| **Fluid delegation × mid-flight steering** | Coding and Browser execute cleanly in dedicated sessions. Refine requirements mid-task—Main relays updates by worker name, coordinates evidence in a Topic and verifies the result. | [Delegation](docs/delegation.md) · [Collaboration checks](docs/design/watch-trace-rollout.md) |
+| **Continuous awareness × calm judgment** | Watch filters incoming signals and Heartbeat enables idle exploration, while Main decides when to speak with evidence and delivers explicit reminders right on schedule. | [Event flows](docs/flows.md) · [Experiments](docs/design/symbiosis-agent-2026-12-17.md) |
+| **Shared history × distinct evolution** | L0 experiences and L1 facts stay traceable to the source; nightly Dream separately refines its understanding of you and of itself, carrying fresh insight into tomorrow. | [Memory cycles](docs/context.md#跨过一次换日) · [Validation](docs/design/daily-memory-rollout.md) |
 
----
+### Foreground conversation, parallel recall and independent execution run side by side
+
+From your phone, you say: *"Yesterday's export issue is back—look into it and hold the release."* Main keeps talking through the impact with you, spins up Recall to verify yesterday's compatibility agreement and delegates Coding to reproduce the bug in the repo. Three cognitive tracks move in parallel and converge as needed:
+
+- **Fork for shared continuity.** Branches start from the daily snapshot, recent turns or the completed visible history of the current cycle, keeping exploratory reasoning in their own sessions and returning verified references and conclusions to Main.
+- **Delegate for focused execution.** Coding and Browser start from a crisp task brief and work independently. When you switch to the web UI and add *"also support the legacy format,"* Main delivers the update straight to the named worker or lets workers exchange reproductions in a shared Topic, then reviews changes and tests before reporting back—leaving live progress cards ready for tomorrow. [Follow a full delegation](docs/delegation.md).
+
+### Multi-model context tracks: make continuous background thinking practical
+
+Frontier models shine at complex judgment, while continuous awareness thrives on fast, economical models. OpenPA uses **dual-track context projection** to route the same conversation history to the right model for each cognitive role:
+
+- **Foreground track (Model A).** Branches that call for Main's full reasoning depth inherit completed visible history directly and reuse the conversation prefix—working seamlessly in single-model setups too.
+- **Shared background track (Model B).** Main adapts and projects selected history onto a nimble background model B. Once prepared, Recall, Watch and Heartbeat share that projected context track to run verification, monitoring and reflection continuously in parallel.
+
+Automatic format adaptation and context curation let foreground deep thinking and background continuous cognition reinforce each other while staying grounded in the same history. [Model routes](docs/context.md#多模型上下文轨) · [Projection](packages/fork/src/project.ts) · [Routing](packages/fork/src/plugin.ts) · [Cache experiments](docs/design/cache-recall-2026-12-17.md).
+
+### Built on DSH, aimed at lifelong personal intelligence
+
+[DSH subagents](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/subagent/subagent-fork-in-process/README.md) provide history-inheriting Forks and fresh Spawns, and [OpenClaw](https://docs.openclaw.ai/tools/subagents) also explores isolated children and per-task models. OpenPA takes the next step on top of DSH: **turning those primitives into one continuous personal agent that stays with you across months and years**—seamless across devices, steerable mid-flight, traceable to original evidence tomorrow and ready to grant full memory and collaboration to every new device, archive or tool you connect.
+
+```mermaid
+flowchart TD
+  S["Mail, devices & custom sources"] --> B["Message bus<br/>Subscriptions, reminders, progress"]
+  B <-->|Continuous triage| W["Watch"]
+  B <--> M["Main<br/>Judge, synthesize, reply"]
+  U["You · Web / App / IM / Voice"] <--> M
+  M <-->|Fluid delegation| C["Coding / Browser"]
+  M <-->|History & parallel recall| L["3-layer memory<br/>L0 events · L1 facts · L2 views"]
+  L <-->|Nightly reflection| D["Dream"]
+```
+
+[Full architecture](docs/architecture.md) · [End-to-end flows](docs/flows.md) · [Data & approvals](docs/flows.md#审批与信任边界)
 
 ## Installation
 
-Requires an always-on Linux host and **Node.js >= 24.9**. Install DeepSeek Harness `0.2.2-rc.5` and the assembled modules via [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md):
+The fastest path is letting your coding agent run the [cold-start skill](.agents/skills/openpa-cold-start/SKILL.md). To install manually on an always-on Linux host with Git, npm and Node.js ≥ 24.9, start with web chat and add mail, Chrome, mobile and voice whenever you are ready:
 
 ```sh
 git clone --recurse-submodules https://github.com/Tobi1chi/DSH-OpenPA.git
 cd DSH-OpenPA
 npm ci --ignore-scripts
 npm run build
-
-# Configure .env and start
-cp env.example .env && chmod 600 .env   # set DEEPSEEK_API_KEY
-bin/pa doctor
-bin/pa start
+test -e .env || cp env.example .env
+chmod 600 .env
 ```
 
-> See [Installation Guide](docs/install.md) (in Chinese) and [pa-app README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.en.md) for SSH port forwarding, mail setup, Chrome/noVNC installation, and systemd autostart.
-
----
+Configure your local model credentials following the [server guide](SERVER.en.md) and [installation guide](docs/install.md), then run `bin/pa doctor` and `bin/pa start` (keep the generated sign-in URL private for your own access). Build the Go sidecar when you are ready for encrypted mobile remote access. [Configuration & model routing](docs/config.md).
 
 ## Modules
 
-### Core Distribution (Assembled by `pa-app`)
+- **Runtime & interaction:** DeepSeek Harness (DSH) powers the model loop, tools, sessions and approvals; `pa-app` composes Cordis plugins; `pa-ui` serves the web workbench; `pa-remote` and `pa-imgateway` connect mobile devices and IM.
+- **Judgment & action:** `pa-agentmsg` manages the message bus, Topics, reminders and status cards; `paFork` drives multi-model context branches; Coding and `pa-browser` run as DSH subagents; `pa-policy` provides content checks and approval controls.
+- **Information & memory:** `pa-mail` and `pa-agenda` own mail and calendar records; `pa-sense` provides a unified perception layer; `pa-mem` maintains traceable three-layer memory and nightly Dream consolidation.
 
-| Repository | Responsibility | Status | Module Docs |
-| --- | --- | --- | --- |
-| [pa-app](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md) | Release profile, install scripts, CLI launcher & daily jobs | `Default Assembly` | [pa-app](docs/modules/pa-app.md) |
-| [pa-ui](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-ui) | Board, events, chat, settings & browser view | `Default Assembly` | [pa-ui](docs/modules/pa-ui.md) |
-| [pa-agentmsg](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agentmsg) | Inter-agent bus, status cards, reminders & notification budget | `Default Assembly` | [pa-agentmsg](docs/modules/pa-agentmsg.md) |
-| [pa-sense](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-sense) | Read-only source contracts, sensing gateway & built-in connectors | `Default Assembly` | [pa-sense](docs/modules/pa-sense.md) |
-| [pa-mail](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-mail) | IMAP archive, search, drafts & approved SMTP delivery | `Default Assembly` | [pa-mail](docs/modules/pa-mail.md) |
-| [pa-agenda](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-agenda) | Local calendar and todos | `Default Assembly` | [pa-agenda](docs/modules/pa-agenda.md) |
-| [pa-mem](https://github.com/Tobi1chi/pa-mem) | Long-term memory, recall, nightly Dreaming & corrections | `Default Assembly` | [pa-mem](docs/modules/pa-mem.md) |
-| [pa-policy](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-policy) | External content ingest gate & audit | `Default Assembly` | [pa-policy](docs/modules/pa-policy.md) |
-| [pa-browser](https://github.com/Tobi1chi/DSH-OpenPA/tree/main/modules/pa-browser) | Chrome sub-agent, web actions & human takeover | `Default Assembly` | [pa-browser](docs/modules/pa-browser.md) |
-| [pa-imgateway](https://github.com/Tobi1chi/pa-imgateway) | IM pairing, routing, queues & approval responses | `Default Assembly` | [pa-imgateway](docs/modules/pa-imgateway.md) |
-| [pa-remote](https://github.com/Tobi1chi/pa-remote) | Device pairing and encrypted transport | Git submodule | [Guide](https://github.com/Tobi1chi/pa-remote#readme) |
-| [Mobile adapter](https://github.com/Tobi1chi/pa-imgateway/tree/main/app) | Phone channel | Bundled | [Protocol](https://github.com/Tobi1chi/pa-imgateway/blob/main/app/docs/protocol-notes.md) |
-
-### Channel Adapters & Multimodal Extensions
-
-| Repository | Responsibility | Status | Module Docs |
-| --- | --- | --- | --- |
-| [pa-imgateway-feishu](https://github.com/Tobi1chi/pa-imgateway/tree/main/feishu) | Feishu and Lark bot adapter | `Optional · Config-enabled` | [Feishu](docs/modules/pa-imgateway-feishu.md) |
-| [pa-imgateway-telegram](https://github.com/Tobi1chi/pa-imgateway/tree/main/telegram) | Telegram Bot adapter | `Optional · Config-enabled` | [Telegram](docs/modules/pa-imgateway-telegram.md) |
-| [pa-imgateway-wecom](https://github.com/Tobi1chi/pa-imgateway/tree/main/wecom) | WeCom intelligent bot adapter | `Standalone · Mock-verified` | [WeCom](docs/modules/pa-imgateway-wecom.md) |
-| [pa-imgateway-weixin](https://github.com/Tobi1chi/pa-imgateway/tree/main/weixin) | Weixin ClawBot adapter | `Standalone · Unverified on device` | [Weixin](docs/modules/pa-imgateway-weixin.md) |
-| [pa-voice](https://github.com/Tobi1chi/pa-voice) | Voice calls and delegation | Git submodule | [Voice](docs/modules/pa-voice.md) |
-
-### Benchmarks & Evaluation
-
-| Repository | Responsibility | Status | Module Docs |
-| --- | --- | --- | --- |
-| [pa-mem-bench](https://github.com/Tobi1chi/pa-mem-bench) | Chinese personal-memory datasets & comparison harness | `Benchmark` | [Memory Bench](docs/modules/pa-mem-bench.md) |
-| [pa-policy-eval](https://github.com/Tobi1chi/pa-policy-eval) | Held-out bilingual prompt-injection eval set | `Eval Dataset` | [Policy Eval](docs/modules/pa-policy-eval.md) |
-
----
+See the [full module index](docs/modules/README.md) for activation details, the four Git submodules and benchmarks, or explore dependencies in the [interactive architecture map](https://raw.githack.com/Tobi1chi/DSH-OpenPA/main/.arch/dashboard.html).
 
 ## Documentation
 
-Most detailed docs under `docs/` are currently written in Simplified Chinese; see [llms.txt](llms.txt) for an English machine-readable index.
+Detailed guides are primarily in Chinese; [llms.txt](llms.txt) provides a concise English reading map.
 
-| Category | Links |
+| Start here | Go deeper |
 | --- | --- |
-| **Setup & UI** | [Install](docs/install.md) · [Configuration](docs/config.md) · [UI Design](docs/design/README.md) |
-| **Architecture & Extensions** | [Architecture](docs/architecture.md) · [Module Index](docs/modules/README.md) · [Extensions](docs/extend/README.md) · [Contributing](docs/contributing.md) |
-| **Agent & Specs** | [AGENTS.md](AGENTS.md) · [llms.txt](llms.txt) · [Architecture Decisions](.arch/ground_truth.md) |
+| [Architecture](docs/architecture.md) | [Delegation & long output](docs/delegation.md) · [Context & model routes](docs/context.md) · [End-to-end flows](docs/flows.md) |
+| [Design philosophy](docs/philosophy.md) | [Decision records](.arch/ground_truth.md) · [Open items](.arch/open_items.md) |
+| [Agent navigation](AGENTS.md) | [Machine index](llms.txt) · [Extension guides](docs/extend/README.md) · [Contributing](docs/contributing.md) |
 
 ## License
 
-This repository is licensed under the [MIT](LICENSE) License. See each implementation repository for its own license and third-party notices.
+[MIT](LICENSE). Each submodule carries its own license and third-party notices.

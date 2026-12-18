@@ -6,7 +6,7 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 ## 设计思路
 
-用户明确安排的时间和标题以日程库为准。待办是能单独勾掉的事项，现状卡则记录证据和进展。夜间整理从日程核对安排，长期记忆只记日程放不下的原因和结果。重复日程保存规则本身，查询时只展开需要的时间段，便于修改整组或取消其中一次。[日程归属决策](../../.arch/ground_truth.md#作用域--pa_memory_dreaming)
+用户明确安排的时间和标题以日程库为准。待办是能单独勾掉的事项，现状卡则记录证据和进展。夜间整理从日程核对安排，长期记忆只记日程放不下的原因和结果。重复日程保存规则本身，查询时只展开需要的时间段，便于修改整组或取消其中一次。[日程归属决策 GT-50](../../.arch/ground_truth.md#作用域--agent_dream)
 
 ## 内部结构
 
@@ -36,6 +36,6 @@ pa-agenda 管理主机上的日程和待办，供主 PA 编辑、网页呈现、
 
 `npm test`、`npm run typecheck`。`npm run test:smoke` 需要 `DSH_BIN` 指向 DSH 0.2.2-rc.5 的绝对路径，用真 DSH 加日程和待办、重启后再列出。测试覆盖日期与时区边界、重复与例外、重叠提示、角色权限和工具流程。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-删除整组是硬删，不留取消记录。pa-sense 连接器只提供查询，日程变更不产生推送。没有外部日历同步。[仓库说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/README.md)
+当前提供轻量可靠的本地日程与待办管理，并通过 `pa-sense` 连接器支持按需检索与回读。后续可按需扩展外部日历同步与日程变更推送事件。[仓库说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/README.md)

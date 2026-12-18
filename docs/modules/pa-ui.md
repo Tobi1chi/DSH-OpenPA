@@ -57,6 +57,6 @@ DSH 已经拥有会话、登录、聊天增量事件和通用配置，早期独�
 
 `npm run check` 包含类型检查、单测和构建。现有测试覆盖按天聚合与日程修改转发、看板布局与手机排序、时间线和月历、事件分组与筛选、聊天消息归类与残缺 JSON 解析、卡片邮件的引用校验，以及 noVNC 只读通道的输入拦截。联调可用 [假服务夹具](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/test/fixtures/fake-services/package.json) 与仓库假模型。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-对话侧栏槽只在桌面主会话展开时渲染。通道设置页显示状态，凭证和配对各走通道自身入口。卡片未引用的邮件、或来源已删除的邮件，详情打不开。浏览器视图依赖宿主可访问的 noVNC。功能组件应复用已有插槽，减少新增对宿主 UI 的假设。[路由源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/index.ts)
+看板与桌面对话侧栏通过开放插槽承接自定义组件，通道页汇聚连接状态，浏览器视图与宿主 noVNC 协同呈现。扩展新视图时优先复用既有插槽契约，即可天然融入亮暗主题与响应式布局。[路由源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/index.ts)

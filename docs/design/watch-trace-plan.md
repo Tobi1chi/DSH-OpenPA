@@ -1,6 +1,6 @@
 # P21–P26 · 退役 Info，完善多 Agent 协作、Watch 与开发者轨迹
 
-状态：本地实现和验收范围见[交付记录](watch-trace-rollout.md)。接续 [P15–P20](daily-memory-implementation.md)。配置名、保留期、命令和默认策略均为拟议值。现有行为见 [pa-agentmsg](../modules/pa-agentmsg.md)。
+> **历史任务书 · P21–P26**。当前行为见[委派与 Topic](../delegation.md)和[Watch 分流](../flows.md#流程一新邮件如何出现)。本地实现和验收范围见[交付记录](watch-trace-rollout.md)。接续 [P15–P20](daily-memory-implementation.md)。配置名、保留期、命令和默认策略均为拟议值。现有行为见 [pa-agentmsg](../modules/pa-agentmsg.md)。
 
 ## 目标和边界
 

@@ -1,6 +1,6 @@
 # 通用 Fork 与 Shell 环境
 
-2026-12-15 确定的重构目标，尚未实施。编码模型按 [P0–P6 分阶段执行规格](fork-implementation.md) 实施。
+> **历史设计 · 2026-12-15**。通用 Fork 已落地。当前行为见[上下文与多模型](../context.md)，Coding 与 Browser 另走 [DSH 委派](../delegation.md)。原[执行规格](fork-implementation.md)与[交付范围](fork-rollout.md)供追溯。
 
 从 [Voice 分支](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 提取通用 Fork 能力，由 pa-app 向 Cordis 模块提供。Voice、Recall 和 Dreaming 共用分支创建与回收机制，各模块定义自己的任务、授权范围和结果处理。
 

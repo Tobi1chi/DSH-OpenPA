@@ -1,6 +1,6 @@
 # 增加感知来源
 
-在独立 bundle 里实现 `@pa-sense/core` 的 `SourceConnector`。来源 ID 用小写字母、数字、`-` 或 `_`，条目引用写成 `来源:编号`。`@pa-sense/*` 包没有发到 npm，目前只能在 pa-app 源码工作区里引用。
+在独立 bundle 里实现 `@pa-sense/core` 的 `SourceConnector`（在 `pa-app` 源码工作区内直接引用 `@pa-sense/*` 包即可开发）。来源 ID 用小写字母、数字、`-` 或 `_`，条目引用写成 `来源:编号`。
 
 下面是只支持按引用读一条数据的最小来源，形状仿照内置的日程连接器。日程连接器实现了 `days`、`search` 和 `read`，挂载器在 `paAgenda` 服务出现或退出时重新注册它。
 
@@ -38,6 +38,6 @@ export function apply(ctx: Context) {
 
 在 `capabilities.observations` 列出状态字段名，在 `capabilities.events` 列出事件短名。可选的 `observe(since?)` 同步读取本地缓存，无样本时返回 `undefined`。不传时间时返回 `{ at, state }`，供 `source_list` 展示。传入 ISO 时间时还可附 `changes: [{ event, count, latest }]`，其中 `latest` 为带引用的 `SourceItem`。心跳通过 `paSense.observations(since)` 读取。单个连接器读取失败时，其余来源仍可查询。
 
-实现 `observe` 的连接器发布的事件会被标为 `observation: true`，跳过静态通配订阅以免频繁唤醒助理。保留原先需要常规注意力筛选的推送来源时，可将高频观测单独注册为另一个来源。
+实现 `observe` 的连接器会将高频状态变更标记为 `observation: true`，默认静默沉淀并供心跳汇总或按需精准订阅，保持主助理专注。需要常规注意力筛选的推送来源可独立注册为一个来源，清晰分工。
 
 [连接器契约](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/core/src/index.ts) · [日程连接器源码](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/connectors/src/calendar.ts) · [DSH 挂载器](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/packages/dsh/src/plugin.ts)

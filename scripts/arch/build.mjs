@@ -60,7 +60,7 @@ export function generate(facts = extract(), manifest = readYaml(join(root, "arch
     for (const s of m.alsoStages ?? []) lines.push(`也属于：${stageOf(mod.id, s)}`);
     if (mod.provides.length) lines.push(`提供服务：${list(mod.provides)}`);
     if (mod.uses.length) lines.push(`使用服务：${list(mod.uses)}`);
-    if (mod.tools.length) lines.push(`注册工具：${list(mod.tools)}`);
+    if (mod.tools.length) lines.push(`源码工具定义（含兼容接口）：${list(mod.tools)}`);
     if (mod.publishes.length) lines.push(`发布事件：${list(mod.publishes)}`);
     lines.push(`代码：${mod.dir}`);
     if (children.length === 1) {
@@ -102,7 +102,7 @@ export function generate(facts = extract(), manifest = readYaml(join(root, "arch
     } else { problems.push(`助理 ${key} 既不在 profile 的 agents 里，也没写 toolFiles。`); continue; }
     const lines = [a.purpose, where];
     if (subscribes.length) lines.push(`订阅：${list(subscribes)}`);
-    if (tools.length) lines.push(`工具：${list(tools)}`);
+    if (tools.length) lines.push(`${resident ? "发行工具配置" : "静态识别的 PA 工具"}（另查 DSH 预设与动态授权）：${list(tools)}`);
     nodes.push({
       id: a.id, label: a.label, status: "solid", type: "agent", stage: stageOf(key, a.stage), spec: lines.join("\n"),
       impl: "built", file_path: "", last_tag: "", refs: ["profile/cordis.patch.yml"],
@@ -152,7 +152,7 @@ export function generate(facts = extract(), manifest = readYaml(join(root, "arch
     }
     for (const [o, tools] of byOwner) {
       // Handing a task to a subagent is part of the flow, not just a capability.
-      const handoff = tools.some((t) => facts.delegateTools.includes(t)) && o !== busId;
+      const handoff = tools.some((t) => facts.spawnTools.includes(t));
       add(a.id, o, `工具 ${list(tools)}`, handoff ? "stated" : "tool");
     }
   }
@@ -253,7 +253,7 @@ function merge(links) {
   return edges;
 }
 
-/** The event catalog: who publishes each event kind, who is woken by it, and which stages it connects. */
+/** The event catalog records configured subscriptions separately from runtime Watch decisions. */
 export function eventCatalog(built, facts = extract(), manifest = readYaml(join(root, "arch/manifest.yml"))) {
   const nodes = built.nodes.flatMap((s) => [s, ...(s.children ?? [])]);
   const node = (id) => nodes.find((n) => n.id === id);
@@ -266,30 +266,43 @@ export function eventCatalog(built, facts = extract(), manifest = readYaml(join(
     rows.push([
       `\`${k}\``,
       `${mod.id}${origin ? `，代${node(origin)?.label ?? origin}发布` : ""}`,
-      to.length ? to.map((r) => `${node(r.to)?.label}（订阅 \`${r.sub}\`）`).join("、") : "没有助理订阅",
+      to.length ? to.map((r) => `${node(r.to)?.label}（订阅 \`${r.sub}\`）`).join("、") : "无静态订阅",
       to.length ? [...new Set(to.map((r) => `${stageOf(origin ?? publisher.id)} → ${stageOf(r.to)}`))].join("、") : stageOf(origin ?? publisher.id),
     ]);
   }
   rows.sort((a, b) => a[0].localeCompare(b[0]));
-  const userWords = (manifest.flowCalls ?? []).filter((f) => f.to === "pa_agentmsg");
+  const handoffs = [
+    ...(manifest.flowCalls ?? []).filter((f) => f.to === "pa_agentmsg"),
+    ...(manifest.edges ?? []).filter((e) => node(e.from)?.type === "agent" && node(e.to)?.type === "agent"),
+  ];
+  const launch = facts.delegateTools.filter((t) => facts.spawnTools.includes(t));
   return [
     "# 事件目录",
     "",
     "<!-- 由 pa-app 的 node scripts/arch/build.mjs 从代码生成，请勿手改。 -->",
     "",
-    "下表列出发行配置的静态订阅。运行时，助理还可用 watch 订阅具体来源和事件。",
+    "下表从源码中的外部事件封装静态提取，订阅来自发行配置。经 pa-sense 转发时，来源事件会带上来源名，例如 `mail.new` 变为 `sense.mail.new`。",
     "",
-    "桌面等高频观测跳过静态订阅，按原始事件逐条匹配 watch。主 PA 显式订阅命中时可提前醒来，空闲心跳另取当前状态和聚合变化。唤醒后由助理决定是否行动。",
-    "",
-    "| 事件 | 发布方 | 唤醒 | 阶段 |",
+    "| 事件 | 发布方 | 静态订阅 | 阶段 |",
     "|---|---|---|---|",
     ...rows.map((r) => `| ${r.join(" | ")} |`),
     "",
-    "## 不走事件的消息",
+    "## 运行时 Watch",
     "",
-    ...userWords.map((f) => `- 用户的话：${f.from.replace("_", "-")} 调用总线，直接进主 PA 的收件箱。`),
-    ...(manifest.edges ?? []).filter((e) => e.from.startsWith("agent_") && e.to.startsWith("agent_")).map((e) => `- ${node(e.from)?.label} → ${node(e.to)?.label}：${e.contract}`),
-    ...(facts.delegateTools.length ? [`- 主 PA → 子助理：用 ${list(facts.delegateTools.map((t) => `\`${t}\``))} 委派任务`] : []),
+    "无静态订阅的事件也可能触发判断。默认 `w-0` 兜底处理符合条件的来源事件和 `dream.followups`。桌面等高频观测跳过静态订阅，按原始事件逐条匹配，空闲心跳另取状态和变化摘要。",
+    "",
+    "明确订阅可直达主 PA，或在结构化匹配后用 `target=fork` 和 `task` 交给 Watch 做语义判断。是否联系用户由主 PA 决定。[订阅与示例](../docs/modules/pa-agentmsg.md#结构化订阅)",
+    "",
+    "共享 Topic 另走[总线内部通知](../modules/pa-agentmsg/packages/core/src/index.ts)。`topic.created`、`topic.updated` 和 `message.created` 可触发匹配的订阅。`topic.closed` 取消绑定该话题的订阅。",
+    "",
+    "## 会话交接与委派",
+    "",
+    ...(launch.length ? [`主 PA 调用 ${launch.map((t) => `\`${t}\``).join(" 或 ")} 时，DSH 通过 \`spawn\` 启动独立会话，先返回名字。`] : []),
+    ...(facts.delegateTools.includes("send_message") ? ["主 PA 用 DSH `send_message` 按名字补充条件。任务结束看父会话通知，对用户交付看通道回执。[委派流程](../docs/delegation.md)"] : []),
+    "",
+    "| 路径 | 交接内容 |",
+    "|---|---|",
+    ...handoffs.map((e) => `| ${node(e.from)?.label} ${e.kind === "bidirectional" ? "↔" : "→"} ${node(e.to)?.label} | ${e.contract} |`),
     "",
   ].join("\n");
 }

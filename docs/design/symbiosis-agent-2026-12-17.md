@@ -1,5 +1,7 @@
 # 忆灵的空闲探索与并行召回
 
+> **历史实验**。表中的模型是当时实测所用。当前 Heartbeat 可指定模型或跟随后台，见[模型路由](../context.md#多模型上下文轨)。
+
 2026-12-17（上海时间） · [逐题结果、用量和耗时](symbiosis-agent-2026-12-17.json) · [前次缓存实验](cache-recall-2026-12-17.md) · [角色与共同经历](cognitive-symbiosis.md)
 
 ## 这版做了什么
@@ -110,6 +112,6 @@
 
 已将 22 个变更文件装入 7800 XT 的 `/data/pa-work/pa-app/live`，含网关实际加载的编译文件。此次保留业务库、登录及原有用户配置。启动时旧版十分钟默认时钟将迁移至一小时，显式指定的间隔与暂停状态保留。实际常驻服务维持停机，所有验收进程已退出。既有业务库检查时有 357 条 L0、0 条 L1，以上检索覆盖率都来自合成样本。
 
-回退材料在 `/data/pa-work/pa-app/releases/symbiosis-bKeKoCoZ/`。`previous/` 保存 19 份原文件，`new.txt` 记录 3 个新增文件，`changed.txt` 记录全部变更。回退时先停服，按清单恢复原文件，将新增文件移入回收站。保留运行目录和业务库。
+2026-12-18 维护记录。实验时的 `symbiosis-bKeKoCoZ` 目录已移入回收站，里面有 19 份原文件、3 个新增文件的清单和完整变更清单。回退日常服务时，请查看主机上保留版本的 `rollback/README.md`，优先保留最新的运行数据。
 
 要观察效果，可分别检查 `im.typing`、`recall.fast`、`recall.ready`、`recall.inject`、`heartbeat.start` 和 `heartbeat.finish`。配置项及可用命令见[运行配置](../config.md)与[消息总线](../modules/pa-agentmsg.md#配置)。

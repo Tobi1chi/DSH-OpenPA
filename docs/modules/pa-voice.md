@@ -2,7 +2,7 @@
 
 ## 定位
 
-pa-voice 是实时语音原型。语音厂商负责听、说和抢话，复杂任务交给主 PA，结果等合适的空档再说。目前只有假厂商能端到端跑通。
+pa-voice 管通话、播放、打断和语音消息。按配置选择语音服务或自建流水线。需要通话中的文字推理时，流水线可通过 pa-agentmsg 接入 [Voice Fork](../context.md#分支如何取上下文)。本地架构看板可直接定位[通话文字分支](../../.arch/dashboard.html#agent_voice)。
 
 ## 设计思路
 
@@ -11,14 +11,15 @@ pa-voice 是实时语音原型。语音厂商负责听、说和抢话，复杂�
 ## 内部结构
 
 - `packages/core` 中 `session.ts`、`call-manager.ts` 管通话、续连与播放状态，`tasks.ts`、`inserts.ts` 管任务和发言插入。`types.ts` 定义 `VoiceProvider`、`AudioTransport`、`Delegator`。
-- `packages/providers` 提供假厂商和 Seeduplex 骨架；`packages/transport-ws` 处理音频/控制帧，`packages/web` 是浏览器演示。
-- `packages/dsh` 发布 `paVoice`，有总线委派和 DSH 主会话委派两条适配路径。
+- [`packages/providers`](../../modules/pa-voice/packages/providers/src) 包含假后端、Seeduplex、ElevenLabs、可组合的语音识别与合成适配器；`packages/transport-ws` 处理音频/控制帧，`packages/web` 是浏览器演示。
+- [`packages/dsh`](../../modules/pa-voice/packages/dsh/src/plugin.ts) 发布 `paVoice`，注册语音后端、可用的通话分支和两条委派路径。
 
 ## 关键流程
 
-1. 浏览器经 WebSocket 接入通话，发送音频与控制消息；厂商返回音频、转写和发言时机。用户抢话时先停止当前播放。
-2. 需要查询或长任务的请求建立委派，由主 PA 在后台执行。装了 pa-agentmsg 时，以语音渠道的用户消息（`userMessage`）提交，并把与该任务相关的送达当作结果；否则直接操作 DSH 主会话。
-3. 结果按说话时机插入。核心按播放进度判断用户是否听完（默认听过六成算听到），重连时接着之前的通话。挂断后归档转写和任务，并向主 PA 发一条通话摘要。
+1. Web 或 App 接入通话，发送音频与控制消息；厂商返回音频、转写和发言时机。用户抢话时先停止当前播放。
+2. 配置了流水线工具时，`openBranch` 经 `paAgentmsg.openVoice` 和 [`openVoiceBranch`](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 创建可多轮复用的文字分支，绑定本次通话的话题和操作。正文用于播报。日程和记忆更新等交 Main 处理。
+3. 走任务委派接口时，优先由 `agentmsg-delegator.ts` 将语音请求交给总线。未装总线时使用 `session-delegator.ts` 对接 DSH 主会话。
+4. 结果按说话时机插入。核心按播放进度判断用户是否听完（默认听过六成算听到），重连时接着之前的通话。挂断后归档转写和任务，并向主 PA 发一条通话摘要。
 
 ## 对外接口
 
@@ -26,7 +27,7 @@ pa-voice 是实时语音原型。语音厂商负责听、说和抢话，复杂�
 
 ## 配置
 
-`provider` 默认 `fake`，另有 `seeduplex`。`host` 默认 `127.0.0.1`，`port` 默认 8787，`requireToken` 默认开，`mainSessionId` 默认 `pa-main`；另有 `dataDir`、`personaFile`、`situation`、`capabilities` 和 `timing`。`dataDir` 默认 `$PA_DATA_DIR/pa-voice`（未设时用 DSH home）。Seeduplex 的 key 由用户写在 `dataDir/config.json` 的 `seeduplex.apiKey`，文件权限必须是 0600。
+发行版仅在设置 `PA_VOICE_PROVIDER` 时加载语音。插件 schema 的 `provider` 默认值为 `fake`。当前注册表另有 `seeduplex`、`elevenlabs`、`pipeline` 和 `qwen-elevenlabs`，需要相应的配置、依赖或凭据。`host` 默认 `127.0.0.1`，`port` 默认 8787，`requireToken` 默认开，`mainSessionId` 默认 `pa-main`；另有 `dataDir`、`personaFile`、`situation`、`capabilities` 和 `timing`。`dataDir` 默认 `$PA_DATA_DIR/pa-voice`（未设时用 DSH home）。Seeduplex 的 key 由用户写在 `dataDir/config.json` 的 `seeduplex.apiKey`，文件权限必须是 0600。
 
 ## 数据与持久化
 
@@ -34,8 +35,8 @@ pa-voice 是实时语音原型。语音厂商负责听、说和抢话，复杂�
 
 ## 测试
 
-`npm test`、`npm run typecheck`；`npm run demo` 用假厂商启动演示。测试覆盖打断、连续对话、委派、取消、重连、重启恢复和归档。
+`npm test`、`npm run typecheck`；`npm run demo` 用假厂商启动演示。测试覆盖打断、连续对话、委派、取消、重连、重启恢复和归档。对照 [Cordis 生命周期测试](../../modules/pa-voice/packages/dsh/test/plugin.test.ts)、[语音组件测试](../../modules/pa-voice/packages/dsh/test/speech-components.test.ts)与 [Voice 分支换日测试](../../packages/shell/test/branches.test.ts)。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-Seeduplex 只有骨架，没在真实平台上验收；pa-app 默认不加载语音。只支持一个用户、一次一通电话。主 PA 在同一轮里回复两个语音任务时，只有最后一个能对上回执，前一张任务卡会一直显示进行中。浏览器只在安全上下文（localhost 或 HTTPS）里给麦克风权限。[进展与限额](https://github.com/Tobi1chi/pa-voice/blob/main/README.md)
+注册表支持灵活切换语音后端，在 `localhost` 或 HTTPS 安全上下文中即可启用麦克风实时通话。集成新后端时，可按离线协议、实机收音播放、打断响应与通话交接分层验证，稳步打磨全双工语音体验。

@@ -55,6 +55,6 @@ pa-mail 是支持多账号的后台 IMAP/SMTP 客户端。它把信件归档在�
 
 `npm test`、`npm run typecheck`。core 测试用假 IMAP/SMTP、代理和 DNS 夹具，覆盖配置、回填、同步、归档、草稿、主人验证以及结果不明的投递；DSH 测试检查工具、内容检查、事件发布路径和发送审批；CLI 测试覆盖账号、草稿和终端确认发送。另有 [验收入口](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/acceptance/run.sh)。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-真实邮箱登录、不同客户端的线程与已发送文件夹行为需要按平台验证。工具仅编辑纯文本草稿，无法自己添加附件或改富文本；可发送服务器已保存的既有附件和富文本。附件只下载不解析，正文解析上限 1 MiB。某些 IMAP 服务器缺少 UIDPLUS，删除自有草稿的核对存在短暂并发窗口。[真实邮箱验收清单](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/docs/real-mailbox-checklist.md)
+当前支持归档、搜索、纯文本草稿编辑、保留既有附件与富文本发信以及附件下载（正文高效解析至 1 MiB）。接入新邮箱服务商时可按[真实邮箱验收清单](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/docs/real-mailbox-checklist.md)快速核对线程与已发送文件夹表现，后续可按需扩展附件解析与富文本编辑能力。

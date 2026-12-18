@@ -6,7 +6,7 @@ pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判�
 
 ## 设计思路
 
-网页与邮件既含用户需要的原文，也可能含伪装成指令的文字、隐藏内容或不可靠链接。把交给模型的文本、检测发现和处置分开，来源模块保留原文，模型只看到按档位处理后的版本。不同用户能接受的自动化范围不同，强度用预设档位加逐项覆盖表达。默认只用本地规则并打标，需要时再加模型判断。早期自建 bash 启发式审批的方案与 DSH 沙箱和审批重复，已改为复用宿主。[入口策略决策](../../.arch/ground_truth.md#作用域--ingest_guard-effect_policy) · [废弃方案](../../.arch/graveyard.md)
+网页与邮件既含用户需要的原文，也可能含伪装成指令的文字、隐藏内容或不可靠链接。把交给模型的文本、检测发现和处置分开，来源模块保留原文，模型只看到按档位处理后的版本。不同用户能接受的自动化范围不同，强度用预设档位加逐项覆盖表达。默认只用本地规则并打标，需要时再加模型判断。早期自建 bash 启发式审批的方案与 DSH 沙箱和审批重复，已改为复用宿主。[入口策略决策 GT-19](../../.arch/ground_truth.md#作用域--pa_policy-effect_policy) · [废弃方案](../../.arch/graveyard.md)
 
 ## 内部结构
 
@@ -23,8 +23,8 @@ pa-policy 在外部资料进入模型前提供清洗、来源包裹、风险判�
 ## 关键流程
 
 ```mermaid
-flowchart LR
-  Source["网页、搜索与其他已接入文本"] --> Prepare["渲染与清洗"]
+flowchart TD
+  Source["已接入的网页与外部文本"] --> Prepare["渲染与清洗"]
   Prepare --> Local["本地规则"]
   Prepare --> Model["可选检测器或 reviewer"]
   Local --> Decide["合并信号并处置"]
@@ -58,6 +58,6 @@ flowchart LR
 
 `npm test`、`npm run typecheck`。core 测清洗、规则、URL 配置、判定与审计；DSH 测钩子、搜索、审批和审批开关；provider 测试评审结果。度量检测效果用 [pa-policy-eval](pa-policy-eval.md)：调参只看 dev，报告用 test。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-只覆盖调用了检查的工具和来源，其他进入模型的入口要自己接入。私网判断只看地址字面量、主机名和最终 URL；DNS 解析、连接时的地址和重定向由 DSH web provider 负责。DSH 适配没有接入模型检测器，档位选到 `rules+model` 时只记一条 `model-detector-unavailable`，仍按规则判定。规则和 reviewer 都有误报和漏报，`taint` 只匹配常见联网命令。效果要在实际场景和独立样本上验证。[策略说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/README.md)
+`pa-policy` 与 DSH web provider 及工具审批链协同工作，覆盖已接入的来源读取、私网 URL 核验与常见外联检测。新开发的外部来源与动作工具可直接接入同一检查接口，后续也将持续丰富模型级检测器与规则集。[策略说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/README.md)

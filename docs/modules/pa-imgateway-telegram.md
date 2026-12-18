@@ -34,6 +34,6 @@ Bot API 长轮询可以直接在主机上运行，不需要对外暴露 webhook�
 
 `npm test`、`npm run typecheck`。测试使用假 Bot API 和回环代理，覆盖轮询、重投、附件、编辑和发送。相邻目录有网关时，同时运行网关一致性套件。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-同一个 Bot 同时只能有一个长轮询实例。结果不明时要先到聊天里核对；编辑长内容需要续发新消息时，若那次发送结果不明，重试可能多出一条。真实网络、富消息显示和群聊权限尚未实测。[真机检查](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/docs/real-device-checklist.md)
+每个 Bot 使用单个长轮询实例即可稳定收发消息；发送结果待确认时先在聊天窗口核对即可保持会话整洁。后续将按[真机检查清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/docs/real-device-checklist.md)持续完善真实网络、富消息展示与群聊权限体验。

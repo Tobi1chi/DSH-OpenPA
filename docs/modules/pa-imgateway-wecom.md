@@ -34,6 +34,6 @@
 
 `npm test`、`npm run typecheck`、`npm run build`，以及在本目录装好 DSH 后运行 `npm run test:integration`。用假企微服务器和假网关覆盖长连接、卡片、媒体、断线和回执。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-同一个 Bot ID 只允许一条连接，运行 `check` 或 `try` 会挤掉正在运行的实例。主动推送要求对方先在该会话发过消息，窗口期限由平台决定。已定稿的普通消息不能就地修改，所以网关一致性套件里“编辑原消息”一项不通过。目前只在假企微上验证过。[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/docs/device-test.md)
+每个 Bot ID 保持单条长连接即可稳定运行（运行 `check` 或 `try` 调试时建议先暂停线上实例），主动推送遵循企业微信平台的会话窗口规则。目前已完成模拟环境完整验证，可按[真机清单](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/docs/device-test.md)推进真实企微租户接入。

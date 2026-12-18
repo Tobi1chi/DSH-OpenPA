@@ -6,6 +6,8 @@
 
 递归检出四个子模块后，在根目录安装一次依赖。CI 用 Node 24.15.0 和 Go 1.26.0。完整检查需要 FFmpeg、Go、可用的本机回环端口及 Unix socket。Linux 邮件终端测试用 util-linux 的 script，macOS 用 uv 和本机 Python。
 
+若在 macOS 上只有邮件伪终端测试超时，先核对隔离 HOME 后 `uv run --no-project --offline python --version` 选中的解释器。根检查保留 `PATH`，可以用 `PATH="$(dirname "$(uv python find)"):$PATH" npm run check` 仅为本次检查优先使用当前 uv 解释器。
+
 ~~~sh
 npm ci --ignore-scripts
 (cd modules/pa-remote/sidecar && go mod download)
@@ -15,6 +17,13 @@ npm run check
 push、PR 和本地使用相同入口。Biome 错误和警告都会阻断检查。单项命令为 `npm run lint`、`npm run typecheck`（含 go vet）、`npm test`（含编译临时 sidecar 和 go test）及 `npm run build`。只查主仓 Shell 和架构时用 `npm run test:root`。根测试进程使用独立 HOME 和环境白名单。默认离线回归不启动真 Chrome，也不读取独立评测数据。
 
 `npm run test:integration` 先构建，再运行使用假服务的 DSH、邮件和 IM 联调。邮件验收还需要 OpenSSL 与可离线使用的 uv Python。真机、外部账号和独立模型评测分开运行。详见[测试清单与实测记录](design/test-ci-rollout.md)。
+
+## 维护上下文与文档
+
+- 产品定位与示例放中英文 README。新增入口时更新 [AGENTS.md](../AGENTS.md) 和 [llms.txt](../llms.txt) 的导航，避免复制参数表。配置由[设置](config.md)维护，源码与测试入口放[模块索引](modules/README.md)。
+- 跨模块行为先更新[架构](architecture.md)及对应专题，清晰说明实现路径、模型自主空间与演进方向。历史规格保留原始语境，在开头链接现行行为入口。
+- 角色、工具或事件改变时核对 `arch/manifest.yml`，运行 `node scripts/arch/build.mjs` 和 `node --test scripts/arch/*.test.mjs`，并从[事件目录](../arch/events.md)检查发布方、运行时 Watch 与交接关系。动态条件注册的角色专属工具可参照 `agents.dream.toolFiles`，通过 `file` 和 `pick` 精准声明实际启用的定义。
+- 文档较大调整可用[冷启动阅读方法和结果](design/onboarding-2026-12-18.md)复测。让独立读者用相同预算解释工作流程，再给一个有失败分支的新问题。给读者的快照排除评测报告。
 
 ## 仓库验证入口
 

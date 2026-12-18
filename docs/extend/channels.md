@@ -27,6 +27,6 @@ ctx.effect(() => {
 - 入站消息带稳定的平台 ID，经 `sink.message` 交付，按钮点击经 `sink.action`。缺配置时在 effect 里调用 `paImGateway.unavailable(id, detail)`，网页「通道」页会显示原因。
 - 出站按 `key` 记录同一逻辑发送的进度。平台回执不明时返回 `unknown`。在 `capabilities` 里如实声明是否支持幂等发送（`idempotentSend`）和主动发送窗口（`proactive`）。只有确定正文和附件都没发出时才返回 `unsupported`，让网关降级重发。
 - 通道凭证放在 `PA_DATA_DIR/pa-imgateway/<通道>/config.json` 或通道自己的本地登录状态。启动后由用户配对。
-- 用 `@pa-imgateway/conformance` 的 `defineConformance` 接上自己的假平台跑一致性测试，再用独立 DSH profile 联调。要随默认发行装配，在 pa-app 增加 workspace、同步脚本条目和 `bin/pa.mjs` 的加载项。
+- 用 `@pa-imgateway/conformance` 的 `defineConformance` 接上自己的假平台跑一致性测试，再用独立 DSH profile 联调。要随默认发行装配，核对主仓 [workspace](../../package.json)、[启动器](../../bin/pa.mjs) 的候选 bundle 与启用条件，再将检查入口接入 [scripts/check.mjs](../../scripts/check.mjs)。
 
 [通道契约](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/core/src/types.ts) · [飞书插件实现](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/src/plugin.ts) · [一致性测试](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/conformance/README.md)

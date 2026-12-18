@@ -1,65 +1,24 @@
 # DSH-OpenPA
 
-> Documentation for a personal agent built on DeepSeek Harness 0.2.2-rc.5. The agent runs on an always-on Linux host. This repository assembles the Cordis plugins.
+> A self-hosted personal agent on DeepSeek Harness (DSH). One main session handles the user's conversation. Cordis plugins preserve work state, memory and channel receipts across turns. Use the checked-out profile and sources for current behavior.
 
-Start with the repository overview, agent instructions, and installation guide. Module documentation describes the current source checkout. pa-sense is part of the assembly.
+## Start with one question
 
-## Docs
+- [Cold-start skill](.agents/skills/openpa-cold-start/SKILL.md) guides installation, persona setup, optional memory import into a new instance and first UI choices.
+- [Agent guide](AGENTS.md) maps concepts to source symbols and tests.
+- [Overview in English](README.en.md) and [Chinese](README.md) introduce the product and setup.
+- [Architecture](docs/architecture.md) distinguishes Implemented, Design Intent, Emergent Capability and Planned. Read the opening path and status table first.
+- [Delegation](docs/delegation.md) follows a mobile request through the gateway, a fresh DSH Coding Worker, Inline / Spill, steering, shared Topics and delivery receipts. Includes dependency source paths after npm install.
+- [Context](docs/context.md) explains Main + Fork, model routing, history projection, prefix reuse, parallel Recall, Dreaming and L0–L2 memory.
+- [Flows](docs/flows.md) covers mail, mobile observations, Watch, explicit reminders, browser takeover, approvals and the morning digest.
+- [Rationale](docs/philosophy.md) explains the boundary between model choices and host enforcement, trade-offs and how to interpret older plans.
 
-- [Project overview](README.md): User-facing introduction and repository map (Simplified Chinese).
-- [Project overview (English)](README.en.md): English overview and repository map.
-- [Agent instructions](AGENTS.md): Read order, ownership, installation, and human-only steps.
-- [Installation](docs/install.md): Requirements, checkout layout, first run, commands, and updates.
-- [Configuration](docs/config.md): UI preferences, model roles, notifications, approvals, digest, and channels.
-- [Architecture](docs/architecture.md): Cordis assembly, sensing, memory, message flow, and approval boundaries.
-- [Contributing](docs/contributing.md): Development setup, verification commands, and customization priorities.
-- [UI design](docs/design/README.md): Design principles and screenshots using synthetic data.
-- [License](LICENSE): MIT license for this repository.
-- [Architecture seed](.arch/SEED.md): Original project intent.
-- [Architecture decisions](.arch/ground_truth.md): Design decisions and verified constraints.
-- [Architecture open items](.arch/open_items.md): Open and completed items.
-- [Rejected approaches](.arch/graveyard.md): Alternatives considered and their trade-offs.
-- [Architecture dashboard](.arch/dashboard.html): Six stages at the top level; open a stage for its plugins and agents, open a plugin for its packages.
-- [Event catalog](.arch/events.md): Each bus event, its publisher, the agents it wakes and the stages it connects. Generated from code.
-- [Extension index](docs/extend/README.md): Supported extension interfaces.
-- [Board and chat slots](docs/extend/slots.md): Widget registration and desktop chat rail.
-- [Settings forms](docs/extend/settings.md): Live Cordis fields, config forms, and settings sections.
-- [Identity and appearance](docs/extend/identity.md): Name, persona, avatars, and accent color.
-- [Skills](docs/extend/skills.md): Bundled dsh-skill providers and a source example.
-- [Channel adapters](docs/extend/channels.md): Channel adapter contract and registration.
-- [Sense sources](docs/extend/sources.md): Read-only source contract and registration.
-- [Module index](docs/modules/README.md): Default assembly, standalone plugins, and tools.
-- [pa-app module](docs/modules/pa-app.md): Profile assembly and runtime commands.
-- [pa-ui module](docs/modules/pa-ui.md): Web views and extension slots.
-- [pa-agentmsg module](docs/modules/pa-agentmsg.md): Messaging, cards, reminders, and notification budget.
-- [pa-mail module](docs/modules/pa-mail.md): Mail archive, drafts, and delivery.
-- [pa-browser module](docs/modules/pa-browser.md): Browser tasks, tooling, and handoff.
-- [pa-agenda module](docs/modules/pa-agenda.md): Calendar and todos.
-- [pa-mem module](docs/modules/pa-mem.md): Recall, journaling, dreaming, and feedback.
-- [pa-mem-bench module](docs/modules/pa-mem-bench.md): Memory benchmark harness and datasets.
-- [pa-policy module](docs/modules/pa-policy.md): External content inspection and audit.
-- [pa-policy-eval module](docs/modules/pa-policy-eval.md): Independent evaluation data.
-- [pa-sense module](docs/modules/pa-sense.md): Read-only source gateway.
-- [pa-voice module](docs/modules/pa-voice.md): Realtime voice prototype.
-- [pa-imgateway module](docs/modules/pa-imgateway.md): Binding, routing, approval, and delivery.
-- [pa-imgateway-feishu module](docs/modules/pa-imgateway-feishu.md): Feishu and Lark adapter.
-- [pa-imgateway-telegram module](docs/modules/pa-imgateway-telegram.md): Telegram adapter.
-- [pa-imgateway-wecom module](docs/modules/pa-imgateway-wecom.md): WeCom adapter.
-- [pa-imgateway-weixin module](docs/modules/pa-imgateway-weixin.md): Weixin ClawBot adapter.
-- [pa-app README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md): Assembly and installation.
-- [pa-ui README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/README.md): Web UI and development.
-- [pa-agentmsg README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agentmsg/README.md): Messaging contracts and configuration.
-- [pa-mail README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-mail/README.md): Mail setup and workflows.
-- [pa-browser README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-browser/README.md): Browser host and DSH integration.
-- [pa-agenda README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-agenda/README.md): Calendar and todo tools and service.
-- [pa-mem README](https://github.com/Tobi1chi/pa-mem/blob/main/README.md): Memory design and setup.
-- [pa-mem-bench README](https://github.com/Tobi1chi/pa-mem-bench/blob/main/README.md): Benchmark runs and datasets.
-- [pa-policy README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-policy/README.md): Ingest presets and audit behavior.
-- [pa-policy-eval README](https://github.com/Tobi1chi/pa-policy-eval/blob/main/README.md): Dataset generation and splits.
-- [pa-sense README](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-sense/README.md): Sensing tools and connectors.
-- [pa-voice README](https://github.com/Tobi1chi/pa-voice/blob/main/README.md): Voice demo and validation status.
-- [pa-imgateway README](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/README.md): Shared channel gateway.
-- [pa-imgateway-feishu README](https://github.com/Tobi1chi/pa-imgateway/blob/main/feishu/README.md): Feishu and Lark setup.
-- [pa-imgateway-telegram README](https://github.com/Tobi1chi/pa-imgateway/blob/main/telegram/README.md): Telegram setup.
-- [pa-imgateway-wecom README](https://github.com/Tobi1chi/pa-imgateway/blob/main/wecom/README.md): WeCom setup.
-- [pa-imgateway-weixin README](https://github.com/Tobi1chi/pa-imgateway/blob/main/weixin/README.md): Weixin ClawBot setup.
+## Work on the project
+
+- [Module index](docs/modules/README.md) links each role, activation condition, source entry and nearby test. Four repositories are Git submodules.
+- [Server guide](SERVER.en.md), [installation](docs/install.md) and [configuration](docs/config.md) cover deployment and settings. The user patch overrides a same-id plugin's whole config.
+- [Contributing](docs/contributing.md) lists build, lint, type, regression and integration checks.
+- [Extensions](docs/extend/README.md) covers sources, channels, UI slots, settings and skills. [UI gallery](docs/design/README.md) uses synthetic examples.
+- [Assembly](profile/cordis.patch.yml), [launcher](bin/pa.mjs), [generated events](.arch/events.md) and [interactive graph](.arch/dashboard.html) show what is wired. Runtime subscriptions can differ.
+- [Decision history](.arch/ground_truth.md), [retired ideas](.arch/graveyard.md) and [open items](.arch/open_items.md) preserve historical context. Verify dates and superseding changes.
+- [License](LICENSE) covers this repository.

@@ -1,5 +1,7 @@
 # 忆灵每日记忆生命周期 · P15–P20 执行规格
 
+> **历史任务书 · P15–P20**。当前实现见[记忆周期](../context.md#跨过一次换日)与[交付记录](daily-memory-rollout.md)。
+
 接续 [P7–P14](memory-implementation.md) 和[交付记录](memory-rollout.md)。本轮覆盖旧规格中的每日压缩、实时纠正、全局遗忘边界和动态 L2 注入约定。以当前工作树为起点，保留其他未提交工作。Alpha 无需旧库兼容。用隔离的临时数据和合成事件，不操作真实数据、远端、推送或发布。执行报告写入 docs/design/daily-memory-rollout.md，逐阶段列明改动、可复现证据、未覆盖项。
 
 ## 不变量

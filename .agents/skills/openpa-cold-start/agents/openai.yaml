@@ -1,0 +1,4 @@
+interface:
+  display_name: "从零搭建你的 OpenPA"
+  short_description: "引导安装和配置 OpenPA，从想法或资料建立人格与记忆，一起探索个性化玩法"
+  default_prompt: "用 $openpa-cold-start 带我从零搭建 OpenPA。先了解我想让它做什么，再帮我完成安装和人格初始化，最后教我怎么自己改。"

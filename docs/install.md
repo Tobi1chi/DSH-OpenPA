@@ -1,5 +1,7 @@
 # 安装
 
+**推荐用 [OpenPA 冷启动 Skill](../.agents/skills/openpa-cold-start/SKILL.md) 安装。** 将链接交给可访问目标主机的 Coding Agent，描述想要的助理。它可以帮你安装或接续已有实例、配置 Persona，并在首次启动前按需导入记忆。下面是手动安装和各步骤的细节。
+
 ## 要求
 
 常驻 Linux 主机，Node.js 24.9 或更新版本，以及 npm 和 Git。发行版通过 npm 安装 DeepSeek Harness `0.2.2-rc.5`。浏览器和开机启动使用用户级 systemd。单用网页对话时可先跳过 Chrome、邮箱和 IM 配置。
@@ -21,6 +23,22 @@ chmod 600 .env
 
 用户在主机上编辑新建的 `.env`，填入 `DEEPSEEK_API_KEY`。代码也允许仅设置 `OPENAI_API_KEY` 启动，此时主 PA 的默认模型会改用 OpenAI，部分记忆相关调用仍需按[记忆模块](modules/pa-mem.md)配置。已有 `.env` 时保留现有文件。
 
+## 可选的冷启动先验
+
+本节介绍如何为新实例注入初始人格与先验记忆；快速了解仓库架构与代码导航可直接阅读 [AGENTS.md](../AGENTS.md) 和[架构入口](architecture.md)。
+
+推荐让 Coding Agent 阅读 [OpenPA 冷启动 Skill](../.agents/skills/openpa-cold-start/SKILL.md) 一站式完成安装、Persona 与记忆初始化；只需定制身份与基础性格时，直接写入运行目录的 `persona.md` 即可。
+
+要让 PA 从第一轮对话起就带着共同经历醒来，可参照[合成样例](../.agents/skills/openpa-cold-start/assets/priors.example.json) 在私有目录准备一份 JSON，并在目标主机使用与启动一致的 `PA_RUN` 和 `PA_ENV` 执行：
+
+```sh
+bin/pa memory-import --help
+bin/pa memory-import --dry-run /private/path/priors.json
+bin/pa memory-import /private/path/priors.json
+```
+
+参数 `-` 支持从标准输入读取。试导（`--dry-run`）使用临时内存库快速校验格式、证据与 L2 预算；正式导入在全新实例首次启动前执行（自动初始化缺失的库，或写入 `bin/pa memory-init` 创建的空库），一次性事务写入 L0 原文、可选 L1 条目与 L2/user、L2/self，校验通过后以 `reopened:true` 确认重开核对。源文件作为独立副本由你妥善保管。
+
 ## 第一次启动
 
 ```sh
@@ -28,7 +46,7 @@ bin/pa doctor
 bin/pa start
 ```
 
-`doctor` 检查 DeepSeek 和 OpenAI key，并向 DeepSeek、OpenAI、向量和重排端点各发一次测试请求，再查浏览器和飞书配置。它不检查经 `bin/pa login` 登录的服务商。打开 `start` 打印的本地网址，链接带登录口令，不要外传。跨设备访问时，把网页端口（默认 `8765`）经 SSH 本地转发到主机的回环接口，再用客户端打开同一链接。浏览器查看器的端口默认 `6087`，需独立打开查看器时一并转发。转发示例见 [pa-app 安装说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md)。
+`doctor` 检查 DeepSeek 和 OpenAI key，向 DeepSeek、OpenAI、向量和重排端点发起连通性测试，并核对浏览器与飞书配置（通过 `bin/pa login` 登录的服务商可在运行中用 `bin/pa routes` 核对）。打开 `start` 打印的本地网址即可进入工作台（链接包含个人登录凭据，请仅限本人使用）。跨设备访问时，将网页端口（默认 `8765`）经 SSH 本地转发到主机回环接口后即可使用同一链接；需独立打开浏览器查看器时一并转发 `6087`。转发示例见 [pa-app 安装说明](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/SERVER.md)。
 
 - 邮箱。用户运行 `bin/pa mail add gmail`，输入账号和应用授权码。其他邮箱及自定义服务器见[邮件模块](modules/pa-mail.md)。
 - 飞书或 Telegram。用户填写[通道配置](config.md#通道)，重启 PA，私聊机器人取得配对码，在主机执行 `bin/pa pair <配对码>`。
@@ -50,8 +68,10 @@ bin/pa start
 | `bin/pa login [服务商] [方式]`、`logout <服务商>` | PA 运行时登录或退出模型服务商，省略服务商时列出可登录项 |
 | `bin/pa dream`、`digest` | 请求运行中的 PA 执行今天对应的任务 |
 | `bin/pa setup`、`dump` | 生成运行 profile、查看 DSH 展开后的配置 |
+| `bin/pa routes` | 核对启动模型和提供商路由，当前网页覆盖另查设置 |
+| `bin/pa memory-init`、`memory-import` | 创建空记忆库、为停机的新实例[导入先验](#可选的冷启动先验) |
 
-启动链接、日志、配对列表和展开后的配置只在本机查看。
+启动链接、日志、配对列表与展开配置均在本机安全查看。
 
 ## 更新与迁移
 

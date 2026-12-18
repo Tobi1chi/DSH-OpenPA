@@ -3,6 +3,7 @@
 // node scripts/arch/extract.mjs  prints the facts as JSON.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import ts from "typescript";
 import { parseDocument } from "yaml";
 
 export const root = resolve(import.meta.dirname, "../..");
@@ -73,11 +74,28 @@ export function toolsIn(text) {
   return names;
 }
 
-/** Event kinds a source file publishes: `kind: "a.b"` literals, and `kind: \`a.${…}\`` templates as `a.*`. */
-export function kindsIn(text) {
+/** Keep directly published events and envelopes built for later delivery. */
+export function kindsIn(text, moduleId) {
   const kinds = new Set();
-  for (const m of text.matchAll(/\bkind:\s*"([a-z]+\.[a-z0-9_.]+)"/g)) kinds.add(m[1]);
-  for (const m of text.matchAll(/\bkind:\s*`([a-z]+)\.\$\{/g)) kinds.add(`${m[1]}.*`);
+  if (!/\bkind\s*:\s*["'`][a-z]+\./.test(text)) return kinds;
+  function visit(node) {
+    if (ts.isPropertyAssignment(node) && node.name.text === "kind") {
+      const object = node.parent, call = object.parent;
+      const emits = ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression)
+        && ["publish", "event"].includes(call.expression.name.text);
+      const source = object.properties.find((p) => ts.isPropertyAssignment(p) && p.name.text === "source");
+      // Skip copies attributed to another plugin. A spread or computed source is inconclusive.
+      if (moduleId && !emits && source && ts.isStringLiteralLike(source.initializer)) {
+        const owner = source.initializer.text.split(":")[0];
+        if (owner.startsWith("pa-") && owner !== moduleId) return;
+      }
+      const value = node.initializer;
+      if (ts.isStringLiteralLike(value) && /^[a-z]+\.[a-z0-9_.]+$/.test(value.text)) kinds.add(value.text);
+      if (ts.isTemplateExpression(value) && /^[a-z]+\.$/.test(value.head.text)) kinds.add(`${value.head.text}*`);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(ts.createSourceFile("events.ts", text, ts.ScriptTarget.Latest, true));
   return kinds;
 }
 
@@ -118,11 +136,12 @@ export function extract() {
     mod.provides = [...provides].filter(([, id]) => id === mod.id).map(([s]) => s).sort();
     mod.uses = [...provides.keys()].filter((s) => provides.get(s) !== mod.id && new RegExp(`\\b${s}\\b`).test(all)).sort();
     mod.tools = [...new Set(files.flatMap(([, t]) => [...toolsIn(t)]))].sort();
-    mod.publishes = [...new Set(files.flatMap(([, t]) => [...kindsIn(t)]))].sort();
+    mod.publishes = [...new Set(files.flatMap(([, t]) => [...kindsIn(t, mod.id)]))].sort();
   }
 
   const profile = readYaml(join(root, "profile/cordis.patch.yml"));
-  const entry = (id) => profile.find((p) => p.id === id) ?? profile.flatMap((p) => p.insert ?? []).find((p) => p.id === id);
+  const entries = [...profile, ...profile.flatMap((p) => p.insert ?? [])];
+  const entry = (id) => entries.find((p) => p.id === id);
   const bus = entry("pa-agentmsg")?.config ?? {};
   const shell = entry("pa-shell")?.config ?? {};
   const agents = (bus.agents ?? []).map((a) => ({
@@ -136,13 +155,15 @@ export function extract() {
     agents,
     dream: { fork: modules.has("pa-fork"), extraTools: shell.dreamExtraTools ?? [] },
     delegateTools: bus.delegateTools ?? [],
+    spawnTools: entries.filter((p) => p.config?.provider === "spawn" && p.config.toolName).map((p) => p.config.toolName),
     /** Tools registered by specific files, for agents whose tools are mounted rather than listed. */
     toolsInFiles(moduleId, files) {
       const mod = modules.get(moduleId);
       if (!mod) throw new Error(`没有插件 ${moduleId}。`);
-      return [...new Set(files.flatMap((f) => {
-        // `file.ts#fn` limits the scan to one exported function of that file.
-        const [file, fn] = f.split("#");
+      return [...new Set(files.flatMap((entry) => {
+        // One exported function can register different tools depending on its arguments.
+        const { file: ref, pick } = typeof entry === "string" ? { file: entry } : entry;
+        const [file, fn] = ref.split("#");
         const path = join(root, mod.dir, file);
         if (!existsSync(path)) throw new Error(`${mod.id} 里没有 ${file}。`);
         let text = read(path);
@@ -152,7 +173,10 @@ export function extract() {
           const end = text.slice(start).search(/^\}/m);
           text = text.slice(start, end < 0 ? undefined : start + end);
         }
-        return [...toolsIn(text)];
+        const found = toolsIn(text);
+        if (!pick) return [...found];
+        for (const tool of pick) if (!found.has(tool)) throw new Error(`${mod.id} 的 ${ref} 里没有工具 ${tool}。`);
+        return pick;
       }))].sort();
     },
   };

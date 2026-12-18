@@ -2,7 +2,7 @@
 
 ## 定位
 
-pa-imgateway 是 DSH 与多个聊天平台之间的宿主。适配器负责平台连接和消息翻译，宿主负责主人配对、群聊策略、投递队列、回复路由和审批应答。主 PA 在同一个主会话里处理网页和 IM 的来信。
+pa-imgateway 是 DSH 与多个聊天平台之间的宿主。适配器负责平台连接和消息翻译，宿主负责主人配对、群聊策略、投递队列、回复路由和审批应答。主 PA 在同一个主会话里处理网页和 IM 的来信。手机聊天用 [App 适配器](../../modules/pa-imgateway/app/src/dsh/plugin.ts)，设备观测走[独立路径](../flows.md#流程一新邮件如何出现)。下文网关包路径相对 `modules/pa-imgateway/gateway/`。
 
 ## 设计思路
 
@@ -18,18 +18,18 @@ pa-imgateway 是 DSH 与多个聊天平台之间的宿主。适配器负责平�
 ## 关键流程
 
 ```mermaid
-flowchart LR
-  Platform["聊天平台"] --> Adapter["平台适配器"]
+flowchart TD
+  Platform["手机或聊天平台"] --> Adapter["通道适配器"]
   Adapter -->|message 或 action| In["网关入站队列"]
   In --> Binding["主人绑定与群聊策略"]
-  Binding -->|主人来信或业务按钮| Bus["pa-agentmsg 或 DSH 主会话"]
+  Binding -->|来信或业务按钮| Bus["总线转交 Main<br/>无总线时直达主会话"]
   Binding -->|审批应答| Approval["当前工具审批"]
   Bus -->|im_send| Out["网关出站队列"]
   Approval -->|提示与结果| Out
   Out -->|按路由选通道| Adapter
 ```
 
-1. 适配器 `start(sink)` 后通过 `sink.message`、`sink.action` 提交来信和按钮。陌生人私聊时，网关回一个配对码，主人在本机执行 `pa-imgateway pair <码>`（pa-app 中为 `pa pair <码>`）确认后，网关接着处理有效期内最后那句话。群聊默认只处理主人 @ PA 的消息。入站先持久化，再按会话和类型排队；能匹配待审批项的纯文字应答优先处理。
+1. 适配器 `start(sink)` 后通过 `sink.message`、`sink.action` 提交来信和按钮。陌生人私聊时，网关回一个配对码，主人在本机执行 `pa-imgateway pair <码>`（主仓中为 `bin/pa pair <码>`）确认后，网关接着处理有效期内最后那句话。群聊默认只处理主人 @ PA 的消息。入站先持久化，再按会话和类型排队；能匹配待审批项的纯文字应答优先处理。
 2. 装有 `paAgentmsg` 时，来信和按钮经它的 `userMessage`、`userAction` 投递。单独使用网关时，由 `main.ts` 的 `followup` 唤醒主会话（默认 `pa-main`）。带语音时等待可选转写，超时后照常交付。
 3. 主 PA 调用 `im_send`。不填 `to` 时回复本轮最后一条用户来信：网页来信只在网页显示，IM 来信回到原会话；本轮没有来信时发到最近用过的 IM 私聊。`to` 只能是已绑定的通道或主人发过消息的会话。有支持 `imSend` 的 `paAgentmsg` 时，先在总线登记 key、按钮和话题。
 4. 出站按通道、账号、会话分队列，同一队列串行，不同队列并行。支持幂等的通道用同一 key 原路重试。不支持幂等且结果不明时，默认留给人核对；窗口关闭、网络或鉴权失败、附件不支持等明确失败可以重试、换通道或去掉附件。状态和失败原因可通过 `paImGateway.status()` 和 CLI 查看。
@@ -49,7 +49,7 @@ flowchart LR
 
 ## 配置
 
-`dataDir`、`mainSessionId`（默认 `pa-main`）、`pairing`、`group`、`approval`、`topics`、`delivery`、`voice`、`typing`、`retention`。群聊默认 `mention-only`，话题默认 `quote`。`delivery` 控制通道优先级、重试间隔、发送时限、顺序等待和结果不明时是否换通道（`onUnknown`，默认 `hold`）。`approval.timeoutMs`（默认 30 分钟）、`style`、`showArguments`、`allowRevise` 调整审批卡。`approval.rules` 由网页设置实时写入：`externalMail`、`submitForm`、`browserLogin` 默认开，`deleteFile` 默认关；前三项由 pa-mail 和 pa-browser 通过 `requiresApproval` 读取。付款固定要用户处理，不可关闭。[配置 schema](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/dsh/src/settings.ts)
+`dataDir`、`mainSessionId`（默认 `pa-main`）、`pairing`、`group`、`approval`、`topics`、`delivery`、`voice`、`typing`、`retention`。群聊默认 `mention-only`，话题默认 `quote`。`delivery` 控制通道优先级、重试间隔、发送时限、顺序等待和结果不明时是否换通道（`onUnknown`，默认 `hold`）。`approval.timeoutMs`（默认 30 分钟）、`style`、`showArguments`、`allowRevise` 调整审批卡。是否审批由 [`pa-policy.approval`](../../modules/pa-policy/packages/dsh/src/approval.ts) 保存，发起动作的模块通过 `paPolicy.needsApproval` 查询。网关负责把已发起的审批送到通道并收取应答。[配置 schema](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/dsh/src/settings.ts)
 
 ## 数据与持久化
 
@@ -59,6 +59,6 @@ flowchart LR
 
 `npm test`、`npm run typecheck`、`npm run build`、`npm run test:integration`。覆盖配对、附件、重试与崩溃恢复、审批应答和真 DSH 下的 `im_send` 路由。集成测试使用假模型和假平台；沙盒禁止监听端口时可设 `PA_TEST_MODEL_TRANSPORT=ipc`。通用适配器测试见[一致性套件](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/conformance/README.md)。
 
-## 已知限制与计划
+## 演进与扩展空间
 
-平台可靠性取决于适配器和账号。没有幂等发送的平台，结果不明时要用户先核对才能安全决定下一步。IM 先答完审批后，DSH rc.5 的网页审批提示仍会留在界面上，直到网页应答或原请求取消。`ChannelAdapter.id` 只列出 `feishu`、`telegram`、`wecom`、`weixin`，新增平台要扩展这个类型，并在 pa-ui 补显示名。[仓库说明](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/README.md)
+[`ChannelId`](../../modules/pa-imgateway/gateway/packages/core/src/types.ts) 原生支持开放扩展字符串，新增消息平台只需注册适配器并在 `pa-ui` 补充显示名即可融入统一路由与审批流。针对不同平台的幂等特性，网关保留完整发送状态以便精准核对；跨端审批的网页同步体验也随 DSH 版本持续演进。[仓库说明](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/README.md)
