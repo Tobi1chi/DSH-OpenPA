@@ -58,6 +58,8 @@ function fakeModel(requests) {
         reason: "SMOKE_EXCEPTION_" + custom[2] + " m-900 缺少原件", need: "T-11 补发文件" }];
     } else if (/\[raise\][\s\S]*SMOKE_EXCEPTION_delegate/.test(latest) && call.includes("fixture_delegate")) {
       action = ["fixture_delegate", {}];
+    } else if (fresh.includes("HISTORY_FILL") && !fresh.includes("compaction engine")) {
+      answer = "SMOKE_RETAINED_TAIL";
     } else if (fresh.includes("SMOKE_BACKGROUND")) {
       answer = "SMOKE_BACKGROUND_OK";
     } else if (defect === "DEFECT_FAIL" || defect === "DEFECT_WAIT") {
@@ -242,7 +244,19 @@ test("real DSH request/reply, shutdown recovery, compaction and owner images", {
   const beforeDay = requests.length;
   assert.equal(await (await op("compact")).json(), true);
   assert.equal(requests.length, beforeDay + 1);
-  assert.ok((await (await op("context")).json()).surface.some(text => text.includes("【没结束的事】") && text.includes("SMOKE_TOPIC")));
+  const manual = (await (await op("context")).json()).surface;
+  assert.ok(manual.some(text => text.includes("【没结束的事】") && text.includes("SMOKE_TOPIC")));
+  assert.equal(manual.at(-1), "SMOKE_RETAINED_TAIL");
+  assert.equal((await op("warm")).ok, true);
+  const beforeOverflow = requests.length;
+  assert.equal((await op("overflow")).ok, true);
+  assert.equal(requests.length, beforeOverflow + 2);
+  const reset = (await (await op("context")).json()).surface;
+  const checkpoint = reset.findIndex(text => text.includes("【没结束的事】") && text.includes("SMOKE_TOPIC"));
+  assert.ok(checkpoint >= 0);
+  assert.ok(reset.indexOf("SMOKE_RETAINED_TAIL") > checkpoint);
+  assert.ok(reset.indexOf("SMOKE_AFTER_RESET") > reset.indexOf("SMOKE_RETAINED_TAIL"));
+  assert.ok(!reset.some(text => text.includes("HISTORY_FILL")));
   assert.equal((await op("warm")).ok, true);
   const before = requests.length;
   const stamp = new Date().toISOString();

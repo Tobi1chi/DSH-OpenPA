@@ -84,6 +84,8 @@ test("Main rolls forward, existing Voice stays pinned and new Voice inherits onl
   await installShell(ctx);
   await installMemory(ctx, dbPath);
   const views: string[] = [];
+  let tone = "BEFORE";
+  ctx.systemPrompt.section({ name: "tone", order: 123, interpolate: false, text: () => tone });
   class Model extends LlmAdapter {
     async *stream(request: Parameters<LlmAdapter["stream"]>[0]): AsyncIterable<StreamChunk> {
       views.push(JSON.stringify(request.messages));
@@ -98,6 +100,7 @@ test("Main rolls forward, existing Voice stays pinned and new Voice inherits onl
   assert.ok(end);
   assert.equal(end.type, "turn/end");
   const old = await ctx.paFork.create({ parent, role: "voice" });
+  tone = "AFTER";
   await send("NEW2");
   const date = "2026-01-01";
   mem.commitToolDream({ date, added: [], changed: [], invalidated: [], questions: [], reflection: "SNAPSHOT" },
@@ -110,8 +113,11 @@ test("Main rolls forward, existing Voice stays pinned and new Voice inherits onl
     ["OLD1"], ["OLD1", "NEW2"], ["NEW2", "NEW3"], ["OLD1"], ["NEW2", "NEW3"],
   ]);
   assert.deepEqual(views.map(v => v.match(/SNAPSHOT/g)?.length ?? 0), [0, 0, 1, 0, 1]);
-  assert.deepEqual(views.map(v => JSON.parse(v).at(-1).content[0].text), [
-    "Permissions: main", "Permissions: main", "Permissions: main", "Permissions: voice", "Permissions: voice",
+  const first = JSON.parse(views[0]);
+  assert.deepEqual(JSON.parse(views[1]).slice(0, first.length), first);
+  assert.match(views[1], /BEFORE.*NEW2.*AFTER/);
+  assert.deepEqual(views.map(v => v.match(/Permissions: \w+/g)), [
+    ["Permissions: main"], ["Permissions: main"], ["Permissions: main"], ["Permissions: voice"], ["Permissions: voice"],
   ]);
   assert.doesNotMatch(JSON.stringify(next.agent.session.snapshotEvents()), /OLD1/);
   await assert.rejects(ctx.paFork.create({ parent: next.agent, role: "dream" }), /递归/);

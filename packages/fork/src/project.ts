@@ -14,24 +14,45 @@ function identity(value: object) {
 }
 const mirrors = new WeakMap<Agent, Map<string, Entry>>();
 
-// DSH does not attest the API revision on historical messages. Even a matching
-// route is therefore projected. Only new steps in the child keep native replay.
-export function project(agent: Agent, from: number, history: History, n: number, pool?: string) {
+export function project(agent: Agent, from: number, history: History, n: number, pool?: string,
+  replay?: { provider: string; model: string }) {
   if (history === "snapshot") return [];
   const events = agent.session.snapshotEvents();
   const end = events.findLastIndex((e) => e.type === "turn/end") + 1;
   const complete = events.slice(0, end);
-  const visible = new Set(agent.session.surface.nodes);
+  const nodes = agent.session.surface.nodes;
+  const visible = new Map(nodes.map((seq, i) => [seq, i]));
   const turns = complete.filter((e) => e.type === "turn/start" && e.seq >= from);
   const start = history === "recent" ? (turns.at(-Math.max(1, n))?.seq ?? from) : from;
-  const head = complete.findLast((e) => e.type === "system/message" && visible.has(e.seq));
-  const source = complete
-    .slice(start)
+  // A replacement at surface node zero may have a later event sequence. Only
+  // that node (or the baseline at a cycle cut) belongs at the front. Preserve
+  // subsequent in-history system updates at their original steps.
+  const headSeq = nodes[0];
+  const head = complete.findLast((e) => e.type === "system/message" && visible.has(e.seq) &&
+    (e.seq < start || e.seq === headSeq) && e.data.message.content.length);
+  // A checkpoint can be committed during an open turn. Its log sequence is
+  // newer than the retained tail, but its surface position precedes that tail.
+  const checkpoints = new Map<SessionSeq, number>();
+  for (const [seq, rank] of visible) {
+    const e = events[seq];
+    if (seq >= start && e.type === "user/message" && String(e.data.source.kind) === "compact-checkpoint")
+      checkpoints.set(seq, rank);
+  }
+  const selected = complete.filter(e => e.seq >= start && !checkpoints.has(e.seq));
+  const key = (turn: number, step: number, id: string) => JSON.stringify([turn, step, id]);
+  const pairs = new Map<string, ReturnType<typeof ToolCallId>>();
+  for (const e of selected)
+    if (e.type === "tool/result" && visible.has(e.seq))
+      pairs.set(key(e.data.turn, e.data.step, e.data.message.toolCallId), ToolCallId("call_" + e.seq));
+  // Tool dispatch events themselves have no surfaceOp; a shadowed tool result
+  // must also remove the corresponding dispatch from native replay.
+  const source = selected
     .filter(
       (e) =>
         [
           "turn/start",
           "step/start",
+          "system/message",
           "user/message",
           "assistant/message",
           "tool/call",
@@ -39,24 +60,39 @@ export function project(agent: Agent, from: number, history: History, n: number,
           "step/end",
           "turn/end",
         ].includes(e.type) &&
-        (!e.surfaceOp || visible.has(e.seq)),
+        (!e.surfaceOp || visible.has(e.seq)) &&
+        (e.type !== "tool/call" || pairs.has(key(e.data.turn, e.data.step, e.data.callId))) &&
+        (e.type !== "system/message" || (e !== head && e.seq !== headSeq && e.data.message.content.length > 0)),
     );
   const first = source.findIndex((e) => e.type === "step/start");
   if (first >= 0 && head) source.splice(first + 1, 0, head);
+  let cursor = 0;
+  for (const [seq, rank] of checkpoints) {
+    while (cursor < source.length && (visible.get(source[cursor].seq) ?? -1) < rank) cursor++;
+    source.splice(cursor++, 0, events[seq]);
+  }
   const cache = mirrors.get(agent) ?? new Map<string, Entry>();
   const old = pool ? cache.get(pool) : undefined;
   // Only an exactly matching committed prefix may be extended. A changed
   // surface (including attachment projections) invalidates that prefix.
   const derived = source.map((e) => (e.surfaceOp ? agent.session.deriveEventMessage(e) : null));
+  // A Dream on the parent's route can replay the visible messages verbatim.
+  // Keep the cycle cut, not the raw event log, stream frames or hidden messages.
+  // A mixed-model cycle takes the normal sanitized projection as a unit.
+  if (replay && derived.every((m, i) => (!source[i].surfaceOp || m) &&
+      (m?.role !== "assistant" || (m.source.provider === replay.provider && m.source.model === replay.model)))) {
+    return source.map((e, i) => {
+      const m = derived[i];
+      const data = !m ? e.data : m.role === "user" ? m :
+        { ...e.data, message: m, ...(m.role === "assistant" ? { stream: [] } : {}) };
+      return { seq: SessionSeq(i), time: e.time, type: e.type, data,
+        ...(e.surfaceOp ? { surfaceOp: "append" } : {}) } as SessionEvent;
+    });
+  }
   const keys = pool ? source.map((e, i) => identity(derived[i] ?? e)) : [];
   const prefix =
     old && old.keys.length <= keys.length && old.keys.every((k, i) => keys[i] === k) ? old : undefined;
   const offset = prefix?.keys.length ?? 0;
-  const key = (turn: number, step: number, id: string) => JSON.stringify([turn, step, id]);
-  const pairs = new Map<string, ReturnType<typeof ToolCallId>>();
-  for (const e of source.slice(offset))
-    if (e.type === "tool/result")
-      pairs.set(key(e.data.turn, e.data.step, e.data.message.toolCallId), ToolCallId("call_" + e.seq));
   const called = new Set<string>();
   const output: SessionEvent[] = prefix?.clean.slice() ?? [];
   for (let index = offset; index < source.length; index++) {
@@ -89,7 +125,10 @@ export function project(agent: Agent, from: number, history: History, n: number,
           };
           content.push({
             type: b.type,
-            attachment: { attachmentId, bytes, name, width, height, mediaType, originalDimensions: dimensions },
+            attachment: {
+              attachmentId, bytes, name, width, height, mediaType,
+              ...(dimensions ? { originalDimensions: dimensions } : {}),
+            },
             ...(b.offloaded ? { offloaded: true } : {}),
           });
         }

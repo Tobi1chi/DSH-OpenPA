@@ -116,7 +116,9 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
       scope.on("agent/request-error", async () => undefined, { prepend: true });
     };
     const inherited = parent?.model.current() ?? parent?.options;
-    const selection = (!config.model || process.env.PA_DREAM_EXPLICIT === "0" && config.model === process.env.PA_DREAM_MODEL) && inherited ? { ...inherited, maxTokens } : { provider, model, maxTokens };
+    const followMain = !config.model || (process.env.PA_DREAM_EXPLICIT === "0" && config.model === process.env.PA_DREAM_MODEL)
+      || (provider === inherited.provider && model === inherited.model);
+    const selection = followMain ? { ...inherited, maxTokens } : { provider, model, maxTokens };
     const end = parent.session.snapshotEvents().findLast(e=>e.type==="turn/end");
     run.startFork?.(end ? Number(end.seq)+1 : 0,end?.time ?? 0);
     const branch = await fork.create({ parent, role: "dream", model: selection, signal, setup });
@@ -124,6 +126,7 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
       const rules = ctx.get("paAgentmsg")?.attentionRules();
       const {firstDay,lastDay} = run.journal;
       const task = [
+        "现在进入 Dreaming。回顾你和用户共同经历的事。哪些细节改变了你对用户的理解、自己的判断或兴趣？从上下文定位线索，需要核实时用本轮开放的记忆 CLI 查原始依据。当前只能通过受限 shell 整理，不能沿用白天的操作权限或对外发送消息。",
         "今晚笔记日期 " + run.date + "。先用 pa journal read '{\"cycle\":true}' 阅读本次整理周期完整日记，本地日期 "+(firstDay ? firstDay+" 到 "+lastDay : "暂无记录")+"。page 显示当前页/总页数（如 1/3）。用 pa journal read '{\"cycle\":true,\"page\":2}' 读取第 2 页，依次读完。",
         "先结合原始依据处理更正、记住和遗忘要求。日记只作线索，不充当用户原话。历史缺失时按需使用 pa daylog overview、pa daylog turn、pa daylog result 或 pa mem read 核对来源。",
         "整理人物时用已确认的名字或角色称呼。没有本人依据的性别、关系或身份不要写进记忆，包括代词暗含的推断。保留假设题的假设条件。",
@@ -134,6 +137,7 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
         config.extraTools.includes("source_read") && "consulted 列出回复当轮查过的来源，只作线索。保留涉及外部资料的判断前，按相关引用逐个 pa sense read '{\"ref\":\"来源:编号\"}'。每个必要前提都用对应来源 ref 和原文支撑。缺少的部分留空，不能用自己的回复代替原始证据。",
         `用 pa mem ls L0 --dialogue --json --limit 20${run.since ? ` --since ${run.since}` : ""} 核对双方原话。若 meta.nextCursor 有值，把游标用单引号包住加到 --cursor 后续查。按需 pa mem read L0/编号 查全文。共同经历分别引用双方证据。delivered 说明你说过这句话，不能证明内容属实或用户认同。传感器只说明观测当时的状态。区分想象、提议和完成。`,
         "再读取 L2/user 和 L2/self。值得跨天保留的判断、兴趣或修正用 pa dream propose '{\"op\":\"add\",\"text\":\"事实\",\"evidence\":[{\"ref\":\"L0/编号\",\"quote\":\"原文\"}]}' 存 L1，同一事实复用已有编号，L2 引用 L1。自我判断要有你自己的经历或独立观测。允许不改，临时疑问留在反思里。",
+        "L1 写具体经历。分别考虑 L2/user 和 L2/self：哪些理解会改变未来的判断或行动？适用范围是什么？若证据充分，用 pa dream propose 提交 level=L2，引用有效的 L1，包括本轮新建的；未成熟的想法留在反思里，不凑数。",
         "忆灵可以根据观测修正自己的理解。用户取舍不改变实验数字。不可用旧理解自证或用赞同次数判断真伪。先 pa dream preview 核对两份文档及总预算。",
         "按需用 pa dream topic 看共享讨论，消息属于发言者，不能当用户原话。有长期价值才按消息编号归档。用 pa dream brief 查待看，核对日程和未结卡，传 body 和 items 保存晨报候选，不发送。",
         "用 pa dream note 留问题、reflection 及带来源的 followups，承诺和截止只交跟进。最后单独执行 pa dream finish 并核对成功，未读下次继续。",

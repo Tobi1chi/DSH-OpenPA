@@ -6,6 +6,7 @@ import type { Attachment, Core, WakeMode } from "@pa-agentmsg/core";
 
 interface PaSource {
   readonly kind: "pa-agentmsg";
+  readonly discussionUnread?: string;
   readonly token?: boolean;
   readonly heartbeat?: boolean;
   readonly observedAt?: string;

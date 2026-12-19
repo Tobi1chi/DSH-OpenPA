@@ -50,6 +50,9 @@ export function apply(ctx) {
   let finishing = false;
   let rebuild = false;
   ctx.on("agent/pre-step", async (payload, next) => {
+    if (payload.agent.id === "smoke-a" && payload.messages.some(m => m.content.some(b => b.text === "SMOKE_AFTER_RESET"))) {
+      await ctx.get("compaction").compactIfNeeded(payload.agent, "context-overflow", payload.signal);
+    }
     const decision = await next();
     if (payload.agent.id !== "smoke-a" || !rebuild || decision.kind !== "enter") return decision;
     rebuild = false;
@@ -153,6 +156,10 @@ export function apply(ctx) {
         const photoMessages = users.filter(e => ["smoke:photo", "smoke:after-photo"].includes(e.data.source?.paMessage?.id));
         res.end(JSON.stringify({ surface, seen, tokens: users.filter(e => e.data.source?.token === true).length,
           photos: photoMessages.map(e => ({ id: e.data.source.paMessage.id, types: e.data.content.map(b => b.type) })) }));
+      } else if (req.url === "/overflow") {
+        agent.followup(createUserMessage({ content: [{ type: "text", text: "SMOKE_AFTER_RESET" }], source: { kind: "user" } }));
+        await agent.whenIdle();
+        res.end("ok");
       } else if (req.url === "/compact") {
         await agent.whenIdle();
         const compacted = await ctx.get("compaction").compactNow(agent, new AbortController().signal);

@@ -37,7 +37,7 @@ function env({ readOnly = false } = {}) {
     PA_MAIN_MODEL: out.PA_MAIN_MODEL || fallback, PA_BROWSER_MODEL: out.PA_BROWSER_MODEL || (out.OPENAI_API_KEY ? terra : flash),
     PA_CODING_MODEL: out.PA_CODING_MODEL || (out.OPENAI_API_KEY ? terra : flash),
     PA_HEARTBEAT_MODEL: out.PA_HEARTBEAT_MODEL || "", PA_VOICE_FORK_MODEL: out.PA_VOICE_FORK_MODEL || "",
-    PA_BACKGROUND_MODEL: out.PA_BACKGROUND_MODEL || "", PA_WATCH_MODEL: out.PA_WATCH_MODEL || "", PA_RECALL_MODEL: out.PA_RECALL_MODEL || "", PA_DREAM_MODEL: out.PA_DREAM_MODEL || fallback,
+    PA_BACKGROUND_MODEL: out.PA_BACKGROUND_MODEL || "", PA_WATCH_MODEL: out.PA_WATCH_MODEL || "", PA_RECALL_MODEL: out.PA_RECALL_MODEL || "", PA_DREAM_MODEL: out.PA_DREAM_MODEL || out.PA_MAIN_MODEL || fallback,
   };
   // 模型写成「服务商/模型」。除 DeepSeek 直连和带 key 的 openai 外，其余服务商都走 pi-ai 的目录路由，
   // 凭据用 pa login 登录（比如 openai-codex 走 ChatGPT 订阅）。PA_PI_PROVIDERS 可以再额外开几条。

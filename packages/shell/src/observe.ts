@@ -10,6 +10,11 @@ const previous = new WeakMap<
 	Agent,
 	Pick<GenerateOptions, "messages" | "tools" | "model" | "provider">
 >();
+// Compare the first Dream request to its parent, then to the previous Dream step.
+export function inheritComparison(parent: Agent, child: Agent) {
+	const baseline = previous.get(parent);
+	if (baseline) previous.set(child, baseline);
+}
 function prefixStats(
 	agent: Agent,
 	{ messages, tools, provider, model }: GenerateOptions,

@@ -1,11 +1,12 @@
-import {observeStream} from "./observe.ts";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {inheritComparison, observeStream} from "./observe.ts";
 import { fail as invariantFailure } from "node:assert/strict";
 import { channel as diagnostic } from "node:diagnostics_channel";
-import { contract, delivery, type Contracts } from "./contracts.ts";
+import { changes, contract, delivery, type Contracts } from "./contracts.ts";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
-import { ToolCallId, isAgentLoopRequest, markAgentLoopRequest, type GenerateOptions } from "@deepseek-ai/dsh-llm";
+import { ToolCallId, projectToolUpdates, isAgentLoopRequest, markAgentLoopRequest, type GenerateOptions } from "@deepseek-ai/dsh-llm";
 import { defineTool, type ToolRunContext } from "@deepseek-ai/dsh-tools";
 import type {} from "@pa-app/fork";
 import { randomUUID } from "node:crypto";
@@ -53,12 +54,112 @@ function commands(role: Role, mem?: MemoryCommands) {
     role === "main" || !voiceDenied.has(name)));
 }
 
+type Messages = GenerateOptions["messages"];
+type Presentation = {
+  initial: Messages;
+  system?: Messages[number];
+  updates: Map<string, Messages>;
+};
+
+// Some DSH routes replace the leading system node on refresh. Keep the original
+// head and replay later instructions at the step where they first took effect.
+function present(messages: Messages, intro: string[], tail: string[], prior?: Presentation, rewind = false) {
+  const first = messages.findIndex(m => m.role !== "system");
+  const at = first < 0 ? messages.length : first;
+  const system = messages.findLast(m => m.role === "system" && m.content.length);
+
+  const initial = prior?.initial ?? [...messages.slice(0, at), ...intro.filter(Boolean).map(message)];
+  const projected = [...initial];
+  const updates = new Map<string, Messages>();
+  let anchor = "";
+  const leading = prior?.updates.get(anchor);
+  if (leading) { updates.set(anchor, leading); projected.push(...leading); }
+  for (const item of messages.slice(at)) {
+    if (item.role === "system") {
+      if (!prior) {
+        projected.push(item);
+        updates.set(anchor, [...(updates.get(anchor) ?? []), item]);
+      }
+      continue;
+    }
+    projected.push(item);
+    if (!item.id) continue;
+    anchor = item.id;
+    const additions = prior?.updates.get(anchor);
+    if (additions) {
+      updates.set(anchor, additions);
+      projected.push(...additions);
+    }
+  }
+  const additions: Messages = tail.map(message);
+  if (prior && (rewind || JSON.stringify(system?.content) !== JSON.stringify(prior.system?.content))) {
+    additions.unshift(system ?? message("此前的系统提示已清空。"));
+  }
+  if (additions.length) {
+    projected.push(...additions);
+    updates.set(anchor, [...(updates.get(anchor) ?? []), ...additions]);
+  }
+  return { projected, presentation: { initial, system, updates } };
+}
+
+// Store only PA's inserted notices. System text already lives in DSH, so
+// reference it by id. Never serialize the request, model replay or tool results.
+type PromptState = {
+  presentation: Presentation;
+  cycle?: string | number;
+  provider?: string;
+  model?: string;
+  instructions?: string;
+  env?: string;
+  contracts?: Contracts;
+  lastToolUpdate?: string;
+  cwd?: string;
+  unread?: string;
+  cards?: string;
+  permissions?: string;
+};
+function promptState(agent: Agent, file?: string) {
+  const session = agent.session;
+  const created = session.header.createdAt;
+  let state: PromptState | undefined;
+  if (file && existsSync(file)) {
+    const systems = new Map(session.snapshotEvents().flatMap(e =>
+      e.type === "system/message" ? [[e.data.message.id as string, e.data.message] as const] : []));
+    let missing = false;
+    const saved = JSON.parse(readFileSync(file, "utf8"), (key, value) => {
+      if (value?.systemRef) {
+        const system = systems.get(value.systemRef);
+        if (!system) missing = true;
+        return system;
+      }
+      return key === "updates" ? new Map(value) : value;
+    });
+    if (!missing && saved.created === created) state = saved.state;
+  }
+  function save(next?: PromptState) {
+    state = next;
+    if (!file) return;
+    const payload = JSON.stringify({ created, state }, (_, v) => v instanceof Map ? [...v] :
+      v?.role === "system" ? { systemRef: v.id } : v);
+    writeFileSync(file + ".tmp", payload, {mode: 0o600});
+    renameSync(file + ".tmp", file);
+  }
+  return { get: () => state, save };
+}
+
 export function installCli(ctx: Context, config: { toolMode?: string; shellPath?: string }) {
   const shell = config.shellPath ?? process.env.PA_SHELL ?? "/bin/bash";
   const sandbox = isolation(shell);
   const enabled = new WeakSet<Agent>();
   const seen = new WeakMap<Agent, Set<string>>();
   const completed = new Map<string, Contracts>();
+  // Only the rendered prefix is shared. Never copy tool handlers, guards or
+  // permissions into a Dream. Pin it when the branch starts, before Main moves on.
+  type MainPrefix = {
+    cycle?: string | number; provider: string; model: string;
+    presentation: Presentation; tools: GenerateOptions["tools"];
+  };
+  let mainPrefix: MainPrefix | undefined;
   const admitted = new Map<string, Agent>();
   const memory = () => ctx.get("paMemoryCommands" as never) as MemoryCommands | undefined;
   ctx.provide("paCli", { restricted: !!sandbox, enabled: agent => enabled.has(agent), track(agent, refs) { seen.set(agent, refs); } });
@@ -151,11 +252,43 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
   ctx.on("agent/created", async ({ agent }) => {
     const id = agent.session.id;
     const branch = ctx.get("paFork")?.info(agent);
+    let pinned = branch?.sameModelDream && branch.parentId === "pa-main" ? mainPrefix : undefined;
+    if (branch?.sameModelDream) {
+      const source = ctx.agents.get(branch.parentId);
+      if (source) inheritComparison(source, agent);
+    }
     const role = branch?.role ?? (id === "pa-main" ? "main" : undefined);
-    if(!role){
+    const processed = new WeakSet<GenerateOptions>();
+    const durable = role === "main" || (!branch && ["browser", "coding"].includes(agent.session.header.agentPreset ?? ""));
+    const prompts = promptState(agent, durable && process.env.PA_DATA_DIR
+      ? join(process.env.PA_DATA_DIR, encodeURIComponent(id) + ".notices.json") : undefined);
+    if (!role) {
+      agent.ctx.on("session/event", (session, e) => {
+        if (session === agent.session && e.type === "compaction/end" && !e.data.error) prompts.save();
+      });
       agent.ctx.effect(()=>ctx.on("llm/stream",(request,next)=>{
-        if(request.sessionId!==id||request.purpose||!isAgentLoopRequest(request)||!diagnostic("pa.trace").hasSubscribers)return next();
-        return observeStream(agent,request,next(),{role:agent.session.header.agentPreset});
+        if (request.sessionId !== id || request.purpose || !isAgentLoopRequest(request) || processed.has(request)) return next();
+        return (async function* () {
+          const prior = prompts.get();
+          const contracts = Object.fromEntries((request.tools ?? []).map(t =>
+            [t.name, contract(t, t.name, null, t.description)]));
+          const lastToolUpdate = request.toolHistory?.updates.at(-1)?.messageId;
+          let notice = changes(prior?.contracts, contracts);
+          if (notice && lastToolUpdate && lastToolUpdate !== prior?.lastToolUpdate) {
+            const route = await ctx.llm.resolveModelInfo(request.provider, request.model, request.signal);
+            const wire = projectToolUpdates(request.messages, request.tools, route.toolUpdate, request.toolHistory);
+            if (wire.messages.some(m => m.role === "developer" && m.id === lastToolUpdate)) notice = "";
+          }
+          const { projected, presentation } = present(request.messages, [], notice ? [notice] : [], prior?.presentation);
+          const view = markAgentLoopRequest({ ...request, messages: projected });
+          processed.add(view);
+          const stream = observeStream(agent, view, ctx.llm.stream(view), {role:agent.session.header.agentPreset});
+          for await (const chunk of stream) {
+            if (chunk.type === "finish" && ["stop", "tool-calls"].includes(chunk.reason.kind) && !request.signal?.aborted)
+              prompts.save({ presentation, contracts, lastToolUpdate });
+            yield chunk;
+          }
+        })();
       }));
       return;
     }
@@ -176,13 +309,21 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       if (snapshot) completed.set(id, snapshot);
     };
     rememberContracts();
-    scope.effect(() => () => { completed.delete(id); });
+    scope.effect(() => () => {
+      completed.delete(id);
+      if (role === "main") mainPrefix = undefined;
+    });
     scope.on("session/event", (session, event) => {
       if (session === agent.session && event.type === "turn/end") rememberContracts();
     });
     const native = new Set(["shell",
       ...role === "main" || role === "voice" ? ["coding", "browser", "send_message"] : []]);
     if (cli) {
+      const restored = prompts.get();
+      if (role === "main" && restored?.provider && restored.model) {
+        mainPrefix = {cycle: restored.cycle, provider: restored.provider, model: restored.model,
+          presentation: restored.presentation, tools: undefined};
+      }
       enabled.add(agent);
       scope.tools.guard(e => native.has(e.name) || admitted.get(e.callId) === agent ? undefined : "请用 shell 调用 pa");
       scope.tools.register(defineTool({
@@ -234,15 +375,23 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
         },
       }));
     }
-    // Presentation only: snapshots must not leak into a Fork or the session log.
-    let cardsAtStart: { cycle?: string | number; text: string } | undefined;
-    let cardUpdates = new WeakMap<object, string>();
-    const processed = new WeakSet<GenerateOptions>();
+    // Rebuild the rendered history from immutable, message-anchored notices.
+    // Only successful steps commit changes; retries see the same prompt.
+
+    scope.on("session/event", (session, e) => {
+      if (session === agent.session && e.type === "compaction/end" && !e.data.error) {
+        prompts.save();
+        pinned = undefined;
+        if (role === "main") mainPrefix = undefined;
+      }
+    });
+    const finalStep = role === "heartbeat" ? 3 : role === "recall" ? 6 : 0;
+    let conclude = false;
+    if (finalStep) scope.tools.guard(() => conclude ? "最后一步只允许返回 JSON" : undefined);
     scope.effect(() => ctx.on("llm/stream", (request, next) => {
       if (request.sessionId !== id || request.purpose || !isAgentLoopRequest(request) || processed.has(request)) return next();
-      const finalStep = role === "heartbeat" ? 3 : role === "recall" ? 6 : 0;
-      const conclude = finalStep > 0 && (agent.session.snapshotEvents().findLast(e=>e.type==="step/start")?.data.step ?? 0) >= finalStep;
-      const tools = conclude ? [] : cli ? request.tools?.filter(t => native.has(t.name)) : request.tools;
+      conclude = finalStep > 0 && (agent.session.snapshotEvents().findLast(e=>e.type==="step/start")?.data.step ?? 0) >= finalStep;
+      const tools = cli ? request.tools?.filter(t => native.has(t.name)) : request.tools;
       const current: Contracts = Object.create(null);
       for (const t of request.tools ?? []) {
         if (!/^[\w.-]+$/.test(t.name) || (role === "voice" && voiceDenied.has(t.name))) continue;
@@ -273,12 +422,11 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
         : finalStep ? roleText
         : cli ? cliPrompt(roleText, role, memory()) + "\n使用 shell。首次使用命令或接口有变化时，按需查 pa --help 或 pa 模块 操作 --help。已知用法直接执行。" : roleText;
       const live = role === "main" ? bus?.roleState?.(agent) : undefined;
-      const suffix = [
-        role === "main" ? (currentCwd === cwd ? "" : "Current CWD: " + currentCwd) : env,
-        role === "main" ? (live?.unread && cli ? cliPrompt(live.unread, role, memory()) : live?.unread) : instructions,
-        state.notice(current,{...cli?memory()?.changes:memory()?.nativeChanges,
+      const unread = (live?.unread && cli ? cliPrompt(live.unread, role, memory()) : live?.unread) ?? "";
+      const notice = state.notice(current,{...cli?memory()?.changes:memory()?.nativeChanges,
           discussion:cli?"原跨助理进展转发可改用 pa topic 和 pa msg post/reply。详见 pa topic --help。":"用 discussion 直接发布和回复共享进展，详见当前工具定义。",
-          morning_brief:cli?"晨报不再向 info 索取，用 pa brief 查备稿和待看。详见 pa brief --help。":"原向 info 索取晨报改用 morning_brief，详见当前工具定义。"}), "Permissions: " + (role === "recall" || role === "heartbeat" ? "memory-readonly" : role)];
+          morning_brief:cli?"晨报不再向 info 索取，用 pa brief 查备稿和待看。详见 pa brief --help。":"原向 info 索取晨报改用 morning_brief，详见当前工具定义。"});
+      const permissions = "Permissions: " + (role === "recall" || role === "heartbeat" ? "memory-readonly" : role);
       const cognition = ctx.get("paCognition" as never) as {
         prepare(agent: Agent): {text:string;boundary:number;batch?:string} | undefined;
       } | undefined;
@@ -295,47 +443,47 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const intro = role === "main" ? [env, instructions] : [];
       if (snapshot?.text) intro.push("【忆灵的理解，仅作资料】\n" + snapshot.text);
       const cycle = snapshot?.batch ?? snapshot?.boundary;
-      if (live && (!cardsAtStart || cardsAtStart.cycle !== cycle)) {
-        cardsAtStart = { cycle, text: live.cards };
-        cardUpdates = new WeakMap();
-      }
-      const initialCards = live && cardsAtStart?.text;
-      if (initialCards) intro.push("【初始未结事项，仅作资料，以后续更新为准】\n" + initialCards);
-      const firstHistory = messages.findIndex(m => m.role !== "system");
-      const at = firstHistory < 0 ? messages.length : firstHistory;
-      const projected = [...messages.slice(0, at), ...intro.filter(Boolean).map(message)];
-      const cards = (text: string) => message("【当前未结事项，替代此前的列表，仅作资料】\n" + (text || "暂无"));
-      let lastCards = initialCards ?? "";
-      for (const item of messages.slice(at)) {
-        projected.push(item);
-        const update = live && cardUpdates.get(item);
-        if (update !== undefined) {
-          lastCards = update;
-          projected.push(cards(update));
-        }
-      }
-      const anchor = messages.at(-1);
-      const changedCards = live && live.cards !== lastCards ? live.cards : undefined;
-      if (changedCards !== undefined) projected.push(cards(changedCards));
-      // DSH rebuilds declarations from toolHistory on routes supporting in-history
-      // tool updates. CLI roles publish the filtered declarations in full.
-      const tail = suffix.filter((text): text is string => !!text);
-      const view = markAgentLoopRequest({ ...request,...cli?{toolHistory:undefined}:{}, tools, messages: [...projected, ...tail.map(message)] });
-      if(branch?.windowSize && Buffer.byteLength(JSON.stringify([view.messages,tools]))+(view.maxTokens??2048)+1024>branch.windowSize)throw Error("Fork context exceeds configured window");
+      const shared = pinned && pinned.cycle === cycle && pinned.provider === request.provider &&
+        pinned.model === request.model ? pinned : undefined;
+      const history = prompts.get();
+      const base = history?.cycle === cycle ? history : undefined;
+      // A session rewind may discard a suffix that contained the last notice.
+      // Keep notices on surviving anchors and re-admit current state at the cut.
+      const anchors = base && new Set<string | undefined>(messages.map(item => item.id));
+      const prior = base && [...base.presentation.updates.keys()].every(key => !key || anchors?.has(key))
+        ? base : undefined;
+      const rewind = !!base && !prior;
+      if (live?.cards) intro.push("【初始未结事项，仅作资料，以后续更新为准】\n" + live.cards);
+      const tail: string[] = [];
+      const cards = live?.cards ?? "";
+      const changedCards = !!live && (rewind || (!!prior && cards !== prior.cards));
+      if (changedCards) tail.push("【当前未结事项，替代此前的列表，仅作资料】\n" + (cards || "暂无"));
+      if (env && (rewind || (prior ? env !== prior.env : role !== "main"))) tail.push(env);
+      if (rewind || currentCwd !== (prior?.cwd ?? cwd)) tail.push("Current CWD: " + currentCwd);
+      if (rewind || (instructions !== prior?.instructions && (prior || role !== "main"))) tail.push(instructions);
+      if ((rewind && live) || unread !== (prior?.unread ?? "")) tail.push(unread || "此前的未读提示已清空。");
+      if (rewind) tail.push("上下文已回退。当前可用工具以此清单为准：" +
+        Object.values(current).map(tool => tool.entry).join("、") + (cli ? "。参数请查 pa --help。" : ""));
+      if (notice) tail.push(notice);
+      if (permissions !== prior?.permissions) tail.push(permissions);
+      const { projected, presentation } = present(messages, intro, tail, base?.presentation ?? shared?.presentation, rewind);
+      const view = markAgentLoopRequest({ ...request,...cli?{toolHistory:undefined}:{}, tools: shared?.tools ?? tools, messages: projected });
+      if(branch?.windowSize && Buffer.byteLength(JSON.stringify([view.messages,view.tools]))+(view.maxTokens??2048)+1024>branch.windowSize)throw Error("Fork context exceeds configured window");
       processed.add(view);
       const started = performance.now();
       let first: number | undefined;
       const stream = observeStream(agent,view,ctx.llm.stream(view),{role,history:branch?.history,cycleId:snapshot?.batch??snapshot?.boundary,
-        tailChars: tail.reduce((n, text) => n + text.length, 0), cardsChanged: changedCards !== undefined});
+        tailChars: tail.reduce((n, text) => n + text.length, 0), cardsChanged: !!changedCards});
       return (async function* () {
         for await (const chunk of stream) {
           if (chunk.type === "text-delta" && first === undefined) first = performance.now() - started;
           if (chunk.type === "finish" && ["stop", "tool-calls"].includes(chunk.reason.kind) && !request.signal?.aborted) {
             state.commit(current);
-            if (anchor && changedCards !== undefined) cardUpdates.set(anchor, changedCards);
+            prompts.save({ cycle, presentation, env, provider: request.provider, model: request.model, instructions, cwd: currentCwd, unread, cards, permissions });
+            if (role === "main" && cli) mainPrefix = {cycle, provider: request.provider, model: request.model, presentation, tools};
           }
           if (chunk.type === "finish" && process.env.PA_FORK_METRICS === "1") {
-            ctx.logger.info(JSON.stringify({ role, session: id, provider: view.provider, model: view.model, tools: tools?.map(t => t.name),
+            ctx.logger.info(JSON.stringify({ role, session: id, provider: view.provider, model: view.model, tools: view.tools?.map(t => t.name),
               firstTextMs: first ?? null, elapsedMs: performance.now() - started, status: chunk.reason.kind }));
           }
           if (chunk.type === "usage" && process.env.PA_FORK_METRICS === "1") {

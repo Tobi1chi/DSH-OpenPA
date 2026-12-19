@@ -30,9 +30,10 @@ interface Task {
 type Identity = {
   id: string;
   rootId: string;
-  parentId: string;
+  parentId: SessionId;
   role: Options["role"];
   history: History;
+  sameModelDream: boolean;
   windowSize: number;
 };
 const isBackground = (role: Options["role"]) => role === "recall" || role === "watch" || role === "heartbeat";
@@ -121,7 +122,11 @@ export function service(ctx: Context) {
             ctx.tools.get("memory_deep_search", parent) !== undefined,
           ])
         : undefined;
-    const seed = project(parent, from, history, recent, pool);
+    const current = parent.model.current() ?? parent.options;
+    const replay = role === "dream" && history === "full" && model.provider && model.model &&
+      model.provider === current.provider && model.model === current.model
+      ? { provider: model.provider, model: model.model } : undefined;
+    const seed = project(parent, from, history, recent, pool, replay);
     const capacity =
       background && model.provider && model.model
         ? (await ctx.llm.resolveModelInfo(model.provider, model.model, lifetime)).context?.contextWindow
@@ -129,17 +134,8 @@ export function service(ctx: Context) {
     const configured =
       options.window ?? (background ? Number(process.env.PA_BACKGROUND_WINDOW) || capacity || 0 : 0);
     const windowSize = capacity ? Math.min(capacity, configured) : configured;
-    if (windowSize) {
-      const fixed = Buffer.byteLength(cycle?.text ?? "") + Buffer.byteLength(JSON.stringify((options as Options & Partial<Task>).task ?? ""));
-      const budget = windowSize - ("maxTokens" in model ? (model.maxTokens ?? 2048) : 2048) - 4096 - fixed;
-      while (seed.length && Buffer.byteLength(JSON.stringify(seed)) > budget) {
-        const next = seed.findIndex((e, i) => i > 0 && e.type === "turn/start");
-        seed.splice(0, next < 0 ? seed.length : next);
-      }
-      seed.forEach((e, i) => {
-        seed[i] = { ...e, seq: i as typeof e.seq };
-      });
-    }
+    // The CLI checks the rendered request against windowSize before inference.
+    // Never shift the seed's head or silently downgrade full history to recent.
     const system = seed.findLast((e) => e.type === "system/message");
     const prompt = system
       ? system.data.message.content.map((b) => (b.type === "text" ? b.text : "")).join("")
@@ -151,6 +147,7 @@ export function service(ctx: Context) {
       rootId: owner?.info.rootId ?? parent.session.id,
       role,
       history,
+      sameModelDream: !!replay,
       windowSize,
     });
     timeline.publish({

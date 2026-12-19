@@ -14,7 +14,9 @@
 | 2. `llm/stream` | [Shell 中间件](../packages/shell/src/cli.ts)按周期与角色组装完整提示，并筛选本步工具声明 | 查看实际请求组装可完整看到动态注入的上下文材料。 |
 | 3. 流结束 | [契约跟踪](../packages/shell/src/contracts.ts)在正常完成的 `stop` 或 `tool-calls` 后提交本次契约状态 | 正常提交后，后续步骤即以新契约状态为准。 |
 
-**Main 的稳定前缀顺序**在系统消息之后依次排布：环境与角色说明、当日固定记忆快照、周期初始未结卡、当期可见历史及卡片更新、当前目录变化与未读提示、工具契约变化、`Permissions`（空项自动略过）。动态变化紧跟历史或置于末尾，让长前缀高度稳定、利于缓存复用。
+**所有会话遵守 [GT-72](../.arch/ground_truth.md) 的只追加原则。** 在同一段历史上，上一轮已发送的整组消息必须逐项等于下一轮的开头。Main 首次加入环境、角色、记忆快照和未结卡。之后只在变化时追加目录、未读、卡片、工具或权限提示，旧提示保留在原位。权限由宿主按当前授权执行。
+
+回退时放弃切点之后的全部内容。压缩则重建上下文，可以保留近期原文。重建成功后的首个请求建立新基线，从下一步起再比较 `commonMessages` 和 `previousMessages`，并核对提供商返回的缓存用量。
 
 **两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维；模型侧的 `PA_TOOL_MODE` 发行默认采用原生工具（`legacy`），也可切换为 `cli` 模式——在模型工具表中聚焦保留 `shell` 与获准的 `coding / browser / send_message`，业务动作通过 Shell 内 [`pa`](../packages/shell/cli/pa) 命令（如 `pa im send`）经 `PA_CHANNEL` 路由回当前角色与工具视图的 `dispatch`。命令签名演进时，契约跟踪自动在后续请求中附上变更说明与帮助入口；实际权限由工具筛选、命令分派、沙箱与审批层共同保障。[接口与配置](config.md#会话分支与命令入口)
 
@@ -33,7 +35,7 @@ flowchart TD
 
 - [`paFork.create`](../packages/fork/src/plugin.ts) 核验父会话状态，确定目标模型与历史策略，生成独立会话 ID 并绑定取消信号。调用方通过句柄灵活控制生命周期（如通话内多轮复用的 [Voice](../modules/pa-agentmsg/packages/dsh/src/voice.ts)），`paFork.run` 则在 `finally` 自动释放。嵌套分支支持 Voice → Recall 链路。分支推理过程保持独立，执行结束后将结构化结果交回调用方决定如何整合。发行版 Main 的[允许列表](../profile/cordis.patch.yml)精准配置了启用的宿主工具集合。
 - [`project`](../packages/fork/src/project.ts) 截取至最近一次 `turn/end`，从本周期边界读取 DSH 当前可见历史。三种策略按需选用：`snapshot` 以纯净快照和固定 L2 启动，`recent` 默认携带最近四轮对话，`full` 携带本周期全部已完成可见轮次。
-- 投影过程按白名单重建文本、附件引用与配对完整的工具调用及结果，并重编调用 ID，同时剥离父模型的内部推理块、签名与原生重放字段，确保跨模型与同模型分支都获得干净兼容的历史种子。跨服务商投影时结合 `PA_BACKGROUND_PROVIDERS` 授权白名单运行。
+- 分支创建时确定自己的起始上下文。同模型 Dreaming 在本周期来源一致时沿用主会话的可见消息、工具调用 ID 和原生重放信息，追加整理任务和分支权限。跨模型投影按白名单重建文本、附件引用和配对的工具调用及结果，重编调用 ID，过滤父模型内部推理和重放字段。两条路径都从此独立追加，分支操作受自己的权限约束。
 - **各角色的默认策略**：发行默认 `PA_RECALL_HISTORY=recent` 由 [`createRecall`](../modules/pa-mem/packages/dsh/src/recall.ts) 以 `snapshot` 为底，附带当前周期最近至多四条主人来信与成功回复片段，帮助精准消解指代；设为 `full` 时则启用完整周期投影。Watch 遵循订阅配置的 `context`（默认 `snapshot`），Heartbeat 同样从快照与精炼材料起步。
 
 ## 多模型上下文轨
@@ -41,7 +43,7 @@ flowchart TD
 | 路径 | 模型选择优先级 | 路由与预算策略 |
 | --- | --- | --- |
 | Main | [启动器](../bin/pa.mjs)默认路由 + 会话与网页设置 | 承接主对话、高阶判断与最终整合。 |
-| Recall、Watch、Heartbeat | 网页角色设置 → 对应 `PA_*_MODEL` → 网页后台默认 → `PA_BACKGROUND_MODEL` → 父路由 | 跨提供商路由通过 `PA_BACKGROUND_PROVIDERS` 启用；结合窗口大小与 `PA_BACKGROUND_WINDOW` 自动裁剪旧轮以保持在安全预算内。 |
+| Recall、Watch、Heartbeat | 网页角色设置 → 对应 `PA_*_MODEL` → 网页后台默认 → `PA_BACKGROUND_MODEL` → 父路由 | 跨提供商路由通过 `PA_BACKGROUND_PROVIDERS` 启用。超出分支窗口预算时报告错误。需要更短历史时，由调用方在创建分支前明确选用 `recent` 或 `snapshot`。 |
 | Voice / Dream | 文字分支支持 `PA_VOICE_FORK_MODEL`，Dream 支持 `PA_DREAM_MODEL`，默认沿用父路由 | Voice 同样遵循提供商白名单；Dream 由 [dreamDriver](../packages/shell/src/dream.ts) 独立管理模型与预算。 |
 | Coding / Browser | `PA_CODING_MODEL`、`PA_BROWSER_MODEL` 绑定各自 DSH 预设 | 启动器提供开箱默认值，调整后台模型时可同步按需配置。[委派路径](delegation.md) |
 
@@ -66,7 +68,11 @@ flowchart TD
 
 当用户提出「以后按新规则记住这件事」时，Main 当天即按新要求执行，并通过 `journal_write` 记下意图与必要引用。夜间 [Dream](flows.md#流程四夜间整理到晨报) 分页审阅当日日记并取证修订，通过 `commitToolDream` 原子提交新版事实、双 L2 快照、检查点与已完成轮次边界。换日后，可见上下文平滑切换至新周期，同时主会话 ID 与原始日志保持连续。
 
-[`paCognition.prepare / inherit`](../modules/pa-mem/packages/dsh/src/plugin.ts) 确保正在进行的轮次与既有分支稳定持有开始时的周期视角，而新轮次立即基于已提交边界衔接整理期间的新消息。日内由[会话压缩](../modules/pa-agentmsg/packages/dsh/src/compaction.ts)保持上下文长度健康；跨天跟进未结任务时，直接结合现状卡、待办与领域库原件即可掌握最新进展。
+[`paCognition.prepare / inherit`](../modules/pa-mem/packages/dsh/src/plugin.ts) 让正在进行的轮次与既有分支继续使用开始时的快照。新轮次按已提交的边界加载新快照，接上整理期间收到的新消息。
+
+日内自动压缩和手动 `/compact` 都由 [DSH 压缩引擎](../modules/pa-agentmsg/packages/dsh/src/compaction.ts)选择可以安全摘要的早期历史。重建时把摘要和未结事项放在保留的近期原文之前，保持工具调用与结果配对。版本化 Dreaming 独立切换周期。
+
+主 PA 和持久化的 Coding、Browser 会话在数据目录下用 `<session>.notices.json` 保存已交付的提示及其消息位置。重启后按会话和周期恢复，系统提示通过 DSH 记录的 ID 引用。旧版本没有记录过的位置无法追溯，升级后从首次成功请求开始建立新基线。
 
 ## 怎么复核
 

@@ -114,7 +114,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         const ok = await publishDream(bus, date, result);
         if (ok && result.status === "done") night.published(date);
         const event = ok ? `dream.${result.status}` : undefined;
-        return { status: ok ? result.status : "failed", ok, event,
+        return { status: ok ? result.status : "failed", ok: ok && result.status === "done", event,
           ...(result.status === "done" ? { newFacts: result.note.added.map(f => ({ id: f.factId, text: f.text })) } : {}) };
       })();
       dreaming = pending;
