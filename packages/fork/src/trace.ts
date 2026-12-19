@@ -32,7 +32,7 @@ function rotate(dir: string) {
 	}
 }
 const keys = new Set(
-	"traceId spanId parentSpanId links sessionId turn step attempt callId messageId replyTo topicId topicVersion agent watchId runId cycleId deliveryId provider model reasoningEffort role history from through tools elapsedMs firstDeltaMs firstTextMs inputTokens outputTokens cacheReadTokens cacheWriteTokens status count length error action reasoning blocks commonMessages previousMessages toolsChanged modelChanged tailChars cardsChanged nextAt".split(
+	"traceId spanId parentSpanId links sessionId turn step attempt callId messageId replyTo topicId topicVersion agent watchId runId cycleId deliveryId provider model reasoningEffort role history from through tools elapsedMs firstDeltaMs firstTextMs inputTokens outputTokens cacheReadTokens cacheWriteTokens cacheTrack cacheRoute status count length error action reasoning blocks commonMessages previousMessages toolsChanged modelChanged tailChars cardsChanged nextAt".split(
 		" ",
 	),
 );

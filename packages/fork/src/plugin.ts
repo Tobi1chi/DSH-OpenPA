@@ -4,7 +4,8 @@ import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
 import { SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { renderPrompt } from "@deepseek-ai/dsh-system-prompt";
 import type {} from "@deepseek-ai/dsh-tools";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { clampOpenAIPromptCacheKey } from "@earendil-works/pi-ai/api/openai-prompt-cache";
 
 import { record, timeline } from "./trace.ts";
 import { project, type History } from "./project.ts";
@@ -34,6 +35,7 @@ type Identity = {
   role: Options["role"];
   history: History;
   sameModelDream: boolean;
+  track: "foreground" | "background";
   windowSize: number;
 };
 const isBackground = (role: Options["role"]) => role === "recall" || role === "watch" || role === "heartbeat";
@@ -44,6 +46,24 @@ declare module "@deepseek-ai/cordis" {
 }
 export function service(ctx: Context) {
   const owners = new WeakMap<Agent, { info: Identity; signal: AbortSignal }>();
+  // Pi-AI 1.7 indexes sockets by the full ID, but sends only the first 64
+  // characters as both prompt_cache_key and session-id on Codex Responses.
+  // Keep this encoding at dispatch only. Never rename a DSH session.
+  function cacheRouting(agent: Agent, provider: string, model: string) {
+    if (provider !== "openai-codex") return;
+    const branch = owners.get(agent)?.info;
+    const { id, header } = agent.session;
+    const worker = header.parentSession === "pa-main" &&
+      (header.agentPreset === "coding" || header.agentPreset === "browser");
+    if (!branch && !worker && id !== "pa-main") return;
+    const root = branch?.rootId ?? (worker ? header.parentSession : id);
+    const track = branch?.track ?? (worker ? "background" : "foreground");
+    const scope = [process.env.PA_DATA_DIR ?? process.cwd(), root, track, provider, model];
+    const key = createHash("sha256").update(JSON.stringify(scope)).digest("hex");
+    const transport = SessionId(key + ":" + id);
+    if (clampOpenAIPromptCacheKey(transport) !== key) return;
+    return { track, key, transport };
+  }
   const shutdown = new AbortController();
   const active = new Set<() => Promise<void>>();
   ctx.effect(() => async () => {
@@ -148,6 +168,8 @@ export function service(ctx: Context) {
       role,
       history,
       sameModelDream: !!replay,
+      track: !background && model.provider === current.provider && model.model === current.model
+        ? "foreground" as const : "background" as const,
       windowSize,
     });
     timeline.publish({
@@ -255,6 +277,7 @@ export function service(ctx: Context) {
   return {
     create,
     route,
+    cacheRouting,
     info: (agent: Agent) => owners.get(agent)?.info,
     canRecall(agent: Agent) {
       const info = owners.get(agent)?.info;

@@ -259,6 +259,14 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
     }
     const role = branch?.role ?? (id === "pa-main" ? "main" : undefined);
     const processed = new WeakSet<GenerateOptions>();
+    function dispatchView(view: GenerateOptions, fields: object) {
+      const routing = ctx.get("paFork")?.cacheRouting(agent, view.provider, view.model);
+      const wire = routing ? markAgentLoopRequest({ ...view, sessionId: routing.transport }) : view;
+      processed.add(wire);
+      return observeStream(agent, view, ctx.llm.stream(wire), {
+        ...fields, cacheTrack: routing?.track, cacheRoute: routing?.key,
+      });
+    }
     const durable = role === "main" || (!branch && ["browser", "coding"].includes(agent.session.header.agentPreset ?? ""));
     const prompts = promptState(agent, durable && process.env.PA_DATA_DIR
       ? join(process.env.PA_DATA_DIR, encodeURIComponent(id) + ".notices.json") : undefined);
@@ -281,8 +289,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
           }
           const { projected, presentation } = present(request.messages, [], notice ? [notice] : [], prior?.presentation);
           const view = markAgentLoopRequest({ ...request, messages: projected });
-          processed.add(view);
-          const stream = observeStream(agent, view, ctx.llm.stream(view), {role:agent.session.header.agentPreset});
+          const stream = dispatchView(view, {role:agent.session.header.agentPreset});
           for await (const chunk of stream) {
             if (chunk.type === "finish" && ["stop", "tool-calls"].includes(chunk.reason.kind) && !request.signal?.aborted)
               prompts.save({ presentation, contracts, lastToolUpdate });
@@ -469,10 +476,9 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const { projected, presentation } = present(messages, intro, tail, base?.presentation ?? shared?.presentation, rewind);
       const view = markAgentLoopRequest({ ...request,...cli?{toolHistory:undefined}:{}, tools: shared?.tools ?? tools, messages: projected });
       if(branch?.windowSize && Buffer.byteLength(JSON.stringify([view.messages,view.tools]))+(view.maxTokens??2048)+1024>branch.windowSize)throw Error("Fork context exceeds configured window");
-      processed.add(view);
       const started = performance.now();
       let first: number | undefined;
-      const stream = observeStream(agent,view,ctx.llm.stream(view),{role,history:branch?.history,cycleId:snapshot?.batch??snapshot?.boundary,
+      const stream = dispatchView(view,{role,history:branch?.history,cycleId:snapshot?.batch??snapshot?.boundary,
         tailChars: tail.reduce((n, text) => n + text.length, 0), cardsChanged: !!changedCards});
       return (async function* () {
         for await (const chunk of stream) {

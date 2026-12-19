@@ -49,6 +49,14 @@ flowchart TD
 
 **前缀复用与缓存观察**：当多个后台分支共用同一轻量模型与历史策略时，`project` 内的 `mirrors` 会在父 Agent 维度按周期、边界、模型、历史策略与记忆权限复用已整理的历史投影（`snapshot` 模式直接快速返回），让同一前缀的多次后台思考更加高效。可用 [`observe.ts`](../packages/shell/src/observe.ts) 对比请求结构，并结合服务商返回的 `cacheReadTokens` 实时验证缓存命中效果。[缓存与召回实验](design/cache-recall-2026-12-17.md)
 
+### Codex 缓存路由
+
+[`paFork.cacheRouting`](../packages/fork/src/plugin.ts) 为 `openai-codex` 分配路由。Main 与跟随主模型的 Dream、Voice 走前台轨。Recall、Watch、Heartbeat、换模型的分支和主 PA 直接委派的 Coding、Browser 走后台轨。路由键按数据目录、根会话、轨道、提供商和实际模型隔离。即使两轨选择同一模型，路由也分开。
+
+[`dispatchView`](../packages/shell/src/cli.ts) 只在推理分派时把 64 位十六进制路由键和独立会话 ID 拼成传输 ID。当前锁定的 Pi-AI 1.7.0 用完整 ID 索引连接，用前 64 个字符生成 `prompt_cache_key` 和握手头 `session-id`。会话、工具权限、取消信号和 WebSocket 各自独立。升级 SDK 时要重新核对这两处行为。其他提供商维持原来的请求路径。
+
+排查时先看 Trace 的 `cacheTrack`、`cacheRoute` 和 `sessionId`，再看前缀和实际缓存读数。共享路由只提供复用机会，内容不同、前缀已过期或模型不同都可能读到零缓存。
+
 ## 什么时候等召回
 
 [`parallelRecall`](../modules/pa-mem/packages/dsh/src/parallel.ts) 按会话、轮次与输入精准界定召回生命周期。启用自动并行召回后，一次对话按三拍流畅衔接：
