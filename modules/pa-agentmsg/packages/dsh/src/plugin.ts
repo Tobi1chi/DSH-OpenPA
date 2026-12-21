@@ -75,7 +75,13 @@ export const Config = Schema.object({
     topicMaxMessages: positive(), topicMaxAgeMs: nonnegative(), noProgressMessages: positive(),
     maxAttempts: positive(), retryBackoffMs: Schema.array(nonnegative()).default([5000, 30_000, 120_000]),
     userRetryMs: Schema.array(nonnegative()).default([5000, 30_000, 120_000, 600_000]),
-    sendDedupMs: nonnegative(), dailyNotifyCap: Schema.transform(Schema.any(), normalizeDailyNotifyCap).default(5).volatile(),
+    sendDedupMs: nonnegative(),
+    // The web form revalidates resolved numbers without host transform callbacks.
+    // Only raw startup values need normalization.
+    dailyNotifyCap: Schema.union([
+      Schema.natural().max(Number.MAX_SAFE_INTEGER),
+      Schema.transform(Schema.any(), normalizeDailyNotifyCap),
+    ]).default(5).volatile(),
     cancelQuietMs: nonnegative(), keepDoneMs: nonnegative(),
   }),
   context: Schema.object({
