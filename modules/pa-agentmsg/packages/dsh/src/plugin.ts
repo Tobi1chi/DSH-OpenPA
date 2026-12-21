@@ -424,7 +424,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   function eligible(parent: Agent) {
     const state = live(main);
     return state?.agent === parent && parent.status === "idle" && !calls.size && !dreams.size &&
-      !state.settle && !state.conversion && !parent.inbox.nextStep.length && !parent.inbox.nextTurn.length &&
+      !state.settle && !state.conversion && !parent.inbox.nextStep.some(m => m.source.kind !== "pa-fork-result") && !parent.inbox.nextTurn.length &&
       !pendingUser.get() && !core.scheduler.strategy(-1)?.paused;
   }
   function tryExplore(parent: Agent) {
@@ -480,6 +480,30 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     if (conversion) await conversion.done.promise;
     return fork.appendResult(target, input.role, input.id, input.text, { signal, beforeCommit: input.beforeCommit });
   }
+  // The branch can be released as soon as its summary is durable. Keep the
+  // receipt pending across a busy Main, a lost acknowledgement or a restart.
+  let voiceDelivery: Promise<void> | undefined;
+  let voicePending = true; // Recover any unacknowledged summaries on startup.
+  function deliverVoiceSummaries() {
+    const parent = live(main)?.agent;
+    if (!voicePending || !parent || abort.signal.aborted || voiceDelivery) return;
+    const rows = core.voiceSummaries();
+    voicePending = false;
+    if (!rows.length) return;
+    voiceDelivery = (async () => {
+      for (const { topic, callId, summary } of rows) {
+        await appendContext({
+          target: parent, role: "voice", id: `pa-voice:${callId}:summary`,
+          text: "【通话摘要】" + summary,
+        });
+        await ctx.sessions.flush(parent.session);
+        core.voiceDelivered(topic);
+      }
+    })().catch(() => {
+      voicePending = true;
+      if (!abort.signal.aborted) logger.warn("通话摘要待重试");
+    }).finally(() => { voiceDelivery = undefined; });
+  }
   ctx.provide("paAgentmsg", {
     appendContext,
     recentDialogue(agent, boundary) {
@@ -500,7 +524,11 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
       calls.add(input.id);
       return openVoiceBranch({
         ctx, core, parent, main, timeZone,
-        done: () => calls.delete(input.id),
+        done: () => {
+          calls.delete(input.id);
+          voicePending = true;
+          deliverVoiceSummaries();
+        },
         join(agent, id, topic) {
           const leave = core.joinTemporary({ id, name: id }, topic);
           const state: Live = {
@@ -874,6 +902,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
       const parent=live(main)?.agent;
       if (exploring && !core.scheduler.idle.current(exploring.job)) interrupt();
       if (parent && core.scheduler.hasContext()) deliverContexts(parent);
+      if (parent) deliverVoiceSummaries();
       if(parent&&!checking&&!calls.size&&!pendingUser.get())checking=check(parent).catch(()=>logger.warn("Watch 调度失败")).finally(()=>{checking=undefined});
       const pending = core.stats().pending;
       for (const c of configs) if (pending[c.id] || retry.has(c.id)) ensure(c);
@@ -886,6 +915,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
       unwatch();
       const closeContext = contexts.close();
       await checking;
+      await voiceDelivery;
       await Promise.allSettled(publishing);
       await exploring?.done;
       await settlements.drain();

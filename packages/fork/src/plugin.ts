@@ -172,6 +172,8 @@ export function service(ctx: Context) {
       ? { provider: model.provider, model: model.model } : undefined;
     const inherited = history === "full" ? contexts.get(parent) : undefined;
     const snapshot = committed(parent);
+    const initialResults = history === "full" && !parent.session.surface.nodes.length
+      ? parent.inbox.nextStep.filter(m => m.source.kind === "pa-fork-result") : [];
     const seed = project(parent, from, history, recent, pool, replay, snapshot);
     const { cut } = snapshot;
     const track: Identity["track"] = replay ? owner?.info.track ?? "foreground" : "background";
@@ -248,6 +250,7 @@ export function service(ctx: Context) {
       },
     });
     const { agent } = handle;
+    for (const message of initialResults) agent.inject(message);
     let busy = false,
       closing: Promise<void> | undefined;
     function dispose(): Promise<void> {

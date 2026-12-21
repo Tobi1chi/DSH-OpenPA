@@ -33,7 +33,7 @@
 | 路径 | 交接内容 |
 |---|---|
 | pa-imgateway · IM 网关 → pa-agentmsg · 消息总线 | 绑定用户来信经 userMessage 进入主人收件箱 |
-| Voice · 通话文字分支 → 主 PA | 经总线增量回流已确认的通话内容，显式委派独立送达 |
+| Voice · 通话文字分支 → 主 PA | 挂断后经总线静默追加一份通话摘要，显式委派独立送达 |
 | 主 PA → Coding Worker | 交代目标、工作目录和验证要求，可用 DSH send_message 按名补充条件 |
 | 主 PA → Browser Worker | 交代页面目标和操作边界，用户交还控制权后可按名续叫 |
 | Coding Worker ↔ Browser Worker | 双方可用 discussion 在同一 Topic 交换复现步骤和验证结果 |

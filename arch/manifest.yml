@@ -113,7 +113,7 @@ agents:
     stage: 交互
     label: Voice · 通话文字分支
     runtime: 自建流水线经 paAgentmsg.openVoice 创建 Voice Fork，同一通话可复用多轮。
-    purpose: 接收转写，生成供播报的文字。按确认的转写和播放记录增量交接，委派另走任务通道。
+    purpose: 接收转写，生成供播报的文字。挂断后根据确认的交流生成一份摘要，委派另走任务通道。
     toolFiles: {}
   heartbeat:
     id: agent_heartbeat
@@ -186,7 +186,7 @@ edges:
   - { from: pa_ui, to: agent_main, contract: 网页对话进主会话 pa-main }
   - { from: pa_imgateway, to: user, contract: 主 PA 的回复、主动提醒、晨报, kind: feedback }
   - { from: pa_voice, to: agent_voice, contract: 配置流水线工具时经总线开分支，按轮转写和播报, kind: bidirectional }
-  - { from: agent_voice, to: agent_main, contract: 经总线增量回流已确认的通话内容，显式委派独立送达 }
+  - { from: agent_voice, to: agent_main, contract: 挂断后经总线静默追加一份通话摘要，显式委派独立送达 }
   - { from: agent_main, to: agent_coding, contract: 交代目标、工作目录和验证要求，可用 DSH send_message 按名补充条件 }
   - { from: agent_main, to: agent_browser, contract: 交代页面目标和操作边界，用户交还控制权后可按名续叫 }
   - { from: agent_coding, to: agent_browser, contract: 双方可用 discussion 在同一 Topic 交换复现步骤和验证结果, kind: bidirectional }

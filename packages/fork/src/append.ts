@@ -1,6 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
-import { createSystemMessage, createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
+import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
 
 type Role = Extract<UserMessage["source"], {kind: "pa-fork-result"}>["role"];
 type Pending = {
@@ -17,7 +17,7 @@ type Lane = {
 };
 const keyOf = (role: Role, id: string) => role + ":" + id;
 
-// Keep passive input outside DSH's nextStep queue: any item there can
+// During a turn, keep passive input outside nextStep: any item there can
 // re-open sampling after a final answer. A Session commit is the receipt.
 export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (agent: Agent) => AbortSignal | undefined) {
   const lanes = new WeakMap<Agent["session"], Lane>();
@@ -114,6 +114,9 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
     const key = keyOf(role, runId);
     const delivered = lane.receipts.get(key);
     if (delivered) return delivered;
+    const queued = parent.inbox.nextStep.find(m => m.source.kind === "pa-fork-result" &&
+      m.source.role === role && m.source.runId === runId);
+    if (queued) return queued.id;
     const pending = lane.pending.get(key);
     if (pending) return pending.done.promise;
     const message = createUserMessage({
@@ -149,8 +152,13 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
         if (lane.pending.get(key) !== item) return;
       } while (parent.status === "running");
       item.check();
-      if (!parent.session.surface.nodes.length)
-        parent.session.append("system/message", { turn: 0, step: 0, message: createSystemMessage("") }, { surfaceOp: "append" });
+      // Only DSH's first real step can install the protected system head.
+      // Persist early results in the non-waking inbox until that step.
+      if (!parent.session.surface.nodes.length) {
+        parent.inject(message);
+        done.resolve(message.id);
+        return;
+      }
       parent.session.append("user/message", message, { surfaceOp: "append" });
     };
     void flush().catch(done.reject);

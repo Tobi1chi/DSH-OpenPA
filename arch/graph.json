@@ -730,7 +730,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "交互",
-          "spec": "接收转写，生成供播报的文字。按确认的转写和播放记录增量交接，委派另走任务通道。\n自建流水线经 paAgentmsg.openVoice 创建 Voice Fork，同一通话可复用多轮。",
+          "spec": "接收转写，生成供播报的文字。挂断后根据确认的交流生成一份摘要，委派另走任务通道。\n自建流水线经 paAgentmsg.openVoice 创建 Voice Fork，同一通话可复用多轮。",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -822,7 +822,7 @@
         {
           "from": "agent_voice",
           "to": "agent_main",
-          "contract": "经总线增量回流已确认的通话内容，显式委派独立送达"
+          "contract": "挂断后经总线静默追加一份通话摘要，显式委派独立送达"
         }
       ],
       "entry_children": [

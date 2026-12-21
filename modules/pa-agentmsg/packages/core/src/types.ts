@@ -54,8 +54,10 @@ export interface Core {
   brief(day:string,body?:string,items?:string[]):unknown;
   morningReceipt(key:string,confirmed:boolean,items?:string[]):void;
   joinTemporary(agent: AgentCard, topic: string): () => void;
-  endVoice(topic: string, from: string, transcript: string): void;
-  finishVoice(topic: string): void;
+  endVoice(topic: string, callId: string): void;
+  finishVoice(topic: string, summary?: string): void;
+  voiceSummaries(): { topic: string; callId: string; summary: string }[];
+  voiceDelivered(topic: string): void;
   // ---- service (docs/parallel-build.md §5) ----
   publish(e: ExternalEvent): Promise<Ack>;
   userMessage(m: UserMessage): Promise<Ack>;

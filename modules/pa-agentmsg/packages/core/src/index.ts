@@ -718,19 +718,21 @@ export function createCore(o: CoreOptions): Core {
         if(confirmed)run("UPDATE candidates SET receipt=? WHERE receipt IS NULL AND item IN (SELECT value FROM morning,json_each(morning.items) WHERE delivery=?)",key,key);
       });
     },
-    endVoice(topic, from, transcript) {
-      tx(() => {
-        if (requireTopic(topic).card.closed) return;
-        run("INSERT OR IGNORE INTO voice_handoffs(topic,sender,transcript) VALUES(?,?,?)", topic, from, transcript);
-      });
+    endVoice(topic, callId) {
+      // Only the call id crosses into the outbox before the branch has summarized.
+      run("INSERT OR IGNORE INTO voice_handoffs(topic,sender) VALUES(?,?)", topic, callId);
     },
-    finishVoice(topic) {
-      // Confirmed turns already went to Main. Recovery only completes the card.
-      const row = get<{ transcript: string; summary: string | null }>("SELECT transcript,summary FROM voice_handoffs WHERE topic=?", topic);
-      if (!row) return;
-      const body = row.summary || row.transcript || "没有已确认的对话内容。";
+    finishVoice(topic, summary) {
+      if (summary) run("UPDATE voice_handoffs SET summary=? WHERE topic=? AND summary IS NULL", summary, topic);
+      else core.voiceDelivered(topic);
       const { card } = requireTopic(topic);
-      if (!card.closed) core.updateCard(main, { topic, version: card.version, known: body, status: "已结束", close: true });
+      if (!card.closed) core.updateCard(main, { topic, version: card.version, known: summary ?? "", status: "已结束", close: true });
+    },
+    voiceSummaries() {
+      return all<{topic:string;callId:string;summary:string}>(
+        "SELECT topic,sender AS callId,summary FROM voice_handoffs WHERE transcript IS NULL AND summary IS NOT NULL ORDER BY rowid");
+    },
+    voiceDelivered(topic) {
       run("DELETE FROM voice_handoffs WHERE topic=?", topic);
     },
     joinTemporary(agent, topic) {
@@ -1955,7 +1957,10 @@ export function createCore(o: CoreOptions): Core {
     },
     start() {
       if (closing || running) return;
-      for (const { topic } of all<{ topic: string }>("SELECT topic FROM voice_handoffs")) core.finishVoice(topic);
+      for (const row of all<{ topic: string; summary: string | null }>(
+        "SELECT topic,CASE WHEN transcript IS NULL THEN summary END AS summary FROM voice_handoffs")) {
+        core.finishVoice(row.topic, row.summary ?? undefined);
+      }
       running = true;
       schedule();
     },
