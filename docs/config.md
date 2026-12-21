@@ -41,7 +41,9 @@
 | 编程子助理 | 重启生效 | `PA_CODING_MODEL` |
 | 夜间整理 | `pa-shell.dreamModel`，用于下次整理 | `PA_DREAM_MODEL` |
 
-未指定主模型时，有 DeepSeek key 则主 PA 默认使用 `deepseek-official/deepseek-flash`，否则使用 `openai/gpt-6.1-terra`；浏览器与编程子助理在有 OpenAI key 时默认使用 `openai/gpt-6.1-terra`，否则使用 flash。启动时按上表变量与 `PA_PI_PROVIDERS` 生成 pi-ai 路由；启用新服务商时，先将其加入启动环境并重启，再执行 `bin/pa login <服务商>`（例如用 `openai-codex` 登录 ChatGPT 订阅）即可在网页自由切换。模型启动默认与网页覆盖可分别灵活调整。
+未指定主模型时，有 DeepSeek key 则主 PA 默认使用 `deepseek-official/deepseek-flash`，否则使用 `openai/gpt-6.1-terra`。浏览器与编程子助理在有 OpenAI key 时默认使用 `openai/gpt-6.1-terra`，否则使用 flash。
+
+可在 DSH 网页的模型设置中直接添加 OpenCode Go 等服务商。需要预先启用路由时，使用上表变量与 `PA_PI_PROVIDERS`，支持登录的服务商可运行 `bin/pa login <服务商>`。启动器在当前 profile 的 `pa-providers/` 下生成默认供应商字典。网页保存的 `llm-pi-ai` 配置位于 profile 根目录的 `cordis.patch.yml`，优先于生成的默认值。请在网页上修改已保存的供应商，生成目录会在下次启动时重建。
 
 主 PA 选用启动模型时可用 `PA_MAIN_EFFORT` 指定该模型支持的推理档位，例如 `openai-codex/gpt-6.3-astra` 的 `medium`。网页换到其他模型后使用新模型的默认档位。Recall、Watch 先看各自配置，再用后台默认，未设时继承主模型。心跳、通话的文字推理和 Dream 仅在明确指定时换模型，语音识别与合成仍由语音插件配置。用 `bin/pa routes` 查看启动配置，网页覆盖优先。
 

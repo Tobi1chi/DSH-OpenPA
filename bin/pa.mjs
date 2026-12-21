@@ -59,7 +59,42 @@ function env({ readOnly = false } = {}) {
   };
 }
 const bundles = ["@pa-app/fork", "@pa-mem/dsh", "@pa-agentmsg/dsh", "@pa-imgateway/dsh", "@pa-imgateway/feishu", "@pa-imgateway/telegram", "@pa-imgateway/app", "@pa-remote/dsh", "@pa-voice/dsh", "@pa-browser/dsh", "@pa-sense/dsh", "@pa-mail/dsh", "@pa-policy/dsh", "@pa-agenda/dsh", "@pa-ui/dsh", "@pa-app/shell"];
-function setup() {
+// DSH edits providers.<route> on the raw config. Keep this map free of !!js
+// expressions and below cordis.patch.yml so web settings survive restarts.
+async function providerBundle(e) {
+  const providers = Object.fromEntries(e.PA_PI_ROUTES.split(",").filter(Boolean).map(id => [id, {}]));
+  if (providers["openai-codex"]) {
+    // An explicit pi-ai models list replaces the catalog. Keep the installed IDs
+    // and defer to native metadata as soon as the catalog knows Astra 6.3.
+    const { getBuiltinModels } = await import("@earendil-works/pi-ai/providers/all");
+    const models = getBuiltinModels("openai-codex").map(({ id }) => ({ id }));
+    if (!models.some(m => m.id === "gpt-6.3-astra")) {
+      providers["openai-codex"].models = [...models, {
+        id: "gpt-6.3-astra", name: "GPT-6.3 Astra", contextWindow: 272000, input: ["text", "image"],
+        reasoningEfforts: { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+      }];
+    }
+  }
+  if (e.PA_CODEX_MODELS && !providers["openai-codex"]?.models) providers["openai-codex"] = { models: JSON.parse(e.PA_CODEX_MODELS) };
+
+  if (e.OPENAI_API_KEY) providers.openai = {
+    apiKeyEnv: "OPENAI_API_KEY", api: "openai-responses",
+    baseURL: e.PA_OPENAI_BASE || "https://api.openai.com/v1", reasoning: e.PA_OPENAI_EFFORT || "medium",
+    models: ["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6-luna"].map(id => ({
+      id, contextWindow: 400000, maxTokens: 16384, input: ["text", "image"],
+      reasoningEfforts: { low: "low", medium: "medium", high: "high" },
+    })),
+  };
+  const dir = join(profile, "pa-providers");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({
+    name: "pa-providers", private: true, dsh: { bundle: { patch: "./cordis.patch.yml" } },
+  }));
+  writeFileSync(join(dir, "cordis.patch.yml"), JSON.stringify([{ id: "llm-pi-ai", config: { providers } }], null, 2), { mode: 0o600 });
+  return "./pa-providers";
+}
+
+async function setup(e = env()) {
   const nm = join(profile, "node_modules"), target = join(root, "node_modules");
   const nmStat = lstatSync(nm, { throwIfNoEntry: false });
   if (nmStat && !nmStat.isSymbolicLink()) {
@@ -68,13 +103,14 @@ function setup() {
   }
   for (const d of [profile, join(data, "pa-mem"), join(data, "pa-mail"), join(data, "workspace")]) mkdirSync(d, { recursive: true, mode: 0o700 });
   const channel = name => existsSync(join(data, "pa-imgateway", name, "config.json"));
-  const voiceProvider = env().PA_VOICE_PROVIDER;
+  const voiceProvider = e.PA_VOICE_PROVIDER;
   const off = new Set((process.env.PA_OFF ?? "").split(",").filter(Boolean));
   const hasRemote = existsSync(join(root, "node_modules", "@pa-remote/dsh")) && !off.has("@pa-remote/dsh");
   const use = bundles.filter(b => existsSync(join(root, "node_modules", b)) && !off.has(b)
     && (!["@pa-imgateway/feishu", "@pa-imgateway/telegram"].includes(b) || channel(b.split("/")[1]))
     && (b !== "@pa-imgateway/app" || channel("app") || hasRemote)
     && (b !== "@pa-voice/dsh" || voiceProvider));
+  if (use.includes("@pa-app/shell")) use.push(await providerBundle(e));
   if (process.env.PA_TEST_BUNDLE) use.push(process.env.PA_TEST_BUNDLE);
   writeFileSync(join(profile, "package.json"), JSON.stringify({ name: "pa", private: true, dependencies: {}, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", ...use] } } }, null, 2));
   writeFileSync(join(profile, "cordis.yml"), "[]\n");
@@ -107,19 +143,7 @@ async function start() {
     console.error(`找不到 ${bin("dsh")}。请在 ${root} 运行 npm install --ignore-scripts && npm run build，再重试。`);
     process.exit(1);
   }
-  const use = setup(), e = env();
-  if (e.PA_PI_ROUTES.split(",").includes("openai-codex")) {
-    // An explicit pi-ai models list replaces the catalog. Keep the installed IDs
-    // and defer to native metadata as soon as the catalog knows Astra 6.3.
-    const { getBuiltinModels } = await import("@earendil-works/pi-ai/providers/all");
-    const models = getBuiltinModels("openai-codex").map(({ id }) => ({ id }));
-    if (!models.some(m => m.id === "gpt-6.3-astra")) {
-      e.PA_CODEX_MODELS = JSON.stringify([...models, {
-        id: "gpt-6.3-astra", name: "GPT-6.3 Astra", contextWindow: 272000, input: ["text", "image"],
-        reasoningEfforts: { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
-      }]);
-    }
-  }
+  const e = env(), use = await setup(e);
   if (!e.DEEPSEEK_API_KEY && !e.OPENAI_API_KEY) { console.error(`先在 ${join(root, ".env")} 里填 DEEPSEEK_API_KEY`); process.exit(1); }
   const fd = openSync(log, "a", 0o600);
   writeFileSync(fd, `=== start ${new Date().toISOString()}\n`);
@@ -233,7 +257,7 @@ const commands = {
     memory.close();
   },
   doctor, browser, autostart,
-  setup: () => console.log("模块", setup().join(" ")), start, stop, restart: async () => { await stop(); await start(); },
+  setup: async () => console.log("模块", (await setup()).join(" ")), start, stop, restart: async () => { await stop(); await start(); },
   status: () => console.log(alive() ? `运行中 ${url() ?? ""}` : "没在运行"), url: () => console.log(url() ?? "没在运行"),
   logs: () => spawnSync("tail", ["-n", "100", "-f", log], { stdio: "inherit" }),
   dream: () => job("dream"), digest: () => job("digest"),
