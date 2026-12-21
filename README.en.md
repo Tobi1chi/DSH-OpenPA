@@ -135,7 +135,7 @@ test -e .env || cp env.example .env
 chmod 600 .env
 ```
 
-Configure your local model credentials following the [server guide](SERVER.en.md) and [installation guide](docs/install.md), then run `bin/pa doctor` and `bin/pa start` (keep the generated sign-in URL private for your own access). Build the Go sidecar when you are ready for encrypted mobile remote access. [Configuration & model routing](docs/config.md).
+Configure your local model credentials following the [server guide](SERVER.en.md) and [installation guide](docs/install.md), then run `bin/pa doctor` and `bin/pa start` (keep the generated sign-in URL private for your own access). Build the Rust sidecar when you are ready for encrypted mobile remote access. [Configuration & model routing](docs/config.md).
 
 ## Modules
 

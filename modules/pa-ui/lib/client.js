@@ -3659,7 +3659,7 @@ function RemoteSection() {
         ...clearToken ? { clearRelayAccessToken: !0 } : relayToken.trim() ? { relayAccessToken: relayToken.trim() } : {},
         pairTtlMs
       });
-      setSnapshot(res.snapshot), syncForm(res.snapshot), setHint(res.restarted ? "配置已保存，Go sidecar 已热重启生效" : "配置已写入 config.json（0600）");
+      setSnapshot(res.snapshot), syncForm(res.snapshot), setHint(res.restarted ? "配置已保存，Rust sidecar 已热重启生效" : "配置已写入 config.json（0600）");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -3690,10 +3690,10 @@ function RemoteSection() {
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("strong", { children: "边缘通道状态" }),
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pa-meta", children: snapshot.mounted ? snapshot.sidecarReady ? [
-            "Go Sidecar 运行中",
+            "Rust Sidecar 运行中",
             snapshot.lanUrls.length ? `局域网直连就绪（${snapshot.lanUrls.length}）` : "未检测到局域网 IP",
             snapshot.relayUrl ? snapshot.relayConnected ? "零知识中继在线" : "零知识中继重连中" : "未配置跨网中继（仅局域网）"
-          ].join(" · ") : snapshot.sidecarError ?? "Go sidecar 未就绪" : "尚未加载 pa-remote 插件（可先编辑下方配置，启动后生效）" })
+          ].join(" · ") : snapshot.sidecarError ?? "Rust sidecar 未就绪" : "尚未加载 pa-remote 插件（可先编辑下方配置，启动后生效）" })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { children: [
           snapshot.mounted && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pa-btn", "data-primary": "", disabled: busy, onClick: () => {

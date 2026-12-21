@@ -18,6 +18,7 @@ export type { BrowserAction };
 export interface BrowserStatus {
   running: boolean; active: boolean; waiting: boolean; paused: boolean; takenOver: boolean;
   url?: string; title?: string; step?: number;
+  tasks?: { taskId: string; sessionId: string; windowId: string; title: string; statusLabel: string }[];
 }
 export { pageState, payCheck } from "./policy.ts";
 
@@ -183,7 +184,11 @@ export function createBrowser(o: BrowserOptions): Browser {
         const target = focus && mappings.get(focus)?.current;
         const page = pages.find(p => p.targetId === target) ?? pages.find(p => webUrl(p.url));
         const step = focus ? stepsBySession.get(focus) : undefined;
-        return { running: true, ...base(), ...(page && webUrl(page.url) ? { url: page.url, title: page.title } : {}), ...(step ? { step } : {}) };
+        // A screen can take input only for the owner’s exact CDP target.
+        const tasks = focus && page && page.targetId === target && webUrl(page.url)
+          ? [{ taskId: focus, sessionId: focus, windowId: target, title: page.title, statusLabel: controls.state().paused ? "已暂停" : "运行中" }]
+          : undefined;
+        return { running: true, ...base(), ...(tasks ? { tasks } : {}), ...(page && webUrl(page.url) ? { url: page.url, title: page.title } : {}), ...(step ? { step } : {}) };
       } finally { cdp.close(); }
     },
     async reclaim(idleMs) {

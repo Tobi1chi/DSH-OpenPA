@@ -16,7 +16,7 @@
 
 ### 首版为什么没做到
 
-[原始 GT-01 和 GT-04](../../modules/pa-remote/.arch/ground_truth.md) 同时要求全业务三级选路和后台仅保留轻量控制连接。现有 [Go sidecar](../../modules/pa-remote/sidecar/internal/edge/server.go) 让 `peerSession` 依附于 LAN 或 Relay 连接，连接结束时调用 `closeAll()`。手机 `NativeRuntime.disconnect()` 也会通知 `PaCallRuntime` 结束通话。普通附件经 [HTTP 代理](../../modules/pa-remote/sidecar/internal/control/proxy.go) 放进单个 JSON 请求。跨网再包一层 Base64，遇到 [Worker 的 1 MiB 单帧上限](../../modules/pa-remote/worker/src/room.ts)。此前本地构造等长帧的结果是 575 KiB 通过、576 KiB 被拒，具体边界随头部变化。
+[原始 GT-01 和 GT-04](../../modules/pa-remote/.arch/ground_truth.md) 同时要求全业务三级选路和后台仅保留轻量控制连接。最初的主机程序 让 `peerSession` 依附于 LAN 或 Relay 连接，连接结束时调用 `closeAll()`。手机 `NativeRuntime.disconnect()` 也会通知 `PaCallRuntime` 结束通话。普通附件经 旧 HTTP 代理 放进单个 JSON 请求。跨网再包一层 Base64，遇到 [Worker 的 1 MiB 单帧上限](../../modules/pa-remote/worker/src/room.ts)。此前本地构造等长帧的结果是 575 KiB 通过、576 KiB 被拒，具体边界随头部变化。
 
 **本次保留按需启停麦克风、视频轨和浏览器编码器的原则。** 只要设备处在可运行、已联网的在线窗口，Hub 主动寻找直连，无需业务先触发。空闲耗电用实测来决定后续策略。任何设计变更都不得暗中把普通流量固定回 Relay。
 
@@ -35,7 +35,7 @@ flowchart LR
     R[Worker WSS 引导与恢复]
   end
   subgraph Host[电脑]
-    H[Go DeviceSession] --> G[AppAdapter / 消息与审批]
+    H[Rust DeviceSession] --> G[AppAdapter / 消息与审批]
     H --> B[文件接收与传输记录]
     H --> S[pa-sense / 扩展服务]
     H --> V[pa-voice / pa-browser]
@@ -45,7 +45,7 @@ flowchart LR
   M <--> R <--> H
 ```
 
-`DeviceSession` 是手机和电脑对同一逻辑会话的两端实现。沿用 Go sidecar、TypeScript 宿主和 Kotlin/Swift 原生运行时，无需另起常驻服务。每台设备最多一个有效会话，多条路径可以共存。各端按设备串行处理会话状态变更，文件 I/O 与媒体编解码在独立工作队列执行。
+`DeviceSession` 是手机和电脑对同一逻辑会话的两端实现。三端编译同一 Rust 库，主机使用独立进程，Android 与 iOS 在原生进程内调用。TypeScript 继续持有业务插件。每台设备最多一个有效会话，多条路径可以共存。各端按设备串行处理会话状态变更，文件 I/O 与媒体编解码在独立工作队列执行。
 
 | 层 | 稳定标识 | 负责什么 | 什么时候结束 |
 | --- | --- | --- | --- |
@@ -60,11 +60,11 @@ flowchart LR
 
 | 位置 | 改动 |
 | --- | --- |
-| `pa-remote/sidecar/internal/hub/` 新建 | 管理会话、选路、收发队列、迁移、流量统计。`edge/server.go` 仅接入路径和媒体。把 `control.Proxy` 移到会话，保持唯一的 `/pa-app/ws`，路径切换不产生第二次登录或 4409。 |
-| `sidecar/internal/{noise,relay,control,voice,browser}` | 沿用现有认证与加密实现。每条连接有独立传输状态。浏览器和语音持有业务 ID，释放时只释放自己的资源。 |
-| `pa-remote/src/core/` 与 `src/dsh/plugin.ts` | 主机侧授权、扩展注册、状态和事件、策略及传输索引。Go 向 TS 交付文件引用与回执，不在 IPC JSON 传大块正文。 |
+| `pa-remote/iroh/src/{session,link,client,files}.rs` | 管理会话、选路、收发队列、迁移、流量统计和文件分块。移动端与主机共用协议。 |
+| `iroh/src/host/{main,network,business,proxy,voice,browser}.rs` | 沿用现有认证与加密实现。每条连接有独立传输状态。浏览器和语音持有业务 ID，释放时只释放自己的资源。 |
+| `pa-remote/src/core/` 与 `src/dsh/plugin.ts` | 主机侧授权、扩展注册、状态和事件、策略及传输索引。Rust 向 TS 交付文件引用与回执，不在 IPC JSON 传大块正文。 |
 | `pa-imgateway/app/src/core/{hub,files,http,frames}.ts` | 复用设备绑定和附件 ID。新增已完成传输的本机导入与出站文件引用。保留原有请求的设备授权，避免二次整文件上传。 |
-| `pa-mobile/android/.../pa_mobile/` | `NativeRuntime` 持有唯一 Hub。`NativeTunnel` 拆成路径，`NativeInbox`、`NativeEdgeSync`、`EdgeQueue` 保留业务持久化。`PaCallRuntime`、浏览器和文件模块使用同一会话。前台服务与 Worker 共用运行时。 |
+| `pa-mobile/android/.../pa_mobile/` | `NativeRuntime` 持有唯一 Hub。`HubPeer` 只负责本地 socketpair，`NativeInbox`、`NativeEdgeSync`、`EdgeQueue` 保留业务持久化。`PaCallRuntime`、浏览器和文件模块使用同一会话。前台服务与 Worker 共用运行时。 |
 | `pa-mobile/ios/Runner/` | `PaRuntime`、`PaTransport`、`PaCallRuntime` 同一协议。平台挂起时记录进度，恢复运行后重新选路并续传，单列 iOS 实机验收。 |
 | `pa-mobile/lib/` | `remote_transport.dart` 作为原生 Hub 的界面适配层，`host_api.dart`、`pa_controller.dart` 以引用发附件。Flutter 不维护第二条生产连接。旧 Dart 兜底必须明确标记能力和路径。 |
 
@@ -100,7 +100,7 @@ flowchart LR
 
 业务调用 `openStream(kind, policy)`、`send(opId, payload)`、`request(opId, deadline, payload)`、`cancel(opId)`、`status(opId)`。业务层不能指定 Worker 地址或具体 socket。队列和回执复用已有业务库。Hub 维护路由、流控和未确认范围，不额外复制整份聊天、感知数据库。
 
-建议的 v2 帧有版本、类型、会话 ID、路径代次、流 ID、序号、确认范围、操作 ID、过期时间和载荷长度。每个方向按会话编号，跨路径延续。控制消息可使用小 JSON，数据帧使用长度明确的二进制。随功能在 `pa-remote` 增量维护 Go、Kotlin、Swift 共用的协议样例，锁定编码、字节序、可选字段、错误码与升级规则。
+建议的 v2 帧有版本、类型、会话 ID、路径代次、流 ID、序号、确认范围、操作 ID、过期时间和载荷长度。每个方向按会话编号，跨路径延续。控制消息可使用小 JSON，数据帧使用长度明确的二进制。随功能在 `pa-remote` 增量维护 Rust、Kotlin、Swift 共用的协议样例，锁定编码、字节序、可选字段、错误码与升级规则。
 
 | 类别 | 交付承诺 | 断开与恢复 |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ flowchart LR
 | 阶段 | 必须交付 | 随开发验证 |
 | --- | --- | --- |
 | H0 基线与观测 | 记录当前版本、未提交差异和协议样例。补双端路径、业务字节、切换原因与回执计数，提供可控断网方法和简短记录格式 | 旧版跨网发一条消息和一张照片，记录实际路径与结果。复用已有超帧和断流证据，不重复搭建故障环境 |
-| H1 会话独立 | Go 和 Android 原生拆分 DeviceSession 与 Path。迁移代理归属、登录、路径回调、注销与撤权，保留现有两条路径 | 退到后台再回来，重连后收发消息。退掉旧路径不误关新会话，无二次登录、重复消息或重复通知 |
+| H1 会话独立 | Rust 统一管理 DeviceSession 与 Path。迁移代理归属、登录、路径回调、注销与撤权，保留现有两条路径 | 退到后台再回来，重连后收发消息。退掉旧路径不误关新会话，无二次登录、重复消息或重复通知 |
 | H2 全业务 P2P | Iroh 通用数据通道、拆帧、流控、自动升级与降级。迁移 HTTP、WS、聊天、审批、感知、脚本和媒体信令，语音与浏览器按会话注册 | 跑下文的聊天换网、后台感知和媒体流程。确认没有通话时普通业务就能走直连，按流记录实际路径 |
 | H3 文件引擎 | 双向分块、断点续传、唯一提交、进程恢复、背压、配额、取消和旧附件桥接 | 传一段短视频，中途重启发送端一次。确认接收方从已确认位置续传，只提交一份，内容与原件一致 |
 | H4 手机文件体验 | Android 分享、电脑收件箱、聊天附件、进度和离线队列。支持暂停、继续、取消、重试、保存、打开和分享 | 从相册发送，电脑打开文件。反向发一份 PDF，手机保存并打开。核对只存电脑和发给 PA 的区别 |

@@ -23,7 +23,7 @@
 
 | 模块 | 何时接入 | 职责与核对入口 |
 | --- | --- | --- |
-| [pa-remote](../../modules/pa-remote/README.md) | 手机远程连接需另构建 Go sidecar | 设备配对、加密传输、撤销、[边缘同步](../../modules/pa-remote/src/core/edge.ts) · [plugin.test.ts](../../modules/pa-remote/test/plugin.test.ts) |
+| [pa-remote](../../modules/pa-remote/README.md) | 手机远程连接需另构建 Rust sidecar | 设备配对、加密传输、撤销、[边缘同步](../../modules/pa-remote/src/core/edge.ts) · [plugin.test.ts](../../modules/pa-remote/test/plugin.test.ts) |
 | [手机通道](../../modules/pa-imgateway/app/docs/protocol-notes.md) | 有 App 配置或装配了 pa-remote | 聊天、来电与设备绑定 → IM 网关。[适配器](../../modules/pa-imgateway/app/src/dsh/plugin.ts) · [配对联调](../../modules/pa-imgateway/app/test/gateway.test.ts) |
 | [pa-voice](pa-voice.md) | 启动时指定 `PA_VOICE_PROVIDER`，按需配置语音后端 | 通话、播放、语音消息与委派。[插件](../../modules/pa-voice/packages/dsh/src/plugin.ts) · [测试](../../modules/pa-voice/packages/dsh/test/plugin.test.ts) |
 | [飞书 / Lark](pa-imgateway-feishu.md) · [Telegram](pa-imgateway-telegram.md) | 有各自的 `config.json` 时装配 | 平台协议、收发与回执，绑定和审批共用网关 |

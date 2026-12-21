@@ -135,7 +135,7 @@ test -e .env || cp env.example .env
 chmod 600 .env
 ```
 
-按[安装指南](docs/install.md)在本机配置模型凭据后，运行 `bin/pa doctor` 与 `bin/pa start` 启动服务（启动链接自带个人登录凭据，请妥善保管给自己使用）。需要手机远程连接时可一并构建 Go sidecar 和 Rust Iroh helper。[服务端指南](SERVER.md) · [配置与模型路由](docs/config.md)
+按[安装指南](docs/install.md)在本机配置模型凭据后，运行 `bin/pa doctor` 与 `bin/pa start` 启动服务（启动链接自带个人登录凭据，请妥善保管给自己使用）。需要手机远程连接时可一并构建 Rust sidecar。[服务端指南](SERVER.md) · [配置与模型路由](docs/config.md)
 
 ## 模块
 
