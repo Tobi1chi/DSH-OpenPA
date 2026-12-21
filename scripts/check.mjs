@@ -1,4 +1,4 @@
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -31,6 +31,14 @@ if (mode === 'typecheck') {
   }
   run(sidecar, 'go', 'vet', './...')
 } else if (mode === 'test') {
+  // Keep the two runtime binaries together without exposing the user's HOME to tests.
+  const cargoEnv = {
+    ...env,
+    CARGO_HOME: process.env.CARGO_HOME || join(homedir(), '.cargo'),
+    RUSTUP_HOME: process.env.RUSTUP_HOME || join(homedir(), '.rustup'),
+    CARGO_NET_OFFLINE: 'true',
+  }
+  execFileSync(process.execPath, ['modules/pa-remote/bin/build-iroh.mjs', resolve('.tmp')], {env: cargoEnv, stdio: 'inherit'})
   env.PA_REMOTE_SIDECAR_BIN = resolve('.tmp/pa-remote-sidecar')
   run(sidecar, 'go', 'build', '-o', env.PA_REMOTE_SIDECAR_BIN, './cmd/pa-remote-sidecar')
   run('.', 'npm', 'run', 'test:root')

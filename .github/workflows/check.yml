@@ -23,4 +23,6 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: go mod download
         working-directory: modules/pa-remote/sidecar
+      - run: cargo fetch --locked --target x86_64-unknown-linux-gnu
+        working-directory: modules/pa-remote/iroh
       - run: npm run check

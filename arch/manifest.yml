@@ -62,7 +62,7 @@ plugins:
     id: pa_remote
     stage: 交互
     label: 远程边缘
-    purpose: Go sidecar 用 Noise IK 认证路径，Hub 在局域网、WebRTC 与中继之间承载消息、文件、边缘命令、扩展和媒体信令。按配对隔离回执、感知与设备吊销，浏览器控制另需租约。
+    purpose: Go sidecar 用 Noise IK 认证路径，Hub 在局域网、Iroh 直连或官方中继上承载消息、文件、边缘命令、扩展和媒体信令。Worker 负责跨网引导与恢复，语音及浏览器媒体走 WebRTC。按配对隔离回执、感知与设备吊销，浏览器控制另需租约。
   pa-voice:
     id: pa_voice
     stage: 交互

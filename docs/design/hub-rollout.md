@@ -2,6 +2,21 @@
 
 与[规格](communication-hub.md)的 H0–H7 对应。只记录已跑过的场景。设备标识、IP、正文和配对信息不进入记录。
 
+## Iroh 分支验收
+
+分支 `feature/iroh-p2p`。原 WebRTC 数据路径的本地回退点为主仓 `35938d0`、pa-remote `c062646`、pa-imgateway `4950337` 和 pa-mobile `52a1119`。这次沿用 H0–H7 的业务功能、文件协议与独立 WebRTC 媒体。主机与手机使用相同的 Iroh 1.7.0，跨网先经已配对的 Worker 路径交换临时地址。自建 VPS 不在依赖中。详细操作见[主机手册](../../modules/pa-remote/docs/hub-v2.md)。
+
+| 环境或操作 | 实际结果 |
+|---|---|
+| 原生 Rust 两端 | 使用默认选路与禁用 IP 传输两种配置，分别确认为直连和官方开发 Relay，合成数据双向往返 |
+| Android 15 模拟器，1.2.0+5，真实 Go sidecar，本机模拟 Worker 与合成上游 | relay 到 iroh-direct 约 2.1 秒。文字、照片、审批各收一次，38,393 B JPEG 字节一致。主机直连 bulk 接收 38,986 B，发出 836 B。Worker 手机连接归零，字节不再增长 |
+| 主机 PA_IROH_RELAY_ONLY=1 | 约 3.6 秒接入官方 Iroh Relay，文字一次，反向 PDF 12,497 B 字节一致。主机中继 bulk 接收 234 B，发出 12,809 B，Worker 手机连接归零，未确认队列为空 |
+| Android 后台与媒体 | 两条合成通知一条匹配。临时模拟器 ICE 映射、合成语音上游、H.264 测试画面和输入接收器复核通话、来电中断、浏览器租约。仅已授权的点击到达目标，退出后仍能聊天 |
+| 最后一次构建 | 三个 Android ABI 均包含原生库。原版二进制复验直连图片成功。主机撤权，手机立即清除绑定并回到扫码页，9 秒后主机仍为零设备和零会话 |
+| 构建检查 | Rust Clippy、Go race 与 vet、pa-remote 类型检查及测试、Dart 分析和 Flutter 测试通过。Android Lint 0 错误、62 警告。调试构建临时使用系统 SQLite，未改变仓库默认配置。Swift 含 C 桥的传输层通过 macOS 类型检查，Xcode 工程已校验 |
+
+此轮强制 Relay 是独立连接测试，未模拟运营商切网或同一 QUIC 连接在真实断网中的路径切换。真实设备、温升、耗电、签名和 iOS 整包仍待验证。没有部署到 7800 XT，没有修改线上 Worker。下文保留 WebRTC 基线历史，计时均为单次观测。
+
 ## H0 基线
 
 开发起点为主仓 7cd1817、pa-remote c90b228、pa-imgateway 71a9b88、pa-mobile 2a98e91 的工作树。保留未提交的原生重连与语音、Edge 诊断、网关修改和主仓其他开发工作。旧版只有 LAN 和 WSS 两条控制路径。旧版在 1 MiB 中继帧限制下，先前本地样本 575 KiB 通过、576 KiB 被拒。旧控制连接关闭会执行 closeAll。既有配对和消息表需原位复用。
