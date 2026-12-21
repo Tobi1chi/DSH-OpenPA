@@ -130,18 +130,8 @@ export const revokeRemoteDevice = (deviceId: string): Promise<{ removed: boolean
   call('/pa-ui/remote/devices/revoke', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ deviceId }) })
 export const revokeRemoteBrowserLease = (opts: { leaseToken?: string; taskId?: string; reason?: string }): Promise<{ revoked: boolean }> =>
   call('/pa-ui/remote/browser/lease', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts) })
-export interface RemoteRtcAnswer {
-  sessionId: string
-  kind: string
-  sdp: string
-  iceServers: RTCIceServer[]
-}
-export const remoteRtcOffer = (payload: { kind: 'browser' | 'voice' | 'probe'; sdp: string; sessionId?: string; taskId?: string; windowId?: string }): Promise<RemoteRtcAnswer> =>
-  call('/pa-ui/remote/rtc/offer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-export const remoteRtcIce = (payload: { sessionId: string; candidate: string; sdpMid?: string; sdpMLineIndex?: number }): Promise<{ ok: boolean }> =>
-  call('/pa-ui/remote/rtc/ice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-export const remoteRtcClose = (sessionId: string): Promise<{ closed: boolean }> =>
-  call('/pa-ui/remote/rtc/session', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+export const probeRemoteHub = (): Promise<{path: string; rttMs: number}> =>
+  call('/pa-ui/remote/hub/probe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
 
 let source: EventSource | undefined
 interface Listener { change?: () => void; identity?: (value: Identity) => void }

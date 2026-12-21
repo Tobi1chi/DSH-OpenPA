@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   createRemotePair,
   readRemoteStatus,
-  remoteRtcClose,
-  remoteRtcOffer,
+  probeRemoteHub,
   revokeRemoteBrowserLease,
   revokeRemoteDevice,
   updateRemoteConfig,
@@ -172,56 +171,16 @@ export function RemoteSection() {
     })
   }
 
-  const probeWebRTC = async () => {
+  const probeHub = async () => {
     setProbing(true)
     setError('')
     setHint('')
-    const pc = new RTCPeerConnection()
-    let sessionId = ''
     try {
-      const dc = pc.createDataChannel('pa-probe')
-      const pongPromise = new Promise<number>((resolve, reject) => {
-        const timeout = window.setTimeout(() => reject(new Error('WebRTC 探针超时（5s）')), 5000)
-        let sentAt = 0
-        dc.onopen = () => {
-          sentAt = performance.now()
-          dc.send(`ping:${Date.now()}`)
-        }
-        dc.onmessage = event => {
-          if (typeof event.data === 'string' && event.data.startsWith('pong:')) {
-            window.clearTimeout(timeout)
-            resolve(Math.max(1, Math.round(performance.now() - sentAt)))
-          }
-        }
-        dc.onerror = () => {
-          window.clearTimeout(timeout)
-          reject(new Error('WebRTC DataChannel 握手失败'))
-        }
-      })
-
-      const offer = await pc.createOffer()
-      await pc.setLocalDescription(offer)
-      await new Promise<void>(resolve => {
-        if (pc.iceGatheringState === 'complete') return resolve()
-        const timer = window.setTimeout(resolve, 1500)
-        pc.onicegatheringstatechange = () => {
-          if (pc.iceGatheringState === 'complete') {
-            window.clearTimeout(timer)
-            resolve()
-          }
-        }
-      })
-
-      const answer = await remoteRtcOffer({ kind: 'probe', sdp: pc.localDescription?.sdp ?? offer.sdp ?? '' })
-      sessionId = answer.sessionId
-      await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
-      const rtt = await pongPromise
-      setHint(`WebRTC P2P 连通性自测通过（DTLS + DataChannel · RTT ${rtt} ms）`)
+      const { path, rttMs } = await probeRemoteHub()
+      setHint(`手机已响应 · ${path} · RTT ${rttMs} ms`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
-      pc.close()
-      if (sessionId) void remoteRtcClose(sessionId).catch(() => {})
       setProbing(false)
     }
   }
@@ -260,8 +219,8 @@ export function RemoteSection() {
                 </button>
               )}
               {snapshot.mounted && snapshot.sidecarReady && (
-                <button type="button" className="pa-btn" disabled={busy || probing} onClick={() => { void probeWebRTC() }}>
-                  {probing ? '测试 WebRTC…' : '测 WebRTC'}
+                <button type="button" className="pa-btn" disabled={busy || probing} onClick={() => { void probeHub() }}>
+                  {probing ? '测试 Iroh…' : '测 Iroh'}
                 </button>
               )}
               <button type="button" className="pa-btn" disabled={busy} onClick={() => { void refresh(false) }}>刷新</button>
@@ -291,7 +250,7 @@ export function RemoteSection() {
             <div className={css.ownerRow} data-stacked="">
               <div>
                 <strong>主机密码学身份与安全边界</strong>
-                <span className="pa-meta">无需 Tailscale · Noise IK 端到端加密 · SDP-over-Noise 防 MITM · 中继零知识盲转运</span>
+                <span className="pa-meta">Noise IK 配对 · Iroh 直连优先 · 加密中继回退</span>
               </div>
               <div className={css.remoteTags}>
                 <span className={css.provider}><i />公钥指纹 {snapshot.fingerprint}</span>

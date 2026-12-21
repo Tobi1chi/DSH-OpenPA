@@ -204,41 +204,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       reason: typeof payload.reason === 'string' ? payload.reason : 'desktop-revoked',
     }))
   })
-  route('/pa-ui/remote/rtc/offer', 'POST', async (req, res) => {
-    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
+  route('/pa-ui/remote/hub/probe', 'POST', async (req, res) => {
+    if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, { error: '需要 application/json' })
     const svc = remoteService()
-    if (!svc?.rtcOffer) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
-    const payload = await body(req) as Record<string, unknown>
-    if (typeof payload.sdp !== 'string' || !payload.sdp.trim()) return json(res, 400, { error: '缺少 SDP offer' })
-    json(res, 200, await svc.rtcOffer({
-      sessionId: typeof payload.sessionId === 'string' ? payload.sessionId : undefined,
-      deviceId: typeof payload.deviceId === 'string' ? payload.deviceId : 'web-desktop',
-      kind: typeof payload.kind === 'string' ? payload.kind : 'probe',
-      sdp: payload.sdp,
-      taskId: typeof payload.taskId === 'string' ? payload.taskId : undefined,
-      windowId: typeof payload.windowId === 'string' ? payload.windowId : undefined,
-      resumeToken: typeof payload.resumeToken === 'string' ? payload.resumeToken : undefined,
-    }))
-  })
-  route('/pa-ui/remote/rtc/ice', 'POST', async (req, res) => {
-    if (!req.headers['content-type']?.startsWith('application/json')) { json(res, 415, { error: '需要 application/json' }); return }
-    const svc = remoteService()
-    if (!svc?.rtcIce) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
-    const payload = await body(req) as Record<string, unknown>
-    if (typeof payload.sessionId !== 'string' || typeof payload.candidate !== 'string') return json(res, 400, { error: '缺少 sessionId 或 candidate' })
-    json(res, 200, await svc.rtcIce({
-      sessionId: payload.sessionId,
-      candidate: payload.candidate,
-      sdpMid: typeof payload.sdpMid === 'string' ? payload.sdpMid : undefined,
-      sdpMLineIndex: typeof payload.sdpMLineIndex === 'number' ? payload.sdpMLineIndex : undefined,
-    }))
-  })
-  route('/pa-ui/remote/rtc/session', 'DELETE', async (req, res) => {
-    const svc = remoteService()
-    if (!svc?.rtcClose) return json(res, 503, { error: 'pa-remote WebRTC 服务暂不可用' })
-    const payload = req.headers['content-type']?.startsWith('application/json') ? await body(req) as { sessionId?: unknown } : {}
-    if (typeof payload.sessionId !== 'string' || !payload.sessionId.trim()) return json(res, 400, { error: '缺少 sessionId' })
-    json(res, 200, await svc.rtcClose(payload.sessionId.trim()))
+    if (!svc?.probeHub) return json(res, 503, { error: 'pa-remote Hub 暂不可用' })
+    json(res, 200, await svc.probeHub())
   })
 
   route('/pa-ui/surfacing', 'GET', (req, res) => {

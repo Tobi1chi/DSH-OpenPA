@@ -62,9 +62,7 @@ export interface PaRemoteServiceLike {
   createPairSession(opts?: { lanUrl?: string }): Promise<unknown>
   revokeDevice(deviceId: string): Promise<{ removed: boolean; kicked: number }>
   revokeBrowserLease(opts: { leaseToken?: string; taskId?: string; reason?: string }): Promise<{ revoked: boolean }>
-  rtcOffer?(req: { sessionId?: string; deviceId?: string; kind?: string; sdp: string; taskId?: string; windowId?: string; resumeToken?: string }): Promise<unknown>
-  rtcIce?(req: { sessionId: string; candidate: string; sdpMid?: string; sdpMLineIndex?: number }): Promise<unknown>
-  rtcClose?(sessionId: string): Promise<unknown>
+  probeHub?(): Promise<{ path: string; rttMs: number }>
 }
 
 interface RawConfigFile {

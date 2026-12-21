@@ -1,6 +1,6 @@
 # pa-remote × pa-mobile 统一通信 Hub
 
-**目标设计与验收契约。** Iroh 分支保留 H0–H7 的业务与权限范围。通用数据传输按本版第 3 节实施，原 WebRTC 数据方案保留在切换前的 Git 基线。 已实现范围、实测数据与待验项见[实施记录](hub-rollout.md)。 第 1–6 节定义功能和建议参数，第 7 节按 H0–H7 完整实施，第 8 节用日常场景验收。首轮优先 Android 和 7800 XT。
+**目标设计与验收契约。** Iroh 分支保留 H0–H7 的业务与权限范围。数据和媒体传输按本版第 3 节实施。 已实现范围、实测数据与待验项见[实施记录](hub-rollout.md)。 第 1–6 节定义功能和建议参数，第 7 节按 H0–H7 完整实施，第 8 节用日常场景验收。首轮优先 Android 和 7800 XT。
 
 ## 1. 从要完成的任务定义系统
 
@@ -33,7 +33,6 @@ flowchart LR
     L[LAN 直连]
     P[Iroh QUIC 直连或官方 Relay]
     R[Worker WSS 引导与恢复]
-    T[TURN 中继]
   end
   subgraph Host[电脑]
     H[Go DeviceSession] --> G[AppAdapter / 消息与审批]
@@ -44,7 +43,6 @@ flowchart LR
   M <--> L <--> H
   M <--> P <--> H
   M <--> R <--> H
-  M <--> T <--> H
 ```
 
 `DeviceSession` 是手机和电脑对同一逻辑会话的两端实现。沿用 Go sidecar、TypeScript 宿主和 Kotlin/Swift 原生运行时，无需另起常驻服务。每台设备最多一个有效会话，多条路径可以共存。各端按设备串行处理会话状态变更，文件 I/O 与媒体编解码在独立工作队列执行。
@@ -56,7 +54,7 @@ flowchart LR
 | 路径 | `pathId + epoch` | 认证、传输、统计、故障检测 | 此路径失败或被替换 |
 | 业务 | `streamId + opId`、`transferId`、`callId` | 消息交付、文件提交、通话状态等 | 各自的完成、取消或过期条件 |
 
-`sessionId` 由主机分配，进程重启可以变化。持久化业务按配对代次和业务 ID 恢复，绝不能按新 socket 重新执行。现有 `rtc.sessionId` 在适配器内映射为媒体流 ID，避免与 Hub 会话 ID 混用。
+`sessionId` 由主机分配，进程重启可以变化。持久化业务按配对代次和业务 ID 恢复，绝不能按新 socket 重新执行。`media.open` 的 `sessionId` 标识媒体流，避免与 Hub 会话 ID 混用。
 
 ### 各模块边界
 
@@ -76,16 +74,16 @@ flowchart LR
 
 | 环境 | 控制、聊天、感知、RPC、文件、扩展 | 实时音视频与交互 |
 | --- | --- | --- |
-| 可用的局域网 | 钉扎身份的 LAN 直连，分块二进制传输 | 本地 WebRTC 直连 |
-| 跨网且直连可用 | Iroh QUIC 直连，所有新业务与未完成传输切过去 | 直连 WebRTC 媒体轨和交互通道 |
-| 直连不可用 | 优先使用 Iroh 官方开发 Relay，Iroh 不可用时保留加密 WSS，文件仍分块并服从流量策略 | 可用时经 TURN。无可用路径明确提示，消息仍可用 |
+| 可用的局域网 | 钉扎 LAN 引导，升级到 Iroh | Opus 数据报和 MoQ |
+| 跨网且直连可用 | Iroh QUIC 直连，所有新业务与未完成传输切过去 | Opus 复用主连接，MoQ 独立选路 |
+| 直连不可用 | 优先使用 Iroh 官方开发 Relay，Iroh 不可用时保留加密 WSS，文件仍分块并服从流量策略 | 经官方 Iroh Relay。仅有 WSS 时媒体不可用，保留消息 |
 | 无可用连接 | 本地排队并展示等待原因，过期操作不补发 | 清除过期帧和输入，按业务期限恢复或结束 |
 
-- Worker 用于加密引导、恢复与可选的媒体 TURN 凭证。通用数据连接使用 Iroh 的临时端点与默认官方开发 Relay。保留 Cloudflare Workers 的 Iroh 适配为独立 PoC。媒体继续使用 ICE 和 STUN，TURN 实际承载中继媒体。
+- Worker 在跨网时提供加密引导、恢复及业务回退。Iroh 使用默认官方开发 Relay。Cloudflare Workers 的 Iroh 适配仅作独立 PoC。
 - 跨网先用既有 WSS 会合。完成 Noise IK 和设备登录后在已认证连接内交换临时 Iroh 端点信息。建立 QUIC 并再做一次 Noise IK，绑定到同一个逻辑 Hub。底层 IP 和官方 Relay 切换由 Iroh 管理，Hub 只在更换实际连接时递增 epoch。已有可用路径时不为探测阻塞业务。
-- 每条数据连接一条有序双向 QUIC 流，承载带长度的加密帧。语音和浏览器保留独立媒体 PeerConnection。新增媒体信令走活跃 Hub，媒体路径按各自选中的 ICE 候选判定。
+- 每条数据连接一条有序双向 QUIC 流，承载带长度的加密帧。通话控制、字幕与浏览器输入走这条流。语音 Opus 使用同一连接的 QUIC 数据报。浏览器 H.264 走配对端点间独立 ALPN 的 MoQ 连接，按该连接选中的路径计数。
 - 手机在切换完成且旧数据排空后关闭 Worker 数据连接。电脑可保持无业务负载的房间监听供其他设备发现。`peer.closed` 只删除对应路径。重新协商优先走健康直连，失去全部路径才重新会合。用户主动吊销仍按设备操作，直接从任一活跃路径通知并在服务端立即拒绝此设备。
-- LAN 切换、Wi-Fi 与蜂窝切换、ICE 候选改变都要重新判断。已有可用链路时先建新路。恢复探测建议 1、2、4、8、16、30 秒退避并加抖动，稳定后退至分钟级，网络切换立即重试。避免只因瞬时 RTT 变化来回切换。同优先级留在健康路径。
+- LAN 切换、Wi-Fi 与蜂窝切换、Iroh 路径改变都要重新判断。已有可用链路时先建新路。恢复探测建议 1、2、4、8、16、30 秒退避并加抖动，稳定后退至分钟级，网络切换立即重试。避免只因瞬时 RTT 变化来回切换。同优先级留在健康路径。
 
 **数据通道分工。** control、interactive、events、bulk 共用会话窗口并分别计数。文件每次一块，逐块让出发送机会。仅直连发送使用 QUIC 流路径绑定。锁定的 IP 路径消失时关闭传输连接并恢复会话，重查已确认偏移。实时语音和浏览器轨道独立。
 
@@ -100,7 +98,7 @@ flowchart LR
 
 ## 4. 业务接入和交付语义
 
-业务调用 `openStream(kind, policy)`、`send(opId, payload)`、`request(opId, deadline, payload)`、`cancel(opId)`、`status(opId)`。业务层不能指定 Worker 地址、TURN 凭据或具体 socket。队列和回执复用已有业务库。Hub 维护路由、流控和未确认范围，不额外复制整份聊天、感知数据库。
+业务调用 `openStream(kind, policy)`、`send(opId, payload)`、`request(opId, deadline, payload)`、`cancel(opId)`、`status(opId)`。业务层不能指定 Worker 地址或具体 socket。队列和回执复用已有业务库。Hub 维护路由、流控和未确认范围，不额外复制整份聊天、感知数据库。
 
 建议的 v2 帧有版本、类型、会话 ID、路径代次、流 ID、序号、确认范围、操作 ID、过期时间和载荷长度。每个方向按会话编号，跨路径延续。控制消息可使用小 JSON，数据帧使用长度明确的二进制。随功能在 `pa-remote` 增量维护 Go、Kotlin、Swift 共用的协议样例，锁定编码、字节序、可选字段、错误码与升级规则。
 
@@ -198,10 +196,10 @@ flowchart LR
 
 ### 8.2 看结果，避免假通过
 
-- **直连。** 数据路径核对两端 Iroh 选中路径、业务字节增量和应用回执。强制禁用 IP 传输后复验官方 Relay。Iroh 直连与官方中继都应使手机退出 Worker 房间。媒体另查 ICE 候选，relay 候选计为 TURN，缺少证据记未知。
+- **直连。** 数据路径核对两端 Iroh 选中路径、业务字节增量和应用回执。强制禁用 IP 传输后复验官方 Relay。Iroh 直连与官方中继都应使手机退出 Worker 房间。核对语音数据报与独立 MoQ 连接的媒体路径、收发字节及实际解码结果。
 - **交付。** 发送端的成功提示要和对端结果对得上。排队、上传完成、对端已保存、业务已执行分开记录。通话检查实际音频，感知检查主机读回，文件检查真实打开，权限检查撤权后再调用。
 - **失败处理。** 发现问题就修，用同一步骤复测，再顺手检查相邻功能。已知的日常流程失败、越权、错投、重复执行或丢失已确认数据，不能带着问题宣布通过。出现过的缺陷优先复用现有回归检查。
-- **记录。** 每轮用一行写清构建、环境、实际操作、对端结果和未测项。模拟器可以支持早期迭代，不能替代 H6 的平台实测。缺少设备时继续能做的工作，明确保留未验项。日志不记录真实通知正文、文件名、令牌、原始 SDP 或 IP。
+- **记录。** 每轮用一行写清构建、环境、实际操作、对端结果和未测项。模拟器可以支持早期迭代，不能替代 H6 的平台实测。缺少设备时继续能做的工作，明确保留未验项。日志不记录真实通知正文、文件名、令牌、原始媒体 或 IP。
 
 ### 8.3 有针对性地加测
 
@@ -210,6 +208,6 @@ flowchart LR
 ## 9. 设计依据
 
 - 现有契约见 [手机边缘节点](mobile-edge.md)、[远程模块](../../modules/pa-remote/README.md) 和手机仓库 `pa-mobile/docs/{native-channel,edge-sync,protocol}.md`。实施时同步更新原始架构约束和用户文档，区分设计与已测能力。
-- 通用数据参考 [Iroh](https://docs.rs/iroh/1.7.0/iroh/) 的 Endpoint 与 Connection 路径。媒体参考 [W3C WebRTC Stats](https://www.w3.org/TR/webrtc-stats/)。
+- 通用数据参考 [Iroh](https://docs.rs/iroh/1.7.0/iroh/) 的 Endpoint 与 Connection 路径。媒体参考 [iroh-live](https://github.com/n0-computer/iroh-live) 的 MoQ 适配。
 - Android 本机接口参考 [AIDL](https://developer.android.com/develop/background-work/services/aidl)、[Binder 调用身份](https://developer.android.com/reference/android/os/Binder#getCallingUid()) 和 [安全文件分享](https://developer.android.com/training/secure-file-sharing)。后台验收按 [Doze 和 App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby) 单列。
 - iOS 分享交接参考 [Apple App Extension Programming Guide](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/ExtensionScenarios.html)。

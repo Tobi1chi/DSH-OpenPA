@@ -1200,47 +1200,11 @@ async function apply(ctx, config) {
       reason: typeof payload.reason === "string" ? payload.reason : "desktop-revoked"
     }));
   });
-  route("/pa-ui/remote/rtc/offer", "POST", async (req, res) => {
-    if (!req.headers["content-type"]?.startsWith("application/json")) {
-      json(res, 415, { error: "\u9700\u8981 application/json" });
-      return;
-    }
+  route("/pa-ui/remote/hub/probe", "POST", async (req, res) => {
+    if (!req.headers["content-type"]?.startsWith("application/json")) return json(res, 415, { error: "\u9700\u8981 application/json" });
     const svc = remoteService();
-    if (!svc?.rtcOffer) return json(res, 503, { error: "pa-remote WebRTC \u670D\u52A1\u6682\u4E0D\u53EF\u7528" });
-    const payload = await body(req);
-    if (typeof payload.sdp !== "string" || !payload.sdp.trim()) return json(res, 400, { error: "\u7F3A\u5C11 SDP offer" });
-    json(res, 200, await svc.rtcOffer({
-      sessionId: typeof payload.sessionId === "string" ? payload.sessionId : void 0,
-      deviceId: typeof payload.deviceId === "string" ? payload.deviceId : "web-desktop",
-      kind: typeof payload.kind === "string" ? payload.kind : "probe",
-      sdp: payload.sdp,
-      taskId: typeof payload.taskId === "string" ? payload.taskId : void 0,
-      windowId: typeof payload.windowId === "string" ? payload.windowId : void 0,
-      resumeToken: typeof payload.resumeToken === "string" ? payload.resumeToken : void 0
-    }));
-  });
-  route("/pa-ui/remote/rtc/ice", "POST", async (req, res) => {
-    if (!req.headers["content-type"]?.startsWith("application/json")) {
-      json(res, 415, { error: "\u9700\u8981 application/json" });
-      return;
-    }
-    const svc = remoteService();
-    if (!svc?.rtcIce) return json(res, 503, { error: "pa-remote WebRTC \u670D\u52A1\u6682\u4E0D\u53EF\u7528" });
-    const payload = await body(req);
-    if (typeof payload.sessionId !== "string" || typeof payload.candidate !== "string") return json(res, 400, { error: "\u7F3A\u5C11 sessionId \u6216 candidate" });
-    json(res, 200, await svc.rtcIce({
-      sessionId: payload.sessionId,
-      candidate: payload.candidate,
-      sdpMid: typeof payload.sdpMid === "string" ? payload.sdpMid : void 0,
-      sdpMLineIndex: typeof payload.sdpMLineIndex === "number" ? payload.sdpMLineIndex : void 0
-    }));
-  });
-  route("/pa-ui/remote/rtc/session", "DELETE", async (req, res) => {
-    const svc = remoteService();
-    if (!svc?.rtcClose) return json(res, 503, { error: "pa-remote WebRTC \u670D\u52A1\u6682\u4E0D\u53EF\u7528" });
-    const payload = req.headers["content-type"]?.startsWith("application/json") ? await body(req) : {};
-    if (typeof payload.sessionId !== "string" || !payload.sessionId.trim()) return json(res, 400, { error: "\u7F3A\u5C11 sessionId" });
-    json(res, 200, await svc.rtcClose(payload.sessionId.trim()));
+    if (!svc?.probeHub) return json(res, 503, { error: "pa-remote Hub \u6682\u4E0D\u53EF\u7528" });
+    json(res, 200, await svc.probeHub());
   });
   route("/pa-ui/surfacing", "GET", (req, res) => {
     const callId = new URL(req.url ?? "/", "http://x").searchParams.get("call") ?? "";

@@ -442,8 +442,7 @@ async function call(path, init) {
   let body = await response.json().catch(() => null);
   throw new Error(body?.error ?? `请求失败（${response.status}）`);
 }
-var bootstrap = () => call("/pa-ui/bootstrap"), readDay = (date) => call(`/pa-ui/day${date ? `?date=${date}` : ""}`), readAgenda = (from, to) => call(`/pa-ui/agenda?from=${from}&to=${to}`), readCard = (id, signal) => call("/pa-ui/card?" + new URLSearchParams({ id }), { signal }), readCardMail = (card, ref, offset = 0, signal, message) => call("/pa-ui/card-mail?" + new URLSearchParams({ card, ref, offset: String(offset), ...message ? { message } : {} }), { signal }), readCardSource = (card, ref, signal) => call("/pa-ui/card-source?" + new URLSearchParams({ card, ref }), { signal }), readSurfacing = (callId, signal) => call("/pa-ui/surfacing?" + new URLSearchParams({ call: callId }), { signal }), browserStatus = (signal) => call("/pa-ui/browser/status", { signal }), browserControl = (action) => call("/pa-ui/browser/control", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }), updateAvatar = (slot, file) => call(`/pa-ui/avatar?slot=${slot}`, { method: file ? "POST" : "DELETE", body: file }), act = (action) => call("/pa-ui/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) }), readVoice = () => call("/pa-ui/voice"), launchVoice = () => call("/pa-ui/voice/launch", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), updateVoiceHotword = (action, word) => call("/pa-ui/voice/hotwords", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, word }) }), readRemoteStatus = () => call("/pa-ui/remote"), updateRemoteConfig = (patch) => call("/pa-ui/remote/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }), createRemotePair = (lanUrl) => call("/pa-ui/remote/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(lanUrl ? { lanUrl } : {}) }), revokeRemoteDevice = (deviceId) => call("/pa-ui/remote/devices/revoke", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId }) }), revokeRemoteBrowserLease = (opts) => call("/pa-ui/remote/browser/lease", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify(opts) }), remoteRtcOffer = (payload) => call("/pa-ui/remote/rtc/offer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-var remoteRtcClose = (sessionId) => call("/pa-ui/remote/rtc/session", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId }) }), source, listeners = /* @__PURE__ */ new Set();
+var bootstrap = () => call("/pa-ui/bootstrap"), readDay = (date) => call(`/pa-ui/day${date ? `?date=${date}` : ""}`), readAgenda = (from, to) => call(`/pa-ui/agenda?from=${from}&to=${to}`), readCard = (id, signal) => call("/pa-ui/card?" + new URLSearchParams({ id }), { signal }), readCardMail = (card, ref, offset = 0, signal, message) => call("/pa-ui/card-mail?" + new URLSearchParams({ card, ref, offset: String(offset), ...message ? { message } : {} }), { signal }), readCardSource = (card, ref, signal) => call("/pa-ui/card-source?" + new URLSearchParams({ card, ref }), { signal }), readSurfacing = (callId, signal) => call("/pa-ui/surfacing?" + new URLSearchParams({ call: callId }), { signal }), browserStatus = (signal) => call("/pa-ui/browser/status", { signal }), browserControl = (action) => call("/pa-ui/browser/control", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }), updateAvatar = (slot, file) => call(`/pa-ui/avatar?slot=${slot}`, { method: file ? "POST" : "DELETE", body: file }), act = (action) => call("/pa-ui/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) }), readVoice = () => call("/pa-ui/voice"), launchVoice = () => call("/pa-ui/voice/launch", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), updateVoiceHotword = (action, word) => call("/pa-ui/voice/hotwords", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, word }) }), readRemoteStatus = () => call("/pa-ui/remote"), updateRemoteConfig = (patch) => call("/pa-ui/remote/config", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }), createRemotePair = (lanUrl) => call("/pa-ui/remote/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(lanUrl ? { lanUrl } : {}) }), revokeRemoteDevice = (deviceId) => call("/pa-ui/remote/devices/revoke", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId }) }), revokeRemoteBrowserLease = (opts) => call("/pa-ui/remote/browser/lease", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify(opts) }), probeRemoteHub = () => call("/pa-ui/remote/hub/probe", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), source, listeners = /* @__PURE__ */ new Set();
 function watch(listener) {
   if (listeners.add(listener), !source) {
     source = new EventSource("/pa-ui/events");
@@ -3670,36 +3669,15 @@ function RemoteSection() {
     navigator.clipboard?.writeText(text).then(() => {
       setCopied(key), window.setTimeout(() => setCopied(""), 2e3);
     });
-  }, probeWebRTC = async () => {
+  }, probeHub = async () => {
     setProbing(!0), setError(""), setHint("");
-    let pc = new RTCPeerConnection(), sessionId = "";
     try {
-      let dc = pc.createDataChannel("pa-probe"), pongPromise = new Promise((resolve, reject) => {
-        let timeout = window.setTimeout(() => reject(new Error("WebRTC 探针超时（5s）")), 5e3), sentAt = 0;
-        dc.onopen = () => {
-          sentAt = performance.now(), dc.send(`ping:${Date.now()}`);
-        }, dc.onmessage = (event) => {
-          typeof event.data == "string" && event.data.startsWith("pong:") && (window.clearTimeout(timeout), resolve(Math.max(1, Math.round(performance.now() - sentAt))));
-        }, dc.onerror = () => {
-          window.clearTimeout(timeout), reject(new Error("WebRTC DataChannel 握手失败"));
-        };
-      }), offer = await pc.createOffer();
-      await pc.setLocalDescription(offer), await new Promise((resolve) => {
-        if (pc.iceGatheringState === "complete") return resolve();
-        let timer = window.setTimeout(resolve, 1500);
-        pc.onicegatheringstatechange = () => {
-          pc.iceGatheringState === "complete" && (window.clearTimeout(timer), resolve());
-        };
-      });
-      let answer = await remoteRtcOffer({ kind: "probe", sdp: pc.localDescription?.sdp ?? offer.sdp ?? "" });
-      sessionId = answer.sessionId, await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
-      let rtt = await pongPromise;
-      setHint(`WebRTC P2P 连通性自测通过（DTLS + DataChannel · RTT ${rtt} ms）`);
+      let { path, rttMs } = await probeRemoteHub();
+      setHint(`手机已响应 · ${path} · RTT ${rttMs} ms`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
-      pc.close(), sessionId && remoteRtcClose(sessionId).catch(() => {
-      }), setProbing(!1);
+      setProbing(!1);
     }
   }, onlineSet = new Set(snapshot?.onlineDevices ?? []), qrDataUrl = pair ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pair.qrSvg)}` : "";
   return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("section", { className: settings_default.section, "data-pa-settings": "", children: [
@@ -3722,8 +3700,8 @@ function RemoteSection() {
             generateQr();
           }, children: pair ? "刷新二维码" : "添加手机" }),
           snapshot.mounted && snapshot.sidecarReady && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pa-btn", disabled: busy || probing, onClick: () => {
-            probeWebRTC();
-          }, children: probing ? "测试 WebRTC…" : "测 WebRTC" }),
+            probeHub();
+          }, children: probing ? "测试 Iroh…" : "测 Iroh" }),
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "pa-btn", disabled: busy, onClick: () => {
             refresh(!1);
           }, children: "刷新" })
@@ -3750,7 +3728,7 @@ function RemoteSection() {
       snapshot.sidecarReady && /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: settings_default.ownerRow, "data-stacked": "", children: [
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("strong", { children: "主机密码学身份与安全边界" }),
-          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pa-meta", children: "无需 Tailscale · Noise IK 端到端加密 · SDP-over-Noise 防 MITM · 中继零知识盲转运" })
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { className: "pa-meta", children: "Noise IK 配对 · Iroh 直连优先 · 加密中继回退" })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: settings_default.remoteTags, children: [
           /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("span", { className: settings_default.provider, children: [
