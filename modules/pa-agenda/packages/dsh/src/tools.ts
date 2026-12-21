@@ -21,6 +21,13 @@ function required(value: string | undefined, label: string) {
 export function registerTools(ctx: Context, agenda: ReturnType<typeof createAgenda>,
   writers: ReadonlySet<string>, readers: ReadonlySet<string>) {
   const service = agenda.service;
+  function principal(agent: {session:{id:string}}) {
+    const fork = ctx.get?.("paFork" as never) as {
+      isInherited(agent: unknown): boolean;
+      info(agent: unknown): {rootId:string} | undefined;
+    } | undefined;
+    return fork?.isInherited(agent) ? fork.info(agent)?.rootId : agent.session.id;
+  }
   const zone = service.timeZone;
   const clock = (value: string) => displayTime(value, zone);
 
@@ -38,7 +45,7 @@ export function registerTools(ctx: Context, agenda: ReturnType<typeof createAgen
     ctx.tools.register({
       ...tool,
       async execute(args, exec) {
-        const session = exec.agent?.session.id;
+        const session = exec.agent && principal(exec.agent);
         if (!session || !writers.has(session) && !readers.has(session)) return "这个会话没有日程和待办权限。";
         if (!args || typeof args !== "object" || Array.isArray(args)) return tool.execute(args, exec);
         if (!writers.has(session) && (args as Record<string, unknown>).action !== "list") return "这个会话只能查看。";
@@ -52,7 +59,10 @@ export function registerTools(ctx: Context, agenda: ReturnType<typeof createAgen
         }));
         return tool.execute(cleaned, exec);
       },
-    }, { when: ({ agent }) => writers.has(agent.session.id) || readers.has(agent.session.id) });
+    }, { when: ({ agent }) => {
+      const session = principal(agent);
+      return !!session && (writers.has(session) || readers.has(session));
+    } });
   }
 
   function eventLabel(e: AgendaEvent) {

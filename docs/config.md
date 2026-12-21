@@ -43,7 +43,7 @@
 
 未指定主模型时，有 DeepSeek key 则主 PA 默认使用 `deepseek-official/deepseek-flash`，否则使用 `openai/gpt-6.1-terra`；浏览器与编程子助理在有 OpenAI key 时默认使用 `openai/gpt-6.1-terra`，否则使用 flash。启动时按上表变量与 `PA_PI_PROVIDERS` 生成 pi-ai 路由；启用新服务商时，先将其加入启动环境并重启，再执行 `bin/pa login <服务商>`（例如用 `openai-codex` 登录 ChatGPT 订阅）即可在网页自由切换。模型启动默认与网页覆盖可分别灵活调整。
 
-主 PA 选用启动模型时可用 `PA_MAIN_EFFORT` 指定该模型支持的推理档位，例如 `openai-codex/gpt-6.3-astra` 的 `medium`。网页换到其他模型后使用新模型的默认档位。Recall、Watch 和空闲探索先看各自配置，再用后台默认，未设时继承主模型。通话的文字推理和 Dream 仅在明确指定时换模型，语音识别与合成仍由语音插件配置。用 `bin/pa routes` 查看启动配置，网页覆盖优先。
+主 PA 选用启动模型时可用 `PA_MAIN_EFFORT` 指定该模型支持的推理档位，例如 `openai-codex/gpt-6.3-astra` 的 `medium`。网页换到其他模型后使用新模型的默认档位。Recall、Watch 先看各自配置，再用后台默认，未设时继承主模型。心跳、通话的文字推理和 Dream 仅在明确指定时换模型，语音识别与合成仍由语音插件配置。用 `bin/pa routes` 查看启动配置，网页覆盖优先。
 
 推理端点相关变量包括 `PA_DEEPSEEK_BASE`、`PA_OPENAI_BASE`、`PA_OPENAI_EFFORT`、`PA_SEARCH_BASE`。嵌入使用 `PA_EMBED_URL`、`PA_EMBED_MODEL`、`PA_EMBED_INSTRUCT`，重排使用 `PA_RERANK_URL`、`PA_RERANK_MODEL`。凭证留在启动环境或本地服务商登录存储。见[记忆模块](modules/pa-mem.md)和[发行 profile](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/profile/cordis.patch.yml)。
 
@@ -83,7 +83,7 @@
 
 ## 会话分支与命令入口
 
-Main 业务工具默认使用 `legacy`。Recall 和 Dream 需要受限 Fork，快速召回可在主机直接运行。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。网页保存过整个插件配置时，以用户层为准。
+Main 业务工具默认使用 `legacy`。普通 Fork 继承父会话的执行环境。选择模型、缩短历史和限制工具是独立的配置。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。网页保存过整个插件配置时，以用户层为准。
 
 | 环境变量 | 插件字段 | 可选值和作用 |
 | --- | --- | --- |
@@ -93,11 +93,11 @@ Main 业务工具默认使用 `legacy`。Recall 和 Dream 需要受限 Fork，�
 | PA_L2_SELF_TOKENS | pa-memory.selfTokens | 忆灵的自我理解，默认 8192 |
 | PA_AUTO_RECALL | pa-memory.autoRecall | 设为 0 关闭自动回忆 |
 | PA_PARALLEL_RECALL | pa-memory.parallelRecall | 发行版默认 1，快速筛选和异步补查。0 恢复同步等待 Recall |
-| PA_RECALL_HISTORY | Recall 历史 | recent 默认只带近期交流，snapshot 只用快照，full 带当前周期已完成的历史 |
-| PA_HEARTBEAT_MINUTES | pa-agentmsg.heartbeatMinutes | 默认 60。0 关闭自主探索，定时提醒和 Watch 保持可用 |
+| PA_RECALL_HISTORY | Recall 历史 | 并行默认 full，串行默认 recent。可选 snapshot 只用快照 |
+| PA_HEARTBEAT_MINUTES | pa-agentmsg.heartbeatMinutes | 默认 30。0 关闭自主探索，定时提醒和 Watch 保持可用 |
 | PA_FORK_METRICS | 宿主日志 | 1 记录推理路由、工具名、用量及延迟。没有上报的缓存数据留空 |
 
-在 Linux 环境下准备好 `/usr/bin/bwrap` 与用户命名空间，即可为 Recall、Dream 与自主探索完整启用受限沙箱 Shell（同时主会话始终保有宿主 Shell 与常规聊天能力）。建议在独立 `PA_RUN` 中演练审批与权限配置，全新记忆库可用 `bin/pa memory-init` 创建。详见[每日记忆交付记录](design/daily-memory-rollout.md)。
+显式选择受限沙箱 Shell 时，Linux 主机需要 `/usr/bin/bwrap` 和可用的用户命名空间。继承父会话的普通分支沿用父级工作区与工具审批。建议在独立 `PA_RUN` 中演练审批与权限配置，全新记忆库可用 `bin/pa memory-init` 创建。详见[每日记忆交付记录](design/daily-memory-rollout.md)。
 
 模型执行环境里的 `pa --help`、`pa mem --help` 和 `pa mem smartgrep --help` 只展示该次调用已授权的动作。宿主管理命令仍由 `bin/pa` 提供。业务动作接受一个 JSON 参数或 stdin，检索命令接受位置参数和选项。示例均为合成输入。
 
@@ -120,6 +120,8 @@ pa msg read '{}'
 
 Recall、Watch、空闲探索和通话文字分支跨提供商路由时，在 `PA_BACKGROUND_PROVIDERS` 中列出允许的目标提供商（英文逗号分隔）即可启用。例如主 PA 切换为 DeepSeek 后，仍希望后台分支继续使用 Codex，只需设置 `PA_BACKGROUND_PROVIDERS=openai-codex` 并重启，并确认目标提供商已具备启动路由与登录凭据。
 
-`PA_BACKGROUND_WINDOW` 限制 Recall、Watch 和空闲探索的上下文，宿主按字节保守估算，留出输出和工具空间。发行版的 `PA_RECALL_HISTORY=recent` 用快照和至多四条近期交流（用户来信和成功回复），跳过历史工具输出。通用 [Fork 的 `recent`](context.md#分支如何取上下文) 则按轮取历史。未获取到主会话已送达的对话时，仅提供快照和本次任务。语音和串行检索遵循同一限制。Watch 和空闲探索默认使用 `snapshot`。
+`PA_BACKGROUND_WINDOW` 限制跨模型 Fork 的上下文，宿主按 DSH 的 token 估算计入消息、工具及输出预留。具体用量以模型服务返回值为准。显式设置 `PA_RECALL_HISTORY=recent` 时，Recall 用快照和至多四条近期交流（用户来信和成功回复），跳过历史工具输出。通用 [Fork 的 `recent`](context.md#分支如何取上下文) 则按轮取历史。未获取到主会话已送达的对话时，仅提供快照和本次任务。并行 Recall、Watch 和心跳默认以 `full` 继承本周期已提交的上下文。Watch 可按订阅选择 `recent` 或 `snapshot`。
 
 PA_LOG_LEVEL=debug 开启本地结构化轨迹。PA_TRACE_SESSION 可指定会话，PA_TRACE_MINUTES 默认 15。PA_TRACE_CONTENT 与 PA_TRACE_REASONING 默认 off。显式设置 PA_TRACE_REASONING=provider 会保存适配器返回的推理文本或摘要，每次请求最多 262144 个 UTF-16 码元。按块合并后过滤常见凭据与链接。同 UID 进程仍可读取文件，脱敏后的文本仍可能包含私人信息。轨迹保留 72 小时，容量上限 256 MiB。bin/pa trace list 隐藏正文，bin/pa trace show ID 和 export ID 包含对应文本。请求正文和工具内容保持关闭。
+
+用 `bin/pa trace prefix [ID]` [排查缓存未命中](context.md#排查缓存未命中)。Codex 请求的最新比较基线分 Main、前台分支、后台分支三份，按 72 小时过期，保存在 `run/data/developer-traces/prefix/`。仅写入带本机密钥的 HMAC 指纹、类型及关联元数据。请将 `run/data/.pa-prefix-key` 留在本机，分享排查结果时只使用 `trace prefix` 输出。

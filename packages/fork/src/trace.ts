@@ -10,6 +10,7 @@ import {
 	unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { prefixTracker } from "./prefix.ts";
 
 export const timeline = channel("pa.trace");
 type Fields = Record<string, unknown>;
@@ -36,6 +37,10 @@ const keys = new Set(
 		" ",
 	),
 );
+for (const key of "reference referenceSpanId previousAgeMs previousItems commonItems firstChangedItem firstChangedField previousKind currentKind firstChangedTool parametersChanged routeChanged headersChanged restored transport reused sentItems delta routeMatches".split(
+	" ",
+))
+	keys.add(key);
 const safe = (v: unknown) =>
 	typeof v === "number" ||
 	typeof v === "boolean" ||
@@ -57,6 +62,7 @@ export function record(data: string) {
 			) *
 				60000
 		: Infinity;
+	const prefix = prefixTracker(dir, write, until);
 	function write(value: unknown) {
 		try {
 			if (
@@ -72,6 +78,7 @@ export function record(data: string) {
 						keys.has(k) && (Array.isArray(v) ? v.every(safe) : safe(v)),
 				),
 			);
+			prefix.event(fields);
 			const root = String(
 				fields.sessionId ??
 					fields.runId ??
@@ -142,28 +149,55 @@ export function record(data: string) {
 	const timer = setInterval(() => {
 		try {
 			rotate(dir);
+			prefix.prune();
 		} catch {
 			dropped++;
 		}
 	}, 60000).unref();
 	return () => {
 		clearInterval(timer);
+		prefix.dispose();
 		timeline.unsubscribe(write);
 	};
 }
 export function inspectTrace(data: string, [op, id]: string[]) {
-	if (!["list", "show", "export"].includes(op) || (op !== "list" && !id))
-		throw Error("pa trace list | show ID | export ID");
+	if (
+		!["list", "show", "export", "prefix"].includes(op) ||
+		(!id && (op === "show" || op === "export"))
+	)
+		throw Error("pa trace list | show ID | export ID | prefix [ID]");
 	const dir = join(data, "developer-traces");
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
 	rotate(dir);
+	const prefixes = new Map<unknown, Fields>();
 	for (const file of files(dir).reverse())
 		for (const line of readFileSync(join(dir, file), "utf8").split("\n")) {
 			if (!line) continue;
+			if (
+				op === "prefix" &&
+				!line.includes('"action":"provider.prefix"') &&
+				!line.includes('"action":"usage"')
+			)
+				continue;
 			let row: Fields;
 			try {
 				row = JSON.parse(line);
 			} catch {
+				continue;
+			}
+			if (op === "prefix") {
+				// Only the last transport attempt owns the request's usage.
+				if (
+					row.action === "provider.prefix" &&
+					(!id || Object.values(row).includes(id))
+				)
+					prefixes.set(row.parentSpanId, row);
+				const prefix = prefixes.get(row.parentSpanId);
+				if (prefix && row.action === "usage") {
+					prefix.inputTokens = row.inputTokens;
+					prefix.cacheReadTokens = row.cacheReadTokens ?? 0;
+					prefix.outputTokens = row.outputTokens;
+				}
 				continue;
 			}
 			if (op === "list") delete row.providerText;
@@ -175,4 +209,5 @@ export function inspectTrace(data: string, [op, id]: string[]) {
 			)
 				console.log(JSON.stringify(row));
 		}
+	for (const row of prefixes.values()) console.log(JSON.stringify(row));
 }

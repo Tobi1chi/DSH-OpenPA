@@ -39,6 +39,8 @@ flowchart TD
 4. 按发现和阈值返回清洗后的原文、打标、遮盖或隔离后的内容。隔离时模型只看到发现摘要，原文只写入隔离目录。调用方应只把 `result.content` 交给模型。
 5. 网址来源追踪记下用户消息和搜索结果里出现过的链接。standard 对参数较长的陌生网址、strict 对所有陌生网址，经 DSH 审批后才读取；strict 还在会话读过外部内容后，对疑似联网的 bash 命令发起审批。地址最终能否连接仍由所选 web provider 和宿主环境决定。
 
+创建 Fork 时，父会话已接触外部材料的标记会随分支继承，选择较短历史也不会清除该标记。只有父会话已知、且出现在继承记录中的网址才随历史带入。分支任务中的网址不自动算作用户提供的网址。
+
 ## 对外接口
 
 - `ctx.paPolicy.inspect(content: string, meta: IngestMeta): Promise<IngestResult>`。结果含 `content`、`verdict`、`score`、`findings`、`sha256` 与 `untrustedReturned`。

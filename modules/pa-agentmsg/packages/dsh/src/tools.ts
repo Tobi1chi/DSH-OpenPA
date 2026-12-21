@@ -11,7 +11,7 @@ const choices = (entries: ReadonlyMap<string, { hint?: string }>) =>
   [...entries].map(([name, entry]) => entry.hint ? `${name}（${entry.hint}）` : name).join("、");
 
 export function registerTools(ctx: Context, core: Core, identify: (agent: Agent) => string | undefined, timeZone: string,
-  format = messageFormat({}), main = "main") {
+  format = messageFormat({}), main = "main", inherited: (agent: Agent) => boolean = () => false) {
   const display = localTimeFormatter(timeZone);
   const object = (description: string) => ({ type: "object", additionalProperties: true, description } as const);
   const device = { node: string("节点 ID。只有一个手机时可省略") };
@@ -30,22 +30,25 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       JSON.stringify(reply).replaceAll("<","\\u003c") + "\n</external-content>";
   }
   function register<const P extends ParameterSchemaSpec>(
-    name: string, description: string, parameters: P, call: (agent: string, args: InferArgs<P>) => string | Promise<string>,
+    name: string, description: string, parameters: P, call: (agent: string, args: InferArgs<P>, detached: boolean) => string | Promise<string>,
   ) {
     return ctx.tools.register(defineTool({
       name, description, parameters,
       output: { schema: { type: "string" }, render: (_args, text) => [{ type: "text", text }] },
       async execute(args, exec) {
-        const agent = exec.agent && identify(exec.agent);
+        const detached = !!exec.agent && inherited(exec.agent);
+        // Voice still addresses Main through its own registered call identity.
+        const sender = exec.agent && identify(exec.agent);
+        const agent = detached && !(name === "send" && sender) ? main : sender;
         if (!agent) return "这个会话没有加入 PA。";
         const cleaned = Object.fromEntries(Object.entries(args).filter(([key, value]) =>
           name === "watch" && ["source", "condition", "filter", "expires"].includes(key) ||
           parameters[key]?.required || !(typeof value === "string" && !value.trim() || Array.isArray(value) && !value.length),
         )) as InferArgs<P>;
-        try { return call(agent, cleaned); }
+        try { return call(agent, cleaned, detached); }
         catch (error) { if (error instanceof AgentmsgError) return error.message; throw error; }
       },
-    }), { when: ({ agent }) => identify(agent) !== undefined });
+    }), { when: ({ agent }) => inherited(agent) || identify(agent) !== undefined });
   }
   return [
     register("send", "在话题里发消息。答复可以带上原消息编号。", {
@@ -55,16 +58,16 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       status: string(`答复状态，可留空。已设置：${choices(format.statuses)}`),
       deadline: string("截止时间，例如 +30m"), urgent: boolean("要不要马上叫醒对方"), options: strings("给对方的选项"),
       ...Object.fromEntries([...format.fields].map(([key, hint]) => [key, string(hint)])),
-    }, (agent, args) => {
-      const sent = core.send(agent, args);
+    }, (agent, args, detached) => {
+      const sent = core.send(agent, args, detached);
       return sent.note ?? (sent.duplicate ? `${sent.id} 已经发过了。` : `已发 ${sent.id}（${sent.topic}）。`);
     }),
     register("raise", "卡住时说明原因和需要什么，交给上一位处理。", {
       kind: string("情况类型，自由填写"), reason: required("卡在哪里"), need: string("需要什么"),
       done: string("已经做了什么"), refs: strings("相关资料编号"),
       request: string("对应的消息编号，例如 m-5"),
-    }, (agent, args) => {
-      const raised = core.raise(agent, args);
+    }, (agent, args, detached) => {
+      const raised = core.raise(agent, args, detached);
       return raised.note ?? `已 raise ${raised.id}。`;
     }),
     register("open_topic", "创建或加入现状卡。打扰规则填 key=attention-rules 和 known，用户承诺填 commitment、refs 和 cause。", {
@@ -73,8 +76,8 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       waiting: string("在等什么"), deadline: string("截止时间，例如 +2h"), force: boolean("另开一个话题"),
       refs:strings("承诺的来源引用"),commitment: boolean("是否为用户自己的承诺、截止或约定，由主 PA 负责"),
       cause: string("触发这次处理的收件箱消息编号"),
-    }, (agent, args) => {
-      const opened = core.openTopic(agent, args);
+    }, (agent, args, detached) => {
+      const opened = core.openTopic(agent, args, detached);
       if (args.commitment && opened.existing && args.known && opened.card.known !== args.known)
         return `已存在 ${opened.topic}（现状卡 v${opened.card.version}）。本次条件未写入。先核对，同一事项用 update_card，不同事项用具体新目标和 force=true 另开。`;
       const hint = opened.unnotified ? "还没通知任何人；要对方动手就用 send 发 request。" : "";
@@ -103,14 +106,14 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       refs:strings("承诺的来源引用"),commitment: boolean("主 PA 接手用户自己的承诺、截止或约定时标上"),
       close: boolean("结案"),
       cause: string("触发这次处理的收件箱消息编号"),
-    }, (agent, args) => {
+    }, (agent, args, detached) => {
       const c = core.updateCard(agent, {
         ...args,
         known: args.known?.trim() === "无" ? "" : args.known,
         next: args.next?.trim() === "无" ? "" : args.next,
         waiting: args.waiting?.trim() === "无" ? "" : args.waiting,
         deadline: args.deadline?.trim() === "无" ? null : args.deadline,
-      });
+      }, detached);
       return `${c.id} ${c.closed ? "已结束" : "已更新"}（现状卡 v${c.version}）。`;
     }),
     register("node", "列出已同步的手机。用 capabilities 查能力，用 result 和 commandId 查回执。pending 仅已排队，不重复下发。", {
@@ -137,7 +140,7 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
       note: string("提醒时说什么"), cancel: string("要取消的提醒编号"),
       cause: string("触发这次处理的收件箱消息编号"),
       commitmentId: string("需结合已登记的用户承诺判断时，填同一 cause 下的承诺卡 T-N，使用 target=fork。每项委托分别绑定。"),
-    }, (agent, args) => {
+    }, (agent, args, detached) => {
       if (args.node || args.action || args.automation || args.id || args.permissions || args.args || args.enabled !== undefined) {
         if (args.source || args.topic || args.commitmentId || args.event || args.at || args.cancel || args.expires || args.filter || args.once !== undefined)
           return "请分开管理主机订阅和手机自动化。手机规则的 once、expires 放在 automation 内。";
@@ -153,7 +156,7 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
             return `未订阅。${id} 的 event 可选 ${caps.events.join("、")}。来源的事件名不同时分开订阅。`;
         }
       }
-      const w = core.watch(agent, args);
+      const w = core.watch(agent, args, detached);
       if (w.watches) return w.watches.map(r => r.source||r.target||r.every||r.paused!==undefined ? JSON.stringify(r) : `${r.id} ${[r.event, r.topic, r.at, r.note].filter(Boolean).join(" ")}`).join("\n") || "没有订阅或提醒。";
       if (args.cancel) return w.cancelled ? `已取消 ${w.id}。` : "找不到这条提醒。";
       return `已记下 ${w.id}。`;

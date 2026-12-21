@@ -1,6 +1,6 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { ToolCallId } from "@deepseek-ai/dsh-llm";
-import { SessionSeq, type SessionEvent } from "@deepseek-ai/dsh-session";
+import { deriveEventMessage, foldSurface, SessionSeq, type SessionEvent } from "@deepseek-ai/dsh-session";
 
 export type History = "full" | "recent" | "snapshot";
 type Entry = { keys: number[]; clean: SessionEvent[] };
@@ -14,13 +14,32 @@ function identity(value: object) {
 }
 const mirrors = new WeakMap<Agent, Map<string, Entry>>();
 
-export function project(agent: Agent, from: number, history: History, n: number, pool?: string,
-  replay?: { provider: string; model: string }) {
-  if (history === "snapshot") return [];
+// A committed context can extend past the last turn. Use the same immutable
+// event cut for the branch seed and for advancing the parent's cycle.
+export function committed(agent: Agent) {
   const events = agent.session.snapshotEvents();
-  const end = events.findLastIndex((e) => e.type === "turn/end") + 1;
-  const complete = events.slice(0, end);
-  const nodes = agent.session.surface.nodes;
+  let boundary = events.findLastIndex((e) => e.type === "turn/end") + 1;
+  for (let i = boundary; i < events.length; i++) {
+    const e = events[i];
+    if (e.type === "turn/start") break;
+    if (e.type === "user/message" && (e.data.source.kind === "pa-fork-result" ||
+      String(e.data.source.kind) === "compact-checkpoint")) boundary = i + 1;
+  }
+  return { events, cut: Object.freeze({ boundary, endTime: events[boundary - 1]?.time ?? 0 }) };
+}
+
+export function project(agent: Agent, from: number, history: History, n: number, pool?: string,
+  replay?: { provider: string; model: string }, snapshot = committed(agent)) {
+  if (history === "snapshot") return [];
+  const { events, cut } = snapshot;
+  const complete = events.slice(0, cut.boundary);
+  // A running turn can already have replaced Main's system prompt or
+  // projected attachments. Freeze both the log and the surface at the cut.
+  const projections = agent.ctx.sessions.messageProjections;
+  const changed = events.slice(cut.boundary).some(e => (e.surfaceOp && e.surfaceOp !== "append") ||
+    projections.some(p => p.type === e.type));
+  const prior = changed ? foldSurface(complete, projections) : undefined;
+  const nodes = prior?.nodes ?? agent.session.surface.nodes;
   const visible = new Map(nodes.map((seq, i) => [seq, i]));
   const turns = complete.filter((e) => e.type === "turn/start" && e.seq >= from);
   const start = history === "recent" ? (turns.at(-Math.max(1, n))?.seq ?? from) : from;
@@ -30,8 +49,8 @@ export function project(agent: Agent, from: number, history: History, n: number,
   const headSeq = nodes[0];
   const head = complete.findLast((e) => e.type === "system/message" && visible.has(e.seq) &&
     (e.seq < start || e.seq === headSeq) && e.data.message.content.length);
-  // A checkpoint can be committed during an open turn. Its log sequence is
-  // newer than the retained tail, but its surface position precedes that tail.
+  // A checkpoint's log sequence is newer than the retained tail, but its
+  // surface position precedes that tail.
   const checkpoints = new Map<SessionSeq, number>();
   for (const [seq, rank] of visible) {
     const e = events[seq];
@@ -65,7 +84,10 @@ export function project(agent: Agent, from: number, history: History, n: number,
         (e.type !== "system/message" || (e !== head && e.seq !== headSeq && e.data.message.content.length > 0)),
     );
   const first = source.findIndex((e) => e.type === "step/start");
-  if (first >= 0 && head) source.splice(first + 1, 0, head);
+  if (source[0]?.type === "user/message" && source[0].data.source.kind === "pa-fork-result") {
+    const initial = head ?? complete[headSeq];
+    if (initial?.type === "system/message") source.unshift(initial);
+  } else if (first >= 0 && head) source.splice(first + 1, 0, head);
   let cursor = 0;
   for (const [seq, rank] of checkpoints) {
     while (cursor < source.length && (visible.get(source[cursor].seq) ?? -1) < rank) cursor++;
@@ -75,8 +97,9 @@ export function project(agent: Agent, from: number, history: History, n: number,
   const old = pool ? cache.get(pool) : undefined;
   // Only an exactly matching committed prefix may be extended. A changed
   // surface (including attachment projections) invalidates that prefix.
-  const derived = source.map((e) => (e.surfaceOp ? agent.session.deriveEventMessage(e) : null));
-  // A Dream on the parent's route can replay the visible messages verbatim.
+  const derived = source.map((e) => !e.surfaceOp ? null : prior
+    ? deriveEventMessage(e, prior.projectedMessages) : agent.session.deriveEventMessage(e));
+  // A full Fork on the parent's route can replay the visible messages verbatim.
   // Keep the cycle cut, not the raw event log, stream frames or hidden messages.
   // A mixed-model cycle takes the normal sanitized projection as a unit.
   if (replay && derived.every((m, i) => (!source[i].surfaceOp || m) &&
@@ -108,7 +131,7 @@ export function project(agent: Agent, from: number, history: History, n: number,
       e.type === "system/message" ||
       e.type === "tool/result"
     ) {
-      const m = derived[index];
+      const m = derived[index] ?? (e.type === "system/message" && !e.data.message.content.length ? e.data.message : null);
       if (!m) continue;
       const content = [];
       for (const b of m.content) {

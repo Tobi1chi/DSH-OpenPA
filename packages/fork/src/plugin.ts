@@ -4,16 +4,28 @@ import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
 import { SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { renderPrompt } from "@deepseek-ai/dsh-system-prompt";
 import type {} from "@deepseek-ai/dsh-tools";
+import type {} from "@deepseek-ai/dsh-working-directory";
+import { bindScopeParent } from "@deepseek-ai/dsh-scope";
 import { createHash, randomUUID } from "node:crypto";
 import { clampOpenAIPromptCacheKey } from "@earendil-works/pi-ai/api/openai-prompt-cache";
 
+import { resultWriter } from "./append.ts";
 import { record, timeline } from "./trace.ts";
-import { project, type History } from "./project.ts";
+import { committed, project, type History } from "./project.ts";
 export const name = "pa-fork";
 export const inject = ["agents", "tools", "systemPrompt", "llm"];
+type Role = "fork" | "voice" | "recall" | "dream" | "watch" | "heartbeat";
+type Execution = "inherit" | "sandbox" | "restricted";
+// Restricted execution never imports command transports, even when named
+// in allowTools. Sandbox gets its own isolated shell from the CLI plugin.
+const commandTools = new Set(["bash", "shell", "pwsh", "powershell", "cmd", "sh", "zsh", "exec_command", "shell_command"]);
 interface Options {
   parent: Agent;
-  role: "voice" | "recall" | "dream" | "watch" | "heartbeat";
+  role?: Role;
+  execution?: Execution;
+  allowTools?: readonly string[];
+  maxSteps?: number;
+  routeOverride?: string;
   history?: History;
   runId?: string;
   recent?: number;
@@ -28,24 +40,37 @@ interface Task {
   signal?: AbortSignal;
   onDelta?(text: string): void;
 }
+declare module "@deepseek-ai/dsh-llm" {
+  interface MessageSourceMap {
+    "pa-fork-task": { kind: "pa-fork-task" };
+    "pa-fork-result": { kind: "pa-fork-result"; role: Role; runId: string };
+  }
+}
 type Identity = {
   id: string;
   rootId: string;
   parentId: SessionId;
-  role: Options["role"];
+  role: Role;
+  execution: Execution;
+  allowTools?: readonly string[];
+  maxSteps?: number;
   history: History;
-  sameModelDream: boolean;
+  sameModel: boolean;
+  cut: ReturnType<typeof committed>["cut"];
   track: "foreground" | "background";
   windowSize: number;
 };
-const isBackground = (role: Options["role"]) => role === "recall" || role === "watch" || role === "heartbeat";
+
 declare module "@deepseek-ai/cordis" {
   interface Context {
     paFork: ReturnType<typeof service>;
   }
 }
 export function service(ctx: Context) {
-  const owners = new WeakMap<Agent, { info: Identity; signal: AbortSignal }>();
+  const owners = new WeakMap<Agent, { info: Identity; signal: AbortSignal; inherited: unknown }>();
+  // Shell publishes a new immutable layout for each committed context. Pin
+  // that value alongside the event cut before model resolution can yield.
+  const contexts = new WeakMap<Agent, unknown>();
   // Pi-AI 1.7 indexes sockets by the full ID, but sends only the first 64
   // characters as both prompt_cache_key and session-id on Codex Responses.
   // Keep this encoding at dispatch only. Never rename a DSH session.
@@ -71,47 +96,46 @@ export function service(ctx: Context) {
     shutdown.abort();
     await Promise.allSettled(pending);
   });
-  function route({ parent, role, model }: Options) {
-    const base = parent.model.current() ?? parent.options;
-    if (model) {
-      if (
-        isBackground(role) &&
-        model.provider &&
-        model.provider !== base.provider &&
-        !process.env.PA_BACKGROUND_PROVIDERS?.split(",").includes(model.provider)
-      )
-        throw Error("Background provider not authorized");
-      return model;
+  function route({ parent, model, routeOverride }: Options) {
+    const current = parent.model.current() ?? parent.options;
+    const base = { ...current, maxTokens: parent.options.maxTokens };
+    let selection = model;
+    if (routeOverride) {
+      const [, provider, id] = /^([^/\s]+)\/(\S+)$/.exec(routeOverride) ?? [];
+      if (!id) throw Error("Invalid background provider/model");
+      selection = { ...model, provider, model: id };
     }
-    if (role === "dream") return base;
-    const settings = ctx.get("paAgentmsg" as never) as
-      | { backgroundRoute?(role: string): string | undefined }
-      | undefined;
-    const key = role === "voice"
-      ? process.env.PA_VOICE_FORK_MODEL
-      : settings?.backgroundRoute?.(role) ||
-        process.env["PA_" + role.toUpperCase() + "_MODEL"] ||
-        process.env.PA_BACKGROUND_MODEL;
-    if (!key) return base;
-    const [, provider, id] = /^([^/\s]+)\/(\S+)$/.exec(key) ?? [];
-    if (!id) throw Error("Invalid background provider/model");
-    if (provider !== base.provider && !process.env.PA_BACKGROUND_PROVIDERS?.split(",").includes(provider))
+    if (!selection) return base;
+    const result = { ...base, ...selection };
+    if (result.provider !== base.provider && !process.env.PA_BACKGROUND_PROVIDERS?.split(",").includes(result.provider ?? ""))
       throw Error("Background provider not authorized");
-    return role === "voice" ? { provider, model: id } : { provider, model: id, maxTokens: 2048 };
+    if (result.provider !== base.provider || result.model !== base.model) result.reasoningEffort = selection.reasoningEffort;
+    return result;
   }
   async function create(options: Options) {
     const {
       parent,
-      role,
+      role = "fork",
       signal,
       setup,
       recent = 4,
-      history = role === "watch" || role === "heartbeat" || role === "recall" ? "snapshot" : "full",
+      history = "full",
     } = options;
     const model = route(options);
     if (ctx.agents.get(parent.session.id) !== parent) throw new Error("父会话已释放");
     const owner = owners.get(parent);
-    if (owner && !(owner.info.role === "voice" && role === "recall")) throw new Error("禁止递归分支");
+    // Freeze the parent's working directory and budget with the history cut.
+    const cwd = ctx.get("workingDirectory")?.get(parent.session) ?? parent.session.header.cwd ?? process.cwd();
+    const outer = owner?.info;
+    const execution = outer?.execution === "restricted" ? "restricted" :
+      options.execution === "restricted" ? "restricted" :
+      outer?.execution === "sandbox" || options.execution === "sandbox" ? "sandbox" : "inherit";
+    const requested = options.allowTools ?? (execution === "inherit" || outer?.execution === execution ? outer?.allowTools : []);
+    const allowTools = requested && Object.freeze(requested.filter(name =>
+      (execution === "inherit" || !commandTools.has(name)) &&
+      (!outer?.allowTools || outer.allowTools.includes(name)) && ctx.tools.get(name, parent)));
+    const maxSteps = outer?.maxSteps === undefined ? options.maxSteps :
+      Math.min(outer.maxSteps, options.maxSteps ?? outer.maxSteps);
     const stop = new AbortController();
     const lifetime = AbortSignal.any([
       shutdown.signal,
@@ -130,9 +154,10 @@ export function service(ctx: Context) {
     const inherit = cycles?.inherit(parent);
     const cycle = cycles?.prepare(parent);
     const from = cycle?.boundary ?? 0;
-    const background = isBackground(role);
+    const current = parent.model.current() ?? parent.options;
+    const background = model.provider !== current.provider || model.model !== current.model;
     const pool =
-      background && options.mirror !== false && parent.session.id === "pa-main"
+      options.mirror !== false
         ? JSON.stringify([
             cycle?.batch,
             from,
@@ -142,22 +167,25 @@ export function service(ctx: Context) {
             ctx.tools.get("memory_deep_search", parent) !== undefined,
           ])
         : undefined;
-    const current = parent.model.current() ?? parent.options;
-    const replay = role === "dream" && history === "full" && model.provider && model.model &&
+    const replay = history === "full" && model.provider && model.model &&
       model.provider === current.provider && model.model === current.model
       ? { provider: model.provider, model: model.model } : undefined;
-    const seed = project(parent, from, history, recent, pool, replay);
+    const inherited = history === "full" ? contexts.get(parent) : undefined;
+    const snapshot = committed(parent);
+    const seed = project(parent, from, history, recent, pool, replay, snapshot);
+    const { cut } = snapshot;
+    const track: Identity["track"] = replay ? owner?.info.track ?? "foreground" : "background";
     const capacity =
       background && model.provider && model.model
         ? (await ctx.llm.resolveModelInfo(model.provider, model.model, lifetime)).context?.contextWindow
         : undefined;
-    const configured =
-      options.window ?? (background ? Number(process.env.PA_BACKGROUND_WINDOW) || capacity || 0 : 0);
-    const windowSize = capacity ? Math.min(capacity, configured) : configured;
+    const configured = options.window ?? (background ? Number(process.env.PA_BACKGROUND_WINDOW) : 0);
+    const limits = [configured, outer?.windowSize ?? 0, capacity ?? 0].filter(n => n > 0);
+    const windowSize = limits.length ? Math.min(...limits) : 0;
     // The CLI checks the rendered request against windowSize before inference.
     // Never shift the seed's head or silently downgrade full history to recent.
     const system = seed.findLast((e) => e.type === "system/message");
-    const prompt = system
+    const prompt = system?.data.message.content.length
       ? system.data.message.content.map((b) => (b.type === "text" ? b.text : "")).join("")
       : renderPrompt(await ctx.systemPrompt.assemble({ scope: parent, signal: lifetime }));
     const id = SessionId("pa-" + role + "-" + randomUUID());
@@ -166,10 +194,13 @@ export function service(ctx: Context) {
       parentId: parent.session.id,
       rootId: owner?.info.rootId ?? parent.session.id,
       role,
+      execution,
+      allowTools,
+      maxSteps,
       history,
-      sameModelDream: !!replay,
-      track: !background && model.provider === current.provider && model.model === current.model
-        ? "foreground" as const : "background" as const,
+      sameModel: !!replay,
+      cut,
+      track,
       windowSize,
     });
     timeline.publish({
@@ -179,6 +210,7 @@ export function service(ctx: Context) {
       links: [parent.session.id],
       history,
       from,
+      boundary: cut.boundary,
       count: seed.length,
       provider: model.provider,
       model: model.model,
@@ -188,10 +220,17 @@ export function service(ctx: Context) {
       signal: lifetime,
       seed,
       inheritedEventCount: SessionLogOffset(seed.length),
-      meta: { parentSession: parent.session.id, isSeeded: true, cwd: parent.session.header.cwd },
+      meta: { parentSession: parent.session.id, isSeeded: true, cwd },
       agentOptions: model,
       async setup(scope, agent) {
-        owners.set(agent, { info, signal: lifetime });
+        // DSH inherits registrations and monotonic guards through the scope
+        // chain. Calls still execute with the child's own Agent and tool set.
+        bindScopeParent(agent, parent);
+        if (allowTools) scope.tools.restrict({ allow: [...allowTools] });
+        if (execution !== "inherit") scope.tools.guard(e =>
+          commandTools.has(e.name) && !(execution === "sandbox" && e.name === "shell")
+            ? "分支没有宿主命令执行权限" : undefined);
+        owners.set(agent, { info, signal: lifetime, inherited });
         inherit?.(agent);
         scope.effect(() => () => {
           owners.delete(agent);
@@ -203,9 +242,8 @@ export function service(ctx: Context) {
           interpolate: false,
           text: prompt,
         });
-        if (role === "watch" || role === "heartbeat")
-          scope.on("agent/pre-step", async ({ step }, next) => (step > 3 ? { kind: "reject" } : next()));
-        if (role === "recall" || role === "watch" || role === "heartbeat" || !setup) scope.tools.restrict({ allow: [] });
+        if (maxSteps !== undefined)
+          scope.on("agent/pre-step", async ({ step }, next) => step > maxSteps ? { kind: "reject" } : next());
         return setup?.(scope, agent);
       },
     });
@@ -229,6 +267,7 @@ export function service(ctx: Context) {
     );
     active.add(dispose);
     lifetime.addEventListener("abort", cancel, { once: true });
+    if (ctx.agents.get(parent.session.id) !== parent) stop.abort();
     if (lifetime.aborted) {
       await dispose();
       lifetime.throwIfAborted();
@@ -248,7 +287,7 @@ export function service(ctx: Context) {
       try {
         agent.steer(
           typeof task === "string"
-            ? createUserMessage({ source: { kind: "user" }, content: [{ type: "text", text: task }] })
+            ? createUserMessage({ source: { kind: "pa-fork-task" }, content: [{ type: "text", text: task }] })
             : task,
         );
         await agent.whenIdle();
@@ -272,17 +311,24 @@ export function service(ctx: Context) {
         busy = false;
       }
     }
-    return { agent, run, dispose, signal: lifetime };
+    return { agent, run, dispose, signal: lifetime, cut };
   }
   return {
     create,
+    setContext(agent: Agent, value: unknown) { contexts.set(agent, value); },
+    context: (agent: Agent) => contexts.get(agent),
+    inheritedContext: (agent: Agent) => owners.get(agent)?.inherited,
+    appendResult: resultWriter(ctx, shutdown.signal, agent => owners.get(agent)?.signal),
     route,
     cacheRouting,
     info: (agent: Agent) => owners.get(agent)?.info,
+    isInherited(agent: Agent) {
+      const info = owners.get(agent)?.info;
+      return info?.execution === "inherit" && info.rootId === "pa-main";
+    },
     canRecall(agent: Agent) {
       const info = owners.get(agent)?.info;
-      const root = info && ctx.agents.get(SessionId(info.rootId));
-      return !!root && !!ctx.tools.get("memory_deep_search", root);
+      return !!info && !!ctx.tools.get("memory_deep_search", agent);
     },
     async run(input: Options & Task) {
       const branch = await create(input);

@@ -117,7 +117,7 @@ prompt: |
 
 ## 心跳与感知订阅
 
-发行版 `pa-main` 的自主探索默认每 60 分钟到期。宿主等主会话空闲 30 秒，再派生短时 Fork。由主 PA 在 Shell 中用 `pa heartbeat status`、`pause`、`resume` 或 `next --after 2h` 管理。配置 `PA_HEARTBEAT_MINUTES=0` 关闭探索，定时提醒和 Watch 照常运行。探索可以静默结束、延续私有话题、留日记或请主 PA 考虑一条建议。详情见[配置说明](../../docs/modules/pa-agentmsg.md#配置)。
+发行版 `pa-main` 的自主探索默认每 30 分钟到期。宿主等主会话空闲 30 秒，再用 full Fork 继承主会话历史，按需查询感知来源。此后用户消息与分支并行。由主 PA 在 Shell 中用 `pa heartbeat status`、`pause`、`resume` 或 `next --after 2h` 管理。配置 `PA_HEARTBEAT_MINUTES=0` 关闭探索，定时提醒和 Watch 照常运行。每次心跳都将结果静默追加到主会话末尾，没有进展也会留下简短提示。分支还可以独立更新私有话题和日记。详情见[配置说明](../../docs/modules/pa-agentmsg.md#配置)。
 
 如果希望在某个变化发生时提前醒来，先用 `source_list` 确认来源和可订阅的事件。例如等待编辑器在两小时内首次退出。
 

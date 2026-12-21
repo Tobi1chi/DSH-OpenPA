@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import Schema from "@deepseek-ai/schemastery";
 import { defineTool } from "@deepseek-ai/dsh-tools";
-import type {} from "@deepseek-ai/dsh-agent";
+import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { WebFetchResult, WebSearchResult } from "@deepseek-ai/dsh-web";
 import {
   checkUrl, createIngestGate, parseHttpUrl, provenanceKey, sources,
@@ -119,19 +119,45 @@ export function apply(ctx: Context, config: Config = {}): void {
   installDeleteApproval(ctx, needsApproval);
 
   const tracksProvenance = policy.urlProvenance !== "off" && policy.sources.includes("web");
+  function rememberUrls(sessionId: string, text: string, known?: Set<string>) {
+    for (const [candidate] of text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)) {
+      const url = parseHttpUrl(candidate.replace(/[.,;!，。；！]+$/, ""));
+      if (!url) continue;
+      const key = provenanceKey(url);
+      if (!known || known.has(key)) sessionState(sessionId).knownUrls.add(key);
+    }
+  }
+  const forkInfo = (agent: Agent) =>
+    (ctx.get("paFork" as never) as { info(a: Agent): { parentId: string } | undefined } | undefined)?.info(agent);
+  ctx.on("agent/created", async ({agent}) => {
+    const branch = forkInfo(agent);
+    if (!branch) return;
+    const original = sessions.get(branch.parentId);
+    if (!original) return;
+    const session = agent.session;
+    // Taint follows descendants even through a shortened history. A URL
+    // must both have a parent provenance and occur in the inherited seed.
+    if (original.tainted) sessionState(session.id).tainted = true;
+    if (!tracksProvenance || !original.knownUrls.size) return;
+    for (const event of session.snapshotEvents().slice(0, session.inheritedEventCount)) {
+      if (event.type !== "user/message" && event.type !== "tool/result") continue;
+      const message = session.deriveEventMessage(event);
+      for (const part of message?.content ?? []) {
+        if (part.type === "text") rememberUrls(session.id, part.text, original.knownUrls);
+      }
+    }
+  });
   if (tracksProvenance) {
     ctx.on("agent/pre-step", async (payload, next) => {
       const decision = await next();
       if (decision.kind !== "enter" || payload.signal.aborted) return decision;
-      // Look only at original, user-authored messages in this step.
+      // A fork task can contain external material formatted as a user-role input.
+      if (forkInfo(payload.agent)) return decision;
       for (const message of payload.messages) {
         if (message.source.kind !== "user") continue;
         for (const block of message.content) {
           if (block.type !== "text") continue;
-          for (const [candidate] of block.text.matchAll(/https?:\/\/[^\s<>"')\]]+/gi)) {
-            const url = parseHttpUrl(candidate.replace(/[.,;!，。；！]+$/, ""));
-            if (url) sessionState(payload.agent.session.id).knownUrls.add(provenanceKey(url));
-          }
+          rememberUrls(payload.agent.session.id, block.text);
         }
       }
       return decision;

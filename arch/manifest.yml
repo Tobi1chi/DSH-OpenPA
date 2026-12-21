@@ -13,7 +13,7 @@ stages:
   - { id: stage_interaction, label: 交互, purpose: 主 PA 接收用户输入、委派任务、核对结果，通过网页、IM 或语音联系用户。 }
   - { id: stage_digest, label: 整理, purpose: 当轮按需召回，空闲时探索。夜间核对证据，提交长期记忆，另把跟进线索交给总线。 }
   - { id: stage_act, label: 执行与把关, purpose: Coding 改工程，Browser 操作网页。两者可在共享话题协作，主 PA 安排分工和验收。宿主按权限和审批策略限制操作。 }
-  - { id: stage_base, label: 底座, purpose: DSH 运行会话与工具。OpenPA 组装插件，管理消息、定时任务和受限分支。 }
+  - { id: stage_base, label: 底座, purpose: DSH 运行会话与工具。OpenPA 组装插件，管理消息、定时任务和并行分支。 }
 
 # 由 pa-shell 发布、内容由别的助理产出的事件。顶层图从产出内容的助理画起。
 eventOrigin:
@@ -47,7 +47,7 @@ plugins:
     id: pa_agentmsg
     stage: 底座
     label: 消息总线
-    purpose: 保存主人来信、工作批次和现状卡。watch 支持定时、话题和事件。discussion 按会话 ID 绑定主 PA 直接派出的 Worker，供它们共享 Topic。发帖不自动派工。
+    purpose: 按来源和编号投递静默上下文，保存主人来信、工作批次和现状卡。watch 支持定时、话题和事件。discussion 按会话 ID 绑定主 PA 直接派出的 Worker，供它们共享 Topic。发帖不自动派工。
   pa-imgateway:
     id: pa_imgateway
     stage: 交互
@@ -87,12 +87,12 @@ plugins:
     id: pa_fork
     stage: 底座
     label: 会话分支
-    purpose: paFork 创建独立会话。snapshot 不带历史，recent 和 full 投影本周期已完成的可见轮次。Recall、Watch、Heartbeat 可另选后台模型，未配置时沿用父路由。跨模型复用消息，分支历史不自动并回。
+    purpose: paFork 默认继承直接父级的模型、已提交上下文、工作区与工具权限。分支独立推理，调用方可指定模型、历史范围和执行限制。结果可经总线静默追加。
   pa-shell:
     id: pa_shell
     stage: 底座
     label: 组装与定时
-    purpose: 加载发行配置，按角色组装模型请求和工具，提供 Shell 命令通道。按计划启动 Dream 和发布晨报事件。
+    purpose: 按角色组装模型请求和工具，分派时固定提示位置。提供 Shell 命令通道，按计划启动 Dream 和发布晨报事件。
 
 # DSH 自带、不属于任何 PA 插件的工具。
 dsh:
@@ -113,34 +113,34 @@ agents:
     stage: 交互
     label: Voice · 通话文字分支
     runtime: 自建流水线经 paAgentmsg.openVoice 创建 Voice Fork，同一通话可复用多轮。
-    purpose: 接收转写，生成供播报的文字。通话结束时按播放记录交接待办。
+    purpose: 接收转写，生成供播报的文字。按确认的转写和播放记录增量交接，委派另走任务通道。
     toolFiles: {}
   heartbeat:
     id: agent_heartbeat
     stage: 整理
     label: 空闲心跳
-    runtime: Heartbeat 从 snapshot 开始，模型依次取心跳配置、后台配置和父会话路由。
-    purpose: 结合近期交流、日记和获准观测探索。可静默、提议下次时间或请主 PA 复核。宿主按权限保存日记与内部讨论。
+    runtime: Heartbeat 从主会话 full Fork 开始，默认跟随主模型与推理档位，可单独指定模型。
+    purpose: 在共享工作区探索问题、验证想法或委派工作。沿用主会话审批规则，每次结束都静默交接结果。
     toolFiles: {}
   recall:
     id: agent_recall
     stage: 整理
     label: Recall
-    runtime: pa-mem 按需启动只读 Fork，通过受限的 pa mem 查询记忆。
-    purpose: 核对 L1 事实及 L0 原始记录，只返回读过的引用。并行召回遇到新用户插话或轮次结束时取消旧任务。
+    runtime: pa-mem 按需分叉，携带检索任务和预算。工作区可提供线索，记忆引用须通过证据核验。
+    purpose: 核对 L1 事实及 L0 原始记录，只返回读过的引用。异步检索关联原请求，跨轮静默追加证据或完成状态。
     toolFiles: {}
   watch:
     id: agent_watch
     stage: 注意力
     label: Watch
-    runtime: 总线按批启动 Watch Fork。默认 snapshot，来源读取限于本批获准的引用。
+    runtime: 总线按批启动 Watch Fork。默认 full，调用方显式选择只读工具，按本批获准引用核对原文。
     purpose: 结合 task 和打扰规则逐项建议忽略、留作上下文、留待晨报、请主 PA 复核或重试。宿主校验、去重并执行配额。
     toolFiles: {}
   dream:
     id: agent_dream
     stage: 整理
     label: 夜间整理
-    purpose: Dream 分页读日记，核对原始证据，提出记忆修订与跟进线索。可单独指定整理模型。整理失败时保留未处理进度。
+    purpose: Dream 分页读日记，核对原始证据，提出记忆修订与跟进线索。整理成功后按分叉时固定的提交切点换日，保留并发新增的消息。
     # 它的工具来自这些文件（或文件里的某个函数）注册的工具，加上 pa-shell 配置的 dreamExtraTools。
     toolFiles:
       pa-mem: [packages/core/src/dream-tools.ts]
@@ -186,21 +186,21 @@ edges:
   - { from: pa_ui, to: agent_main, contract: 网页对话进主会话 pa-main }
   - { from: pa_imgateway, to: user, contract: 主 PA 的回复、主动提醒、晨报, kind: feedback }
   - { from: pa_voice, to: agent_voice, contract: 配置流水线工具时经总线开分支，按轮转写和播报, kind: bidirectional }
-  - { from: agent_voice, to: agent_main, contract: 通话结束后经总线交接摘要，摘要失败时交接播放记录 }
+  - { from: agent_voice, to: agent_main, contract: 经总线增量回流已确认的通话内容，显式委派独立送达 }
   - { from: agent_main, to: agent_coding, contract: 交代目标、工作目录和验证要求，可用 DSH send_message 按名补充条件 }
   - { from: agent_main, to: agent_browser, contract: 交代页面目标和操作边界，用户交还控制权后可按名续叫 }
   - { from: agent_coding, to: agent_browser, contract: 双方可用 discussion 在同一 Topic 交换复现步骤和验证结果, kind: bidirectional }
   - { from: agent_coding, to: agent_main, contract: DSH 向仍在线的父会话通知结束状态，主 PA 核查改动和测试 }
   - { from: agent_browser, to: agent_main, contract: DSH 向仍在线的父会话通知结束状态，主 PA 核查页面证据或接管请求 }
-  - { from: pa_shell, to: agent_dream, contract: 按计划开受限分支，受步骤、时间和配置的预算约束 }
+  - { from: pa_shell, to: agent_dream, contract: 按计划从 Main 分叉，挂载当次整理工具并应用整理预算 }
   - { from: pa_agentmsg, to: agent_watch, contract: 事件逐条匹配，target=fork 命中后按 task 判断。w-0 兜底处理符合条件的来源事件和 dream.followups }
-  - { from: agent_watch, to: agent_main, contract: 宿主审核通过的 notify 建议进入收件箱，由主 PA 决定是否联系用户 }
+  - { from: agent_watch, to: agent_main, contract: context 静默追加。notify 经宿主审核再唤醒，由主 PA 决定是否联系用户 }
   - { from: pa_agentmsg, to: agent_main, contract: 主人来信可插话。工作批次按步领取、轮末结算。定时提醒和直达订阅可唤醒主会话 }
-  - { from: pa_agentmsg, to: agent_heartbeat, contract: idle-main 到期且主会话空闲，用户消息、通话和夜间整理优先 }
+  - { from: pa_agentmsg, to: agent_heartbeat, contract: idle-main 到期且主会话空闲时 Fork，启动后与用户交互并行 }
   - { from: agent_heartbeat, to: pa_journal, contract: 探索成功后由宿主按权限追加日记，交给夜间整理复核 }
-  - { from: agent_heartbeat, to: agent_main, contract: 仅经免打扰和配额检查的建议，由主 PA 判断是否联系用户 }
-  - { from: pa_memory, to: agent_recall, contract: 初步候选、近期可见对话与本轮问题 }
-  - { from: agent_recall, to: agent_main, contract: 并行查证只在同一轮后续步骤补充经宿主重验、去重的引用 }
+  - { from: agent_heartbeat, to: agent_main, contract: 每次心跳静默追加一条结果供后续 Fork 继承，独立于话题与日记 }
+  - { from: pa_memory, to: agent_recall, contract: 初步候选、分叉时的可见历史与原始问题 }
+  - { from: agent_recall, to: agent_main, contract: 异步检索结束后经总线静默追加证据或检索状态，关联原始请求 }
   - { from: pa_memory, to: pa_journal, contract: 按本地日期读取日记，追加带时间和可选出处的条目 }
   - { from: agent_dream, to: agent_main, contract: pa-mem 成功提交后，下一周期从新边界读取固定双 L2 与可选回顾, kind: feedback }
 

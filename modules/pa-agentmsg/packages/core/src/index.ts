@@ -721,22 +721,14 @@ export function createCore(o: CoreOptions): Core {
     endVoice(topic, from, transcript) {
       tx(() => {
         if (requireTopic(topic).card.closed) return;
-        if (!run("INSERT OR IGNORE INTO voice_handoffs(topic,sender,transcript) VALUES(?,?,?)", topic, from, transcript).changes) return;
-        enqueue(insert({ topic, from, to: main, type: "inform", body: "语音通话已结束" }), main, false);
+        run("INSERT OR IGNORE INTO voice_handoffs(topic,sender,transcript) VALUES(?,?,?)", topic, from, transcript);
       });
-      changed();
     },
-    finishVoice(topic, summary) {
-      // Persist the handoff and its inbox entry together. A restart can resume at card closure.
-      const body = tx(() => {
-        const row = get<{ sender: string; transcript: string; summary: string | null }>("SELECT * FROM voice_handoffs WHERE topic=?", topic);
-        if (!row || row.summary) return row?.summary;
-        const text = summary?.trim() || row.transcript || "没有已确认的对话内容。";
-        enqueue(insert({ topic, from: row.sender, to: main, type: "inform", body: "语音通话总结：" + text }), main, true);
-        run("UPDATE voice_handoffs SET summary=? WHERE topic=?", text, topic);
-        return text;
-      });
-      if (!body) return;
+    finishVoice(topic) {
+      // Confirmed turns already went to Main. Recovery only completes the card.
+      const row = get<{ transcript: string; summary: string | null }>("SELECT transcript,summary FROM voice_handoffs WHERE topic=?", topic);
+      if (!row) return;
+      const body = row.summary || row.transcript || "没有已确认的对话内容。";
       const { card } = requireTopic(topic);
       if (!card.closed) core.updateCard(main, { topic, version: card.version, known: body, status: "已结束", close: true });
       run("DELETE FROM voice_handoffs WHERE topic=?", topic);
@@ -879,7 +871,7 @@ export function createCore(o: CoreOptions): Core {
       if (!closing) listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    openTopic(from, a) {
+    openTopic(from, a, detached = false) {
       requireAgent(from);
       if (!str(a.goal)) refuse("empty_goal", "先写一句这个话题要办什么。");
       const result = tx(() => {
@@ -888,7 +880,7 @@ export function createCore(o: CoreOptions): Core {
         const owner = a.owner ? resolve(a.owner, from) : from;
         if(!o.agents.some(x=>x.id===owner))refuse("owner","临时身份不能长期负责");
         if (a.commitment && owner !== attention) refuse("commitment_owner", "用户的承诺应由 "+attention+" 负责。");
-        const claim = replayClaim(from);
+        const claim = detached ? undefined : replayClaim(from);
         const key = a.key?.trim() || null;
         if(key==="forum"||modern&&standingKeys.has(key??"")&&from!==main)refuse("reserved","保留的主题标识");
         const goal = a.goal.trim();
@@ -935,7 +927,7 @@ export function createCore(o: CoreOptions): Core {
         row.seq, seq(a.after) ?? 0, Math.max(0, Math.trunc(a.limit ?? 60))).map(r => parse<Message>(r.payload));
       return { card: c, messages };
     },
-    send(from, a) {
+    send(from, a, detached = false) {
       requireAgent(from);
       let reopened = false;
       const result = tx<SendResult | AgentmsgError>(() => {
@@ -996,14 +988,14 @@ export function createCore(o: CoreOptions): Core {
         const parsed = a.deadline ? parseDeadline(a.deadline, now()) : null;
         if (a.deadline && parsed === null) notes.push("截止时间读不了，已按默认时间发送。");
         const sent = (id: string, duplicate: boolean): SendResult => {
-          catchRaises(from, c.id);
+          if (!detached) catchRaises(from, c.id);
           return { id, topic: c.id, duplicate, ...(notes.length ? { note: notes.join(" ") } : {}) };
         };
         if (r && wasFinal(r) && r.answer) {
           notes.push(`${r.id} 已经回过了（${r.answer}），这条没有再发`);
           return sent(r.answer, true);
         }
-        const claim = replayClaim(from);
+        const claim = detached ? undefined : replayClaim(from);
         const same = get<{ seq: number }>(`SELECT seq FROM messages WHERE topic=? AND sender=? AND recipient IS ?
           AND type=? AND body=? AND ((reply_to IS ? AND created>=?)
             OR (created>=? AND seq>? AND (?=0 OR reply_to IS ?))) ORDER BY seq LIMIT 1`,
@@ -1014,7 +1006,7 @@ export function createCore(o: CoreOptions): Core {
           return sent(`m-${same.seq}`, true);
         }
         const attentionInput = attentionCause(from, a.reply_to, c.id, a.refs);
-        const cause = replied ?? attentionInput ?? currentCause(from);
+        const cause = replied ?? attentionInput ?? (detached ? null : currentCause(from));
         const hops = nextHop(cause);
         const overflow = l.maxHops > 0 && hops > l.maxHops;
         if (hops > 8 || (overflow && from !== main)) alertHops(row, c.id);
@@ -1049,7 +1041,7 @@ export function createCore(o: CoreOptions): Core {
             proactive = from === attention;
           }
         }
-        const parent = expectReply ? parentWork(from, c.id, replied) : null;
+        const parent = expectReply && !detached ? parentWork(from, c.id, replied) : null;
         if (c.closed && expectReply) {
           c.closed = false;
           delete c.closedAt;
@@ -1066,7 +1058,7 @@ export function createCore(o: CoreOptions): Core {
           deadline: due, causedBy: cause?.id ?? null, hops, urgent: a.urgent ?? false,
           ...(status ? { status } : {}), ...(Object.keys(fields).length ? { fields } : {}),
           ...(proactive ? { surfacingCause: "notify" as const } : {}),
-          ...(from === main && expectReply && (mainTurn?.hasUser || cause && ownerOf(cause)) ? { userInitiated: true as const } : {}),
+          ...(from === main && expectReply && (!detached && mainTurn?.hasUser || cause && ownerOf(cause)) ? { userInitiated: true as const } : {}),
           answered: !!r,
         });
         if (expectReply) run("INSERT INTO requests(seq,state,deadline,parent) VALUES(?,'open',?,?)", seq(m.id), due, seq(parent));
@@ -1102,21 +1094,22 @@ export function createCore(o: CoreOptions): Core {
       if (result instanceof AgentmsgError) throw result;
       return result;
     },
-    imSend(agent, a, capture) {
+    imSend(agent, a, capture, detached = false) {
       if (agent !== main) refuse("im_session", `请交给${name(main)}发。`);
       if (!str(a.text)) refuse("empty_body", "请写一句要发的话。");
       const result = tx<ImSendResult>(() => {
         const c = a.topic === undefined ? null : requireTopic(a.topic).card;
         const emitted = (key: string) => {
+          if (detached) return;
           const record = surfacing(key, a.text, c?.id ?? null);
           if (record) (capture ?? reactions.record)(record);
         };
-        const claim = replayClaim(agent);
+        const claim = detached ? undefined : replayClaim(agent);
         const same = claim && get<Payload>(`SELECT d.payload FROM messages m JOIN deliveries d USING(seq)
           WHERE m.topic IS ? AND m.sender=? AND m.body=? AND m.created>=? AND m.seq>?
           AND json_extract(d.payload,'$.im')=1 ORDER BY m.seq LIMIT 1`, seq(c?.id, "T"), agent, a.text, claim.at, claim.message ?? 0);
-        if (c) catchRaises(agent, c.id);
-        else if (mainTurn) {
+        if (!detached && c) catchRaises(agent, c.id);
+        else if (!detached && mainTurn) {
           const owners = held(agent, mainTurn.turn).map(ownerOf).filter(m => m !== null);
           if (!owners.length && !mainTurn.hasUser) catchRaises(agent, undefined, mainTurn.turn);
           for (const m of owners) if (m.topic) catchRaises(agent, m.topic, mainTurn.turn);
@@ -1126,7 +1119,7 @@ export function createCore(o: CoreOptions): Core {
           emitted(key);
           return { key, ...(buttons ? { buttons } : {}), ...(topic ? { topic } : {}), duplicate: true };
         }
-        const cause = currentCause(agent);
+        const cause = detached ? null : currentCause(agent);
         const m = insert({ from: agent, to: "user", type: "inform", body: a.text, topic: c?.id ?? null, causedBy: cause?.id ?? null, hops: nextHop(cause) });
         const registered = { key: m.id, ...buttons(m.id, a.options), ...(c ? { topic: c.id } : {}) };
         deliver({ ...registered, text: a.text, urgent: false, im: true }, m);
@@ -1134,18 +1127,18 @@ export function createCore(o: CoreOptions): Core {
         if (c && !c.closed) { joinTopic(c, [main, "user"]); recordActivity(c, true); }
         return { ...registered, duplicate: false };
       });
-      if (mainTurn) mainTurn.imSteps.add(mainTurn.step);
+      if (!detached && mainTurn) mainTurn.imSteps.add(mainTurn.step);
       changed();
       return result;
     },
-    raise(agent, a) {
+    raise(agent, a, detached = false) {
       requireAgent(agent);
       if (!str(a.reason)) refuse("empty_reason", "请写一句卡在哪里。");
       const result = tx(() => {
-        const taken = held(agent);
+        const taken = detached ? [] : held(agent);
         const topics = new Set(taken.flatMap(m => m.topic ? [m.topic] : []));
         const topic = topics.size === 1 ? (topics.values().next().value ?? invariantFailure("Expected topics.values")) : null;
-        const claim = replayClaim(agent);
+        const claim = detached ? undefined : replayClaim(agent);
         const replay = (work: Message | null, root?: number, sameReason = false) => claim && get<{ seq: number }>(`
           SELECT r.seq FROM raises r JOIN messages m USING(seq) WHERE sender=? AND created>=? AND r.seq>?
           AND r.root=coalesce(?,r.root)
@@ -1163,7 +1156,7 @@ export function createCore(o: CoreOptions): Core {
           const works = taken.map(m => workOf(agent, m)).filter(m => m !== null);
           const requests = [...new Set(works.map(m => m.id))].flatMap(id => request(id) ?? []);
           const choices = requests.length === 1 ? requests : requests.filter(unfinished);
-          const pending = choices.length ? choices : waitingRequests(agent);
+          const pending = choices.length || detached ? choices : waitingRequests(agent);
           if (pending.length > 1) refuse("choose_request", `请填写要 raise 的编号：${pending.map(r => r.id).join("、")}。`);
           work = pending.length ? message(pending[0].id) : works.find(m => !request(m.id)) ?? null;
         }
@@ -1181,7 +1174,7 @@ export function createCore(o: CoreOptions): Core {
       return result;
     },
     delegated: (agent, turn) => tx(() => catchRaises(agent, undefined, turn)),
-    updateCard(from, a) {
+    updateCard(from, a, detached = false) {
       requireAgent(from);
       const updated = tx(() => {
         const { row, card: c } = requireTopic(a.topic);
@@ -1233,7 +1226,7 @@ export function createCore(o: CoreOptions): Core {
           run("DELETE FROM watches WHERE agent=? AND topic=? AND due IS NOT NULL", attention, c.id);
         }
         if (close) reactions.close(c);
-        catchRaises(from, c.id);
+        if (!detached) catchRaises(from, c.id);
         recordAttentionAction(attentionCause(from, a.cause, c.id));
         return c;
       });
@@ -1241,8 +1234,9 @@ export function createCore(o: CoreOptions): Core {
       changed();
       return updated;
     },
-    watch(from, a) {
+    watch(from, a, detached = false) {
       requireAgent(from);
+      if (detached && a.cause) refuse("watch_cause", "不能从分支认领主会话当前来信。自主关注请省略 cause。");
       if ("condition" in a) refuse("unsupported_condition", "暂不支持语义订阅，请使用 source、event 和 filter。");
       const { source, filter, once, expires } = a;
       const structured = source !== undefined || filter !== undefined || once !== undefined || expires !== undefined;
@@ -1344,7 +1338,7 @@ export function createCore(o: CoreOptions): Core {
           structured ? JSON.stringify({ since: now(), rule: { source, filter, once: once ?? false } }) : null, expiry);
         if(modern&&from===main)runner.configure(Number(row.lastInsertRowid),a);
         timerChanged = due !== null;
-        catchRaises(from);
+        if (!detached) catchRaises(from);
         recordAttentionAction(attentionCause(from, a.cause, watched?.id));
         return { id: `w-${row.lastInsertRowid}` };
       });

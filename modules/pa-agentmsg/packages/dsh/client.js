@@ -21,8 +21,8 @@ window.__ModuleLoader__.load({
         return h('div', null, roles.map(agent => h(ModelRow, {
           key: agent.id, title: agent.main ? agentName : agent.name,
           value: value?.roleModels?.[agent.id],
-          fallback: agent.defaultModel || (agent.id === 'background' ? '跟随主 PA'
-            : ['recall', 'watch', 'heartbeat'].includes(agent.id) ? '跟随后台默认' : '使用默认模型'),
+          fallback: agent.defaultModel || (['background', 'heartbeat'].includes(agent.id) ? '跟随主 PA'
+            : ['recall', 'watch'].includes(agent.id) ? '跟随后台默认' : '使用默认模型'),
           groups, disabled: disabled || loading, onChange: model => write(['roleModels', agent.id], model),
         })), error && h('p', { className: 'pa-error', role: 'alert' }, error))
       }

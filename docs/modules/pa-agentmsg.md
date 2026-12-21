@@ -44,6 +44,7 @@ flowchart TD
 
 ## 对外接口
 
+- [`paAgentmsg.appendContext({ role, id, text, target?, signal?, beforeCommit? })`](../../modules/pa-agentmsg/packages/dsh/src/plugin.ts) 把背景资料静默交给指定会话，默认 Main。返回值是写入会话后的消息编号。重复投递时用同一来源与稳定编号，独立事件用不同编号。详见[上下文追加时序](../context.md#让结果进入上下文)。
 - `paAgentmsg.publish(e: ExternalEvent): Promise<Ack>`；`userMessage(m: UserMessage): Promise<Ack>`；`userAction(a: InboundAction): Promise<Ack>`。Ack 包含 `accepted` 和 `duplicate`。
 - `paAgentmsg.setUserRecipient(r: UserRecipient): () => void` 注册送达方；`imSend(m: ImSendArgs & { session: string })` 返回稳定 key、按钮与话题，或错误。
 - `openCards(): OpenCard[]`、`closedCards(limit?)`、`cardDetail(id): CardDetail | null`、`reminders()`、`activityCounts(range)`、`recentActivity(options?)`、`pendingDigest()`、`surfacingForCall(callId)`、`attentionRules()`、`modelRoles()`、`onChange(cb)` 供网页与其他模块读取。
@@ -101,25 +102,27 @@ pa watch '{"source":"mobile-edge","event":"report","filter":{"entity":"phone.not
 
 主 PA 有来源搜索与读取权限且日程连接器可用时，宿主可在本机比对未来 24 小时的日程标题和这批消息。手机通知只匹配标题与正文，邮件优先用主题与摘录。筛选分支最多获得六个同名候选的编号、标题和时间，备注和地点留给主 PA 按需复核。只有未来 24 小时存在可见行程时才追加复核日程变动的提示。若原文明示已安排的活动有变且等到晨报可能误事，即使标题不同也可提请主 PA 核对日历和原消息线程。只有时刻相同时，宿主不向筛选分支提供日程编号和内容。分支不能直接浏览日历。
 
-Watch 分开核对事件时间、主机收件时间和当前时间。待看摘要、已送达的提醒摘要与这次原文分开提供。排队、发送不确定、指定其他收件人都不算已告知本人。晨报送达不确定时，关联条目暂不重复提示。心跳接收近期待看摘要和有限的状态观测，能安静结束。若从外部消息得到新发现，可在建议里注明原词、编号和未决问题。主 PA 在主动分享前按用户允许的范围核对原文和不同来源的后续修订。
+Watch 分开核对事件时间、主机收件时间和当前时间。待看摘要、已送达的提醒摘要与这次原文分开提供。排队、发送不确定、指定其他收件人都不算已告知本人。晨报送达不确定时，关联条目暂不重复提示。心跳可主动查询授权来源，在回传结果里注明原词、编号和未决问题。主 PA 在主动分享前按用户允许的范围核对原文和不同来源的后续修订。
 
-当用户发言时，宿主查看过去 24 小时内完成判定的线索。`context` 等用户提到相关内容时提供引用，`later` 还会进入晨报候选，`ignore` 不进入这两条路径。Watch 可以从原文选出最多三个有辨识度的词，放在 `topics` 中。只有用户也提到的词才能命中，英文编号按完整标识符匹配。闲聊不会消耗未匹配的线索。
-
-主 PA 要有搜索和读取权限。宿主检查当前订阅、回执、来源能力与撤回记录，优先给不同来源和话题各留一个位置。动态上下文最多带六组匹配词、引用编号、观测时间及通知修订标记，不展开标题和正文。主 PA 根据当前任务和用户允许的范围决定是否回读。完成本轮后只清除已直接核对的线索。只出示了编号、查到搜索预览、读到了相邻项的线索均可在有效期内继续使用。该索引不触发独立对话，也不写入日记。
+Watch 选择 `context` 后，宿主核验来源并通过 `paAgentmsg.appendContext` 将判断和引用静默交给主会话，不等用户说出匹配词。外部内容只作资料，不授予权限。`notify` 仍经宿主检查后唤醒主会话，`later` 留待晨报，`ignore` 不投递，`retry` 交给调度器重试。
 
 用户邀请回顾近期进展、但想不起原词时，主会话可单独调用 `pa brief '{"updates":true}'`。宿主在本轮可读的近 24 小时线索中，按至少两个不同来源共用的原词找出至多四组编号。先前已向本人送达的提醒可作其中一个来源，还需核对原事件、提醒原话和订阅状态。变更关注规则以前的材料不参与。关注规则只维护用户提供的限制与授权，实际提醒的内容和次数用送达记录跟踪。这里只返回匹配词和引用。主 PA 仍需按用户意图核对原文、判断两条消息是否独立。此操作不发送晨报、不标记已读，也不会自动唤醒主会话。
 
 ## 配置
 
-发行版的 `pa-main` 使用持久化的 `idle-main` 时钟。默认间隔 60 分钟，`PA_HEARTBEAT_MINUTES=0` 关闭。到期后要有至少 30 秒空闲，忙碌时只推迟本次运行。时钟和夜间整理的 `context.idleMinutes` 分开。启动前先留好下一次时间，重启会作废在途结果，保留暂停和明确指定的时间。
+发行版的 `pa-main` 使用持久化的 `idle-main` 时钟。默认间隔 30 分钟，`PA_HEARTBEAT_MINUTES=0` 关闭。到期后要有至少 30 秒空闲，忙碌时只推迟本次运行。时钟和夜间整理的 `context.idleMinutes` 分开。启动前先留好下一次时间，重启会作废在途结果，保留暂停和明确指定的时间。
 
 在主 PA 的 Shell 里运行 `pa heartbeat status` 查询，`pause`、`resume` 暂停和恢复，`next --after 2h` 或 `next --at 2026-12-18T10:00:00+08:00` 只改下一次。主 PA 也可以用 `watch` 编辑 `idle-main` 的 `every`、`paused`、`at` 或探索任务。独立分支只提议下次时间，一般限制在 10 分钟至 24 小时内。宿主配置的间隔更短时采用该下限。用户指定的时间由主会话处理。
 
-一次心跳最多 3 步，运行预算 60 秒。它只读授权记忆，宿主在成功后保存日记及内部讨论。内部话题可由 Main 通过 `pa topic` 查看，工作分支、看板、活动流和普通任务整理不展示。授权的感知变化从上一次成功开始时间算起，第一次回看一小时。交给 Main 的建议受免打扰和当日主动配额约束。静默、失败和取消的分支不会向用户发消息。
+心跳用 `full` Fork 继承当前周期的可见历史，并在末尾追加心跳任务、时间和获准的日记与话题资料。分支沿用主 PA 的工作区、工具和审批，可以自行验证想法、调用授权来源或派工。心跳不再额外设置 6 步和 60 秒的截止条件。新用户消息到达后，主会话与分支并行运行。宿主在成功后按权限保存日记及内部讨论。内部话题可由 Main 通过 `pa topic` 查看，工作分支、看板、活动流和普通任务整理不展示。
+
+每次心跳结束，分支用 `result` 简述行动、证据和下一步。宿主按运行 ID 通过[静默投递入口](../context.md#让结果进入上下文)向主会话追加一条结果。没有进展也会留下简短提示，执行失败或输出无法解析时留下失败状态。话题和日记各自按权限写入，任一写入失败都不阻断交接。下一次完整分叉能继承结果，无需经过普通收件箱或启动新推理。暂停、夜间整理或原会话释放会取消在途心跳，已取消的分支不再回写。
 
 `agents` 定义角色 ID、会话、工具列表、订阅和人设。`kinds`、`statuses`、`fields`、`prompt` 调整消息约定。`limits` 管合并、重试、有效期和话题容量，`context` 管上下文切换时机。`roleModels`、`quietHours` 和 `limits.dailyNotifyCap` 即时生效。免打扰时段默认关闭（启用后为 23:30–07:30），期间非紧急的主动通知改留晨报。每日主动通知上限默认 5，设 0 不限；答复主 PA 交办的消息不计入。
 
 ## 数据与持久化
+
+[静默追加](../../packages/fork/src/append.ts)以目标会话的提交事件作为回执，恢复时按来源和编号去重。进程内等待安全边界的结果尚未提交，需要跨重启续投的来源应保留未确认记录。例如 Watch 保留待投递的判断，确认写入后清除。Voice 重新接续同一通话时可用原编号重试。检索和心跳按各自任务生命周期处理。
 
 `<dataDir>/agentmsg.db`（pa-app 装配下为 `run/data/pa-agentmsg/agentmsg.db`）存 topics、messages、inbox、requests、watches、去重和投递状态。总线关停并重新连接时，可恢复待处理项。已完成的记录默认保留 30 天（`limits.keepDoneMs`），在跟的话题和未送达的投递继续保留。`spool/` 接收外部写入的事件文件。DSH 会话和模型历史由宿主保存。
 
@@ -155,6 +158,6 @@ pa topic close T-1 --version 2
 
 共享讨论还会在总线内部产生 `topic.created`、`topic.updated` 和 `message.created`。显式订阅可触发直接投递或 Fork 判断。`topic.closed` 清理绑定该话题的 Watch。核对 [`forum` 的发布回调](../../modules/pa-agentmsg/packages/core/src/index.ts) 时要区分这套触发规则和关注游标。
 
-pa watch '{}' 列举。w-0 控制默认来源判断，idle-main 表示发行版空闲心跳。可用 edit 指定编号，paused 暂停或恢复。every 以分钟为单位，idle 表示需要主会话空闲。按条件判断用 target=fork、task 和 context，默认 snapshot。直接提醒用 at、note。回调逐条给出 action 和 reason，宿主按顺序关联事件及其引用。可选的 refs 必须来自对应条目。晨报通过 pa brief 查看草稿、待看与未确认批次。向用户发送时传 morning=true 和实际覆盖的 items。结果不明时先查渠道，避免再次发送。
+pa watch '{}' 列举。w-0 控制默认来源判断，idle-main 表示发行版空闲心跳。可用 edit 指定编号，paused 暂停或恢复。every 以分钟为单位，idle 表示需要主会话空闲。按条件判断用 target=fork、task 和 context，默认 full。直接提醒用 at、note。回调逐条给出 action 和 reason，宿主按顺序关联事件及其引用。可选的 refs 必须来自对应条目。晨报通过 pa brief 查看草稿、待看与未确认批次。向用户发送时传 morning=true 和实际覆盖的 items。结果不明时先查渠道，避免再次发送。
 
 详见[验证、限制与回退](../design/watch-trace-rollout.md)。

@@ -117,10 +117,15 @@ test("Main rolls forward, existing Voice stays pinned and new Voice inherits onl
   assert.deepEqual(JSON.parse(views[1]).slice(0, first.length), first);
   assert.match(views[1], /BEFORE.*NEW2.*AFTER/);
   assert.deepEqual(views.map(v => v.match(/Permissions: \w+/g)), [
-    ["Permissions: main"], ["Permissions: main"], ["Permissions: main"], ["Permissions: voice"], ["Permissions: voice"],
+    ["Permissions: main"], ["Permissions: main"], ["Permissions: main"], ["Permissions: main", "Permissions: voice"], ["Permissions: main", "Permissions: voice"],
   ]);
+  assert.ok(ctx.tools.get("memory_deep_search", parent));
+  assert.equal(ctx.tools.get("memory_deep_search", next.agent), ctx.tools.get("memory_deep_search", parent));
   assert.doesNotMatch(JSON.stringify(next.agent.session.snapshotEvents()), /OLD1/);
-  await assert.rejects(ctx.paFork.create({ parent: next.agent, role: "dream" }), /递归/);
+  const nested = await ctx.paFork.create({ parent: next.agent });
+  assert.equal(ctx.paFork.info(nested.agent)?.rootId, parent.session.id);
+  assert.equal(nested.agent.session.header.cwd, next.agent.session.header.cwd);
   await Promise.all([next.dispose(), next.dispose(), old.dispose()]);
   await assert.rejects(next.run({ task: "closed" }), { name: "AbortError" });
+  assert.ok(nested.signal.aborted);
 });

@@ -29,7 +29,6 @@ export function idleClock(
   store: ReturnType<typeof openStore>,
   now: () => number,
   setting: () => WatchArgs | undefined,
-  suggest: (text: string) => string | undefined,
 ) {
   const { run, get, tx } = store;
   run("CREATE TABLE IF NOT EXISTS idle_clock(id INTEGER PRIMARY KEY, due INTEGER, run TEXT, observed INTEGER, outcome TEXT, topic TEXT)");
@@ -72,19 +71,19 @@ export function idleClock(
   }
   function dueFor(next?: string) {
     const t = now();
-    const fallback = setting()?.every ?? 60;
+    const fallback = setting()?.every ?? 30;
     if (!next) return t + fallback * minute;
     const at = deadline(next, t);
     return Math.min(t + 24 * 60 * minute, Math.max(at, t + Math.min(10, fallback) * minute));
   }
   function finish(job: IdleRun, outcome: "quiet" | "progress" | "cancelled" | "failed",
-    result: { due?: number; topic?: string; share?: string } = {}) {
+    result: { due?: number; topic?: string; messageId?: string } = {}) {
     return tx(() => {
       if (!current(job)) return;
       const completed = outcome === "quiet" || outcome === "progress";
       const due = (completed && result.due) || dueFor();
-      const messageId = completed && result.share ? suggest(result.share) : undefined;
-      const status = messageId ? "proposed" : completed && result.share ? "suppressed" : outcome;
+      const messageId = result.messageId;
+      const status = completed && messageId ? "appended" : outcome;
       run(`UPDATE idle_clock SET run=NULL,due=?,outcome=?,observed=coalesce(?,observed),
         topic=coalesce(?,topic) WHERE id=1`, due, status, completed ? job.start : null, completed ? result.topic ?? null : null);
       trace.publish({action:"heartbeat.finish",watchId:"idle-main",runId:job.id,status,messageId,

@@ -20,7 +20,7 @@ pa-mem 把可核对的经历、有效事实和每天带入模型的理解分开�
 | `packages/core/src/memory.ts`、[`layers.ts`](../../modules/pa-mem/packages/core/src/layers.ts)、`schema.ts`、`query.ts` | `PaMemory`、分层证据、事实生命周期、词法和向量查询、排除、快照与事务。 |
 | core 的 `planner.ts`、`dream-tools.ts`、`dream-guards.ts`、`dreaming.ts`、`correction.ts` | 整理工具、提案的证据与拒绝条件和用户纠正。旧规划器仅供独立 core 评测。 |
 | `packages/providers/src/stack.ts`、`clients.ts` | 组装嵌入、重排、规划和对话端口，接百炼、OpenAI 兼容或自配端点。 |
-| `packages/dsh/src/plugin.ts`、[`parallel.ts`](../../modules/pa-mem/packages/dsh/src/parallel.ts)、[`recall.ts`](../../modules/pa-mem/packages/dsh/src/recall.ts) | 接入会话、工具与 `paCognition`，并行快速筛选和受限 Recall。 |
+| `packages/dsh/src/plugin.ts`、[`parallel.ts`](../../modules/pa-mem/packages/dsh/src/parallel.ts)、[`recall.ts`](../../modules/pa-mem/packages/dsh/src/recall.ts) | 接入会话、工具与 `paCognition`，并行快速筛选和独立 Recall。 |
 | dsh 包的 `daylog.ts`、`dream.ts` | 原始日志与读取游标，受管整理会话、证据收集和故障恢复。 |
 
 关键类型包括 `RecallHit`、`DreamNote`、`DreamSource` 和 `DreamAgentRun`。整理结果区分新增、修改、作废、待确认问题和跟进线索。
@@ -30,12 +30,12 @@ pa-mem 把可核对的经历、有效事实和每天带入模型的理解分开�
 ### 白天记录与召回
 
 1. 宿主自动记录 L0，保留来源、事件 ID、时间、作者和行动状态。按结果引用保存必要原文片段需要审批。Daylog 保留可回放记录，过滤召回、日记、Shell 和受限来源的原始输出。
-2. [发行 patch](../../modules/pa-mem/packages/dsh/cordis.patch.yml) 默认并行召回，单看插件 schema 会看到 `parallelRecall=false`。收件时先请求输入状态，本步最多花约 350 毫秒读取 5 条 L1 候选并筛选。后台 Recall 用已读候选、双 L2 和近期可见对话查证，最多 6 步或 45 秒。只有同一轮后续自然发生的步骤才会接收额外的 L0 或 L1。重新核对有效性、撤回状态和权限，再按引用去重。用户插话、结束或销毁会取消旧任务。
+2. [发行 patch](../../modules/pa-mem/packages/dsh/cordis.patch.yml) 默认并行召回，单看插件 schema 会看到 `parallelRecall=false`。收件时先请求输入状态，本步最多花约 350 毫秒读取 5 条 L1 候选并筛选。并行 Recall 默认继承本周期已提交的可见上下文，结合原始问题和已读候选继续查证，最多 6 步或 45 秒。新用户输入与上一轮的后台检索可以同时进行。提交时复核权限、有效性和撤回状态，按引用去重。结果经 Agent Message 静默追加，包含原请求关联，未发现增量也会给出状态。
 3. 用户的记住、修订、遗忘要求通过 journal_write 写入自然语言日记，可附稳定 refs。当天可以按新信息行动。长期理解在夜间成功时更新。
 
 ### PA 的日记
 
-主 PA 可用 `journal_write` 追加自由文本，用 `journal_read` 按本地日期回看。自主探索由宿主在成功时追加带 `heartbeat:` 来源的日记，下一次探索可读今天最近两条。夜间整理读取整个未处理周期，逐页确认进度。其他会话沿用原有权限。
+主 PA 与继承其日记权限的分支可用 `journal_write` 追加自由文本，用 `journal_read` 按本地日期回看。自主探索由宿主在成功时追加带 `heartbeat:` 来源的日记，下一次探索可读今天最近两条。夜间整理读取整个未处理周期，逐页确认进度。其他会话沿用原有权限。
 
 日记存在同一 SQLite 库的 `journal_entries` 表中，按天读取。当日用户原话直接从 L0 查询。日记里的感受和猜测属于 PA 自己。涉及用户的长期事实仍须查阅原始出处，日记或反复转述都不能替代证据。
 
@@ -55,7 +55,7 @@ pa-mem 把可核对的经历、有效事实和每天带入模型的理解分开�
 
 ### 整理与恢复
 
-1. [`paMemoryDream.run`](../../modules/pa-mem/packages/dsh/src/dream.ts) 把本次整理交给 Shell 的受限 Dream 分支。任务提示要求先执行 `pa journal read '{"cycle":true}'`，根据 `page` 显示的当前页和总页数，逐页读完整个周期。日记正文无额外注入，历史材料按需查询。
+1. [`paMemoryDream.run`](../../modules/pa-mem/packages/dsh/src/dream.ts) 把本次整理交给继承主工作区的 Dream 分支。整理工具只绑定本次事务。使用 CLI 时先执行 `pa journal read '{"cycle":true}'`，根据 `page` 显示的当前页和总页数，逐页读完整个周期。日记正文无额外注入，历史材料按需查询。
 2. `memory_propose` 提交一条操作（`add`、`supersede`、`merge`、`invalidate`）及其引用和原话。引用和原话必须出现在本轮工具真正返回过的结果里；再对照目标、来源时间和可信等级决定是否接受，每晚新增和改动各有上限。可信等级低的来源不能改动等级更高的旧事实；日程或待办已有的时间和标题不重复记，截止、约定和承诺写进跟进线索。
 3. 先 `dream_note` 再 `dream_finish` 结束本轮。接受的操作、整理记录、周期边界、两份 L2 快照和游标在同一事务提交。日记游标只推进至连续返回的页，漏页时后面的页也要重读。任务提示要求读完整个周期，宿主能核对实际返回的页面，无法判断模型是否理解正文。整理会话出错、超时或没有正常结束时保留未读进度，并向 shell 返回失败。
 

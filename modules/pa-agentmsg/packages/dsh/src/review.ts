@@ -14,7 +14,8 @@ function attempt(run: () => string) {
 }
 
 /** Nightly tools to look over open cards and tidy the ones whose work is over. */
-export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" | "tidyCard">) {
+export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" | "tidyCard">, owner?: Agent) {
+  const options = owner ? {when: ({agent}: {agent:Agent}) => agent === owner} : undefined;
   scope.tools.register(Object.assign(defineTool({
     name: "cards_review",
     description: "看还开着的现状卡，每张带最近三条消息。长期清单不在这里。",
@@ -25,7 +26,7 @@ export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" |
       }));
       return cards.length ? JSON.stringify(cards) : "没有开着的现状卡。";
     },
-  }), { readOnly: true }));
+  }), { readOnly: true }), options);
   scope.tools.register(defineTool({
     name: "card_close",
     description: "给已经办完、过时或被别的卡取代的现状卡结案。reason 写一句依据，会写进卡的进度。用户自己的承诺卡不能在这里结案。",
@@ -34,7 +35,7 @@ export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" |
       if (!reason.trim()) return "写一句结案依据。";
       return attempt(() => `${core.tidyCard(topic, { close: reason }).id} 已结束。`);
     },
-  }));
+  }), options);
   scope.tools.register(defineTool({
     name: "card_retitle",
     description: "现状卡的目标截断了或写错了，改写成一句完整的话。",
@@ -43,7 +44,7 @@ export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" |
       if (!goal.trim()) return "写一句这个话题要办什么。";
       return attempt(() => `${core.tidyCard(topic, { goal }).id} 的目标已改。`);
     },
-  }));
+  }), options);
 }
 
 export function mountBrief(scope:Context,core:Core,main:string,date?:string,allowed?:(a:Agent)=>boolean,
@@ -78,5 +79,5 @@ export function mountBrief(scope:Context,core:Core,main:string,date?:string,allo
       }
       return JSON.stringify(result);
     }
-  }));
+  }),allowed?{when:({agent})=>allowed(agent)}:undefined);
 }

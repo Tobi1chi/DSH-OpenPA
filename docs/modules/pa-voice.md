@@ -17,9 +17,10 @@ pa-voice 管通话、播放、打断和语音消息。按配置选择语音服�
 ## 关键流程
 
 1. Web 或 App 接入通话，发送音频与控制消息；厂商返回音频、转写和发言时机。用户抢话时先停止当前播放。
-2. 配置了流水线工具时，`openBranch` 经 `paAgentmsg.openVoice` 和 [`openVoiceBranch`](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 创建可多轮复用的文字分支，绑定本次通话的话题和操作。正文用于播报。日程和记忆更新等交 Main 处理。
+2. 配置了流水线工具时，`openBranch` 经 `paAgentmsg.openVoice` 和 [`openVoiceBranch`](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 创建可多轮复用的文字分支，绑定本次通话的话题和操作。正文用于播报。通话分支可在继承的权限内处理日程和日记。需要跨通话继续的工作可明确委派给 Main。
 3. 走任务委派接口时，优先由 `agentmsg-delegator.ts` 将语音请求交给总线。未装总线时使用 `session-delegator.ts` 对接 DSH 主会话。
-4. 结果按说话时机插入。核心按播放进度判断用户是否听完（默认听过六成算听到），重连时接着之前的通话。挂断后归档转写和任务，并向主 PA 发一条通话摘要。
+4. 通话结果按说话时机插入。通过 Agent Message 向 Main 增量交接用户最终转写与播放通道确认的完整回复。中途打断时不按时间比例推测用户听到了哪些字。WebRTC 播放队列的回执只能证明链路进度。
+5. 挂断时归档通话，不为通话摘要单独唤醒 Main。明确委派的任务继续使用任务通道。
 
 ## 对外接口
 

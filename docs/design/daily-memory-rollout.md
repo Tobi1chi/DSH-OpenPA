@@ -1,7 +1,7 @@
 # 忆灵每日记忆生命周期交付记录
 
 ## P15 周期边界
-packages/shell/src/dream.ts 从主会话最后一个 turn/end 取 seq+1 和结束时间。pa-mem 在同一 SQLite 提交中保存边界。主会话在 turn/start 固定当轮周期，换日不依赖长度、自然日、旧的上下文压缩窗口或事件重发。pa-agentmsg 仍处理原业务卡与任务，版本事件不再触发旧换日压缩。普通压缩按周期过滤输入。packages/fork/src/plugin.ts 截取本周期完成的事件，生成连续 seq。隔离 DSH 脚本适配器观测到主请求 P1、P1+P2、P2+P3，整理前开的 Voice 保留 P1，新 Voice 的 seed 和模型请求均仅含 P2、P3。
+packages/shell/src/dream.ts 采用 Dream 分支创建时固定的提交切点，包含最后一个 turn/end 以及其后已追加的分支结果。整理期间的新消息留给下个周期。pa-mem 在同一 SQLite 提交中保存边界。主会话在 turn/start 固定当轮周期，换日不依赖长度、自然日、旧的上下文压缩窗口或事件重发。pa-agentmsg 仍处理原业务卡与任务，版本事件不再触发旧换日压缩。普通压缩按周期过滤输入。packages/fork/src/plugin.ts 截取本周期完成的事件，生成连续 seq。隔离 DSH 脚本适配器观测到主请求 P1、P1+P2、P2+P3，整理前开的 Voice 保留 P1，新 Voice 的 seed 和模型请求均仅含 P2、P3。
 ## P16 静态快照
 schema.ts v9，layers.ts 的 cycles 表按提交顺序保存 batch、boundary、end_time、journal_end 和只读快照，含有序双文档、版本及独立反思。cli.ts 在 system 后放一份当轮快照，通知和权限仍在尾部。Info 无快照，已开的分支绑定创建时的周期。持久化 Session 原日志保留。
 ## P17 日间日记

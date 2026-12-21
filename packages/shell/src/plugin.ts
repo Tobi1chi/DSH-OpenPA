@@ -104,8 +104,8 @@ export function apply(ctx: Context, config: Config = {}): void {
         ctx.logger.warn("Dream 未授权 journal_read，保留未处理的日记和主会话");
         return unavailable;
       }
-      if (!ctx.get("paFork") || !ctx.get("paCli")?.restricted) {
-        ctx.logger.warn("Dream 不可用，缺少受限 Fork 环境，保留整理进度");
+      if (!ctx.get("paFork")) {
+        ctx.logger.warn("Dream 不可用，缺少 Fork 服务，保留整理进度");
         return unavailable;
       }
       const pending = (async (): Promise<JobResult> => {

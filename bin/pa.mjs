@@ -4,6 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { requestJob } from "../packages/shell/src/job-requests.ts";
 import { consoleTerminal, requestLogin } from "../packages/shell/src/login.ts";
 const root = resolve(import.meta.dirname, ".."), run = resolve(process.env.PA_RUN ?? join(root, "run"));
@@ -122,7 +123,9 @@ async function start() {
   if (!e.DEEPSEEK_API_KEY && !e.OPENAI_API_KEY) { console.error(`先在 ${join(root, ".env")} 里填 DEEPSEEK_API_KEY`); process.exit(1); }
   const fd = openSync(log, "a", 0o600);
   writeFileSync(fd, `=== start ${new Date().toISOString()}\n`);
-  const child = spawn(bin("dsh"), ["--profile", "pa", "--no-open", "--port", e.PA_PORT || "8765", ...rest], { cwd: join(data, "workspace"), env: e, detached: true, stdio: ["ignore", fd, fd] });
+  const debug = e.PA_LOG_LEVEL === "debug" && e.PA_PI_ROUTES.split(",").includes("openai-codex");
+  const preload = debug ? ["--import", pathToFileURL(join(root,"packages/fork/src/provider-hook.mjs")).href,bin("dsh")] : [];
+  const child = spawn(debug ? process.execPath : bin("dsh"), [...preload, "--profile", "pa", "--no-open", "--port", e.PA_PORT || "8765", ...rest], { cwd: join(data, "workspace"), env: e, detached: true, stdio: ["ignore", fd, fd] });
   closeSync(fd);
   child.once("error", error => { console.error(`DSH 启动失败：${error.message}`); process.exit(1); });
   if (child.pid === undefined) return;
@@ -210,7 +213,7 @@ const commands = {
     console.log(JSON.stringify({
       main:e.PA_MAIN_MODEL, mainEffort:e.PA_MAIN_EFFORT, background,
       recall:e.PA_RECALL_MODEL||background, watch:e.PA_WATCH_MODEL||background,
-      heartbeat:e.PA_HEARTBEAT_MODEL||background, voice:e.PA_VOICE_FORK_MODEL||e.PA_MAIN_MODEL,
+      heartbeat:e.PA_HEARTBEAT_MODEL||e.PA_MAIN_MODEL, voice:e.PA_VOICE_FORK_MODEL||e.PA_MAIN_MODEL,
       dream:e.PA_DREAM_EXPLICIT==="1" ? e.PA_DREAM_MODEL : e.PA_MAIN_MODEL,
       browser:e.PA_BROWSER_MODEL, coding:e.PA_CODING_MODEL, pi:e.PA_PI_ROUTES,
     },null,2));

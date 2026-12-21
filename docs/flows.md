@@ -15,7 +15,7 @@ flowchart TD
   B -->|静默观测| X["保留观测"]
   B -->|需判断| W["Watch 核对"]
   B -->|直达或显式唤醒| P["Main 复核"]
-  W -->|context| C["留作线索"]
+  W -->|context| C["静默追加到 Main"]
   W -->|later| D["留待晨报"]
   W -->|notify 通过检查| P
   P -->|决定提醒| U["im_send"]

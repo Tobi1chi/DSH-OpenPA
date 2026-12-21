@@ -55,7 +55,7 @@ export interface Core {
   morningReceipt(key:string,confirmed:boolean,items?:string[]):void;
   joinTemporary(agent: AgentCard, topic: string): () => void;
   endVoice(topic: string, from: string, transcript: string): void;
-  finishVoice(topic: string, summary?: string): void;
+  finishVoice(topic: string): void;
   // ---- service (docs/parallel-build.md §5) ----
   publish(e: ExternalEvent): Promise<Ack>;
   userMessage(m: UserMessage): Promise<Ack>;
@@ -79,20 +79,20 @@ export interface Core {
   onChange(cb: () => void): () => void;
 
   // ---- agent operations (tools call these). Throw AgentmsgError{code,message} on refusal ----
-  send(from: string, a: SendArgs): SendResult;
-  imSend(agent: string, a: ImSendArgs, capture?: (surfacing: Surfacing) => void): ImSendResult;
+  send(from: string, a: SendArgs, detached?: boolean): SendResult;
+  imSend(agent: string, a: ImSendArgs, capture?: (surfacing: Surfacing) => void, detached?: boolean): ImSendResult;
   recordSurfacing(surfacing: Surfacing): void;
   recordSurfacingReply(reply: SurfacingReply): void;
   recentSurfacings(options?: { days?: number; query?: string }): Surfacing[];
   yesterdaySurfacings(date: string): SurfacingReview[];
   markSurfacing(date: string, id: string, outcome: SurfacingOutcome, evidence: string, ref: string): boolean;
   weeklyStats(): WeeklyStats;
-  raise(from: string, a: RaiseArgs): { id: string; note?: string };
+  raise(from: string, a: RaiseArgs, detached?: boolean): { id: string; note?: string };
   delegated(agent: string, turn: number): void;
-  openTopic(from: string, a: OpenTopicArgs): OpenTopicResult;
+  openTopic(from: string, a: OpenTopicArgs, detached?: boolean): OpenTopicResult;
   readTopic(from: string, a: ReadTopicArgs): TopicView | TopicList;
-  updateCard(from: string, a: UpdateCardArgs): Card;
-  watch(from: string, a: WatchArgs): WatchResult;
+  updateCard(from: string, a: UpdateCardArgs, detached?: boolean): Card;
+  watch(from: string, a: WatchArgs, detached?: boolean): WatchResult;
 
   // ---- host (DSH adapter) side: pull delivery ----
   /** Called at each pre-step. token=true when one of our wake tokens was claimed in this step. userIds = ids of our user messages claimed in this step. */

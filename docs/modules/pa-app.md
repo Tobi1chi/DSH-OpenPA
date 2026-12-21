@@ -27,7 +27,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 1. **装配源码**。递归检出子模块后直接在源码目录开发。工作区安装 DSH 和模块依赖，构建网关、飞书和网页的发行产物。
 2. **启动**。`setup()` 在运行目录生成 `pa` profile 的 `package.json` 和 `cordis.yml`。bundle 先列 DSH Base 和 Web App，再从候选 bundle 里选已安装且未被 `PA_OFF` 排除的模块。飞书与 Telegram 还要求各自的配置文件存在。App 适配器需要自身的配置或加载远程模块。语音要设置 `PA_VOICE_PROVIDER`。profile 自己的 `cordis.patch.yml` 是用户层，只在不存在时建成空层，旧版整份复制的发行配置会被换成空层。启动器把数据目录、工作区、DSH home 和模型路由经环境变量传给 DSH，进程在后台以 `run/data/workspace` 为工作目录运行。重复启动先检查已有进程。
 3. **每日任务**。shell 每 30 秒按北京时间（固定，不读配置）检查每日进度。同名同日期的并发请求复用正在运行的结果。错过当天计划时间后开机补跑，失败半小时后重试。全新数据目录先把当天记为已处理，用户可手动跑当天任务。
-4. **整理与晨报**。`paMemoryDream.run` 固定整理范围，交给 [`dreamDriver`](../../packages/shell/src/dream.ts) 通过 `paFork.create({role: "dream", …})` 开受限分支，限定工具并在结束后释放。shell 发布 `dream.done` 或 `dream.failed`，有 followups 时另发 `dream.followups` 给 Watch。晨报独立发布 `digest.morning`。具体流程见[夜间整理到晨报](../flows.md#流程四夜间整理到晨报)。
+4. **整理与晨报**。`paMemoryDream.run` 固定整理范围，交给 [`dreamDriver`](../../packages/shell/src/dream.ts) 通过 `paFork.create({role: "dream", …})` 继承主会话的工作环境，挂载本次整理工具并在结束后释放。shell 发布 `dream.done` 或 `dream.failed`，有 followups 时另发 `dream.followups` 给 Watch。晨报独立发布 `digest.morning`。具体流程见[夜间整理到晨报](../flows.md#流程四夜间整理到晨报)。
 5. **模型登录**。终端经本地 socket 调用宿主的 DSH `authorization` 和 `credentials` 服务。终端显示网址、验证码或选项，由用户操作；凭据由 DSH 保存。
 
 ## 对外接口

@@ -33,13 +33,13 @@
 | 路径 | 交接内容 |
 |---|---|
 | pa-imgateway · IM 网关 → pa-agentmsg · 消息总线 | 绑定用户来信经 userMessage 进入主人收件箱 |
-| Voice · 通话文字分支 → 主 PA | 通话结束后经总线交接摘要，摘要失败时交接播放记录 |
+| Voice · 通话文字分支 → 主 PA | 经总线增量回流已确认的通话内容，显式委派独立送达 |
 | 主 PA → Coding Worker | 交代目标、工作目录和验证要求，可用 DSH send_message 按名补充条件 |
 | 主 PA → Browser Worker | 交代页面目标和操作边界，用户交还控制权后可按名续叫 |
 | Coding Worker ↔ Browser Worker | 双方可用 discussion 在同一 Topic 交换复现步骤和验证结果 |
 | Coding Worker → 主 PA | DSH 向仍在线的父会话通知结束状态，主 PA 核查改动和测试 |
 | Browser Worker → 主 PA | DSH 向仍在线的父会话通知结束状态，主 PA 核查页面证据或接管请求 |
-| Watch → 主 PA | 宿主审核通过的 notify 建议进入收件箱，由主 PA 决定是否联系用户 |
-| 空闲心跳 → 主 PA | 仅经免打扰和配额检查的建议，由主 PA 判断是否联系用户 |
-| Recall → 主 PA | 并行查证只在同一轮后续步骤补充经宿主重验、去重的引用 |
+| Watch → 主 PA | context 静默追加。notify 经宿主审核再唤醒，由主 PA 决定是否联系用户 |
+| 空闲心跳 → 主 PA | 每次心跳静默追加一条结果供后续 Fork 继承，独立于话题与日记 |
+| Recall → 主 PA | 异步检索结束后经总线静默追加证据或检索状态，关联原始请求 |
 | 夜间整理 → 主 PA | pa-mem 成功提交后，下一周期从新边界读取固定双 L2 与可选回顾 |
