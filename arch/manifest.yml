@@ -62,7 +62,7 @@ plugins:
     id: pa_remote
     stage: 交互
     label: 远程边缘
-    purpose: Go sidecar 通过 Noise IK 加密配对连接，承载控制、设备吊销、浏览器接管与 WebRTC。按配对隔离边缘命令、回执和感知记录，向主 PA 提供节点操作。
+    purpose: Go sidecar 用 Noise IK 认证路径，Hub 在局域网、WebRTC 与中继之间承载消息、文件、边缘命令、扩展和媒体信令。按配对隔离回执、感知与设备吊销，浏览器控制另需租约。
   pa-voice:
     id: pa_voice
     stage: 交互
@@ -180,7 +180,7 @@ flowCalls:
 
 # 代码里看不到、需要说明的连线。
 edges:
-  - { from: pa_remote, to: mobile_app, contract: 已配对的命令下发、状态上报与执行回执, kind: bidirectional }
+  - { from: pa_remote, to: mobile_app, contract: 已配对的命令下发、领取确认、分段计时与执行回执, kind: bidirectional }
   - { from: user, to: pa_imgateway, contract: 聊天消息、按钮回应 }
   - { from: user, to: pa_ui, contract: 网页对话、看板操作 }
   - { from: pa_ui, to: agent_main, contract: 网页对话进主会话 pa-main }
@@ -208,8 +208,8 @@ clients:
   - id: mobile_app
     stage: 交互
     label: PA-Mobile
-    spec: 独立 pa-mobile 仓库。Flutter 提供对话与管理，Android 原生 Sense Runtime 承载实体、JS 程序、事件和自动化。详见 docs/design/mobile-edge.md 与手机仓库 .arch/dashboard.html。
-    refs: [docs/design/mobile-edge.md]
+    spec: 独立 pa-mobile 仓库。Flutter 提供对话与管理，Kotlin 与 Swift 持有 Hub 会话、文件队列和连接诊断。Android 原生 Sense Runtime 承载实体、JS 程序、事件和自动化。详见 docs/design/mobile-edge.md 与手机仓库 .arch/dashboard.html。
+    refs: [docs/design/mobile-edge.md, docs/design/hub-rollout.md]
   - id: pa_journal
     stage: 整理
     label: PA 日记与跨天回顾

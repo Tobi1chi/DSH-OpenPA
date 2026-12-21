@@ -4,6 +4,8 @@
 
 pa-imgateway 是 DSH 与多个聊天平台之间的宿主。适配器负责平台连接和消息翻译，宿主负责主人配对、群聊策略、投递队列、回复路由和审批应答。主 PA 在同一个主会话里处理网页和 IM 的来信。手机聊天用 [App 适配器](../../modules/pa-imgateway/app/src/dsh/plugin.ts)，设备观测走[独立路径](../flows.md#流程一新邮件如何出现)。下文网关包路径相对 `modules/pa-imgateway/gateway/`。
 
+手机 [Hub v2](../design/hub-rollout.md) 复用同一聊天连接。App 适配器负责落盘、续传与按设备授权下载。`device.inbox` 只存电脑，`pa.chat` 提交后凭附件引用发送聊天。运维细节见[协议与回退](../../modules/pa-remote/docs/hub-v2.md)。
+
 ## 设计思路
 
 各平台的账号、按钮、回复窗口和去重能力都不一样。把平台 SDK 放进对话核心，规则就会随通道分叉。现在宿主只依赖 `ChannelAdapter`；主 PA 统一用 `im_send` 对用户发话，正文默认不发给用户。审批沿用 DSH 的轮内工具审批等待，不再另设一套轮外待执行状态。发送结果不明时保留记录，再按平台是否支持幂等发送决定续发方式。[通道决策](../../.arch/ground_truth.md) · [审批取舍](../../.arch/graveyard.md)

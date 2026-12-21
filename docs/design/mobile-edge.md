@@ -1,5 +1,7 @@
 # PA-Mobile 作为边缘节点
 
+跨设备会话、全业务 P2P 切换、文件传输和第三方应用接入见[统一通信 Hub 规格](communication-hub.md)和[当前实施与验收记录](hub-rollout.md)。
+
 > **分期设计**。主机已接入的手机聊天和观测分别见[委派入口](../delegation.md#入口和派工)与[感知分流](../flows.md#流程一新邮件如何出现)。下面的设备与扩展条目包含规划目标。
 
 2026-12-13 一期实施规格。以下条目描述验收目标，开发和真机验证进度分别记录。
@@ -87,3 +89,25 @@ node({node:"p1", action:"result", commandId:"替换为下发时得到的编号"}
 主机命令有效期 60 秒。最近 90 秒内有同步的手机，工具最多等待 24 秒。其余情况立即返回排队状态。只有收到手机回执才返回 completed 或 failed。pending 时继续查询原编号，expired_or_unknown 时先核实设备状态，避免重复触发。重连沿用原命令 ID。配对撤销或令牌轮换时清理原设备的命令、回执和本地感知记录。
 
 通过 `mobile-edge` 来源查询上报明细。主机每小时有同步时清理超过七天的观测和到期超过一天的命令。心跳附最近 12 个实体的时间与引用，超过 30 分钟的状态标为过期。手机每约 20 分钟续报相同状态时，`data.freshnessOnly` 只推进对应实体的最后观测时间，保留原始变化时间和内容，不触发订阅。普通上报只在命中订阅时唤醒；显式 wake 的补发窗口为十分钟。授权撤销前已执行成功的命令可返回 `ok: true, redacted: true`，表示已完成且不含返回值。
+
+## 主机排障
+
+在部署根目录用 Node 运行只读查询，`--data-dir` 指向 PA 数据目录。默认看过去 48 小时，各类明细最多返回 20 条。可按需调到 336 小时、500 条。
+
+```sh
+node modules/pa-remote/bin/pa-mobile-status.ts --data-dir run/data --hours 48 --limit 20
+```
+
+诊断从共享的 `pa-imgateway/app/app.sqlite` 读取。旧库缺少相应表时返回 null。输出使用设备序号，不读取配对密钥、命令参数、返回正文、通知正文或聊天正文。成功握手和重连分别触发连接记录维护，常规同步时按小时检查传输与命令诊断的清理期限，保留窗口为 14 天。撤销配对或轮换令牌会清理关联历史。
+
+| 现象 | 排查方法 |
+|---|---|
+| 不知道是否升级 | 看 `latestClient` 的 runtime、version、build 与 path。旧客户端未声明时为 null。 |
+| 手机一直离线 | 先查 `connections`。openedAt 是认证时刻，lastIn 在线时最多每分钟更新一次，关闭时写入最后收到帧的时间。host_stop 为服务正常停止，host_restart 为重启时发现未闭合的连接，此时 endedAt 是发现时刻。未收到 hello 时没有已认证设备，网关仅写固定警告。 |
+| 分不清停进程还是断网 | 查 `phoneEvents`，对照系统退出原因、服务/Worker 启动、退避、LAN 与 relay 失败、网络恢复。手机本地最近 64 条在下次握手补传，离线期间主机无法直接获知进程状态。 |
+| 感知晚到 | 查 `transfers`。sampledAt → queuedAt → sentAt 是手机采样、排队和发送。receivedAt → forwardedAt 是主机收到到交给 pa-sense。转发成功不等于 PA 已开口。分位数只统计 forwarded，重试沿用首次收到的批次计时。跨机时差会影响 sendToHost 和 sampleToHost，负值保留供诊断。 |
+| 命令等不到回执 | 查 `commands`。createdAt、offeredAt、acknowledgedAt、receiptAt 使用主机时钟。receivedAt、startedAt、finishedAt 使用手机时钟。offers 是主机装入同步响应的次数。提前领取确认和最终回执独立，前者丢失时以最终回执补足手机时钟。 |
+
+超过命令期限后，`expired_not_offered` 表示主机未下发，`expired_unconfirmed` 表示已下发但没有手机领取证据，`missing_receipt` 表示已领取但未收到最终结果，`expired_on_device` 表示手机明确拒绝执行过期命令。迟到的最终回执会更新状态并标记 late。遇到 unknown 或缺少最终回执时先查实际设备状态，避免重复动作。旧命令参数和实际结果的清理期限保持不变。
+
+部署先更新主机的 pa-imgateway/app 与 pa-remote，再更新手机。新版网关将等待 hello 超时和暂时读不到助手信息映射为 1013。旧网关可能发送 4401，导致手机误清配对。
