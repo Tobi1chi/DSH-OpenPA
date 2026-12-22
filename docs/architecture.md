@@ -41,7 +41,7 @@ flowchart TD
 图中箭头展示数据与控制的流向。Web 与 IM 共用同一个主会话以保持语境连续，同时 Web 拥有原生渲染界面；来源连接器支持按需查询（如日程）或事件推送（如新邮件）；`pa-policy` 在接入的读取与动作节点提供内容检查与审批协同；DSH 承载底层工具、审批、会话与模型循环。
 
 - [启动器](../bin/pa.mjs)的 `setup` 先装载 DSH Base 与 Web App，再依据环境、`PA_OFF` 与通道配置装配 Cordis bundle。插件通过 `ctx.provide`、`ctx.get`、`ctx.inject` 与事件钩子协作，按 `core`（领域状态）、`dsh`（会话与工具适配）、`provider`（外部实现）分层解耦。
-- [发行 patch](../profile/cordis.patch.yml)由 `@pa-app/shell` 加载，定义角色、提示、工具与预设；Web 设置写入 `run/home/profiles/pa/cordis.patch.yml`，按同 id 整块生效。发行默认采用 `legacy` 工具模式，也可按需切换为 `cli` 模式。查阅配置生效顺序见[配置层次](config.md)。
+- [发行 patch](../profile/cordis.patch.yml) 由 `@pa-app/shell` 加载，定义角色、提示、工具与预设。Linux（含 WSL）与 macOS 默认 `cli`，原生 Windows 默认 `legacy`。Web 保存到 `run/home/profiles/pa/cordis.patch.yml` 的同 id 项会替换整段配置。见[配置层次](config.md)。
 - 架构视图按感知、注意力、交互、整理、执行与把关、底座六个阶段组织。需要跨模块追踪时，可打开[可展开的交互架构图](../.arch/dashboard.html)与[静态事件目录](../.arch/events.md)。
 
 ## 运行中的角色与消息
@@ -60,7 +60,7 @@ flowchart TD
 
 ### 空闲心跳与事件订阅
 
-当 `idle-main` 定时器到期且 Main 已空闲满 30 秒时，系统可唤醒自主探索。心跳默认沿用主 PA 的模型与工作区，以 `full` Fork 继承当前周期的已提交上下文，追加任务提示并自主行动。可单独指定心跳模型。新用户消息与已启动的心跳并行。每次心跳结束都向主会话静默追加一条结果，下一次 Fork 也能继承。内部话题和日记各自独立保存。`w-0` 作为默认 Watch 处理合格来源事件与 `dream.followups`，用户交办的定时提醒与承诺复查则独立准时运行。详见[分流案例](flows.md#流程一新邮件如何出现)与[Watch 规则](modules/pa-agentmsg.md#结构化订阅)。
+当 `idle-main` 到期且 Main 已空闲满 30 秒时，心跳以 `full` Fork 继承本周期已提交上下文。它按授权查看带来源和时间的观测、最近的内部项目，可自由决定是否探索、续写 Topic、委派工作或联系用户。新来信仍由 Main 并行处理。每次心跳独立交接结果，静默追加本身不启动 Main 推理。内部项目与日记各自保存，主动提醒受打扰规则和每日限额约束。`w-0` 继续筛选合格的来源事件与 `dream.followups`。用户明确登记的提醒独立调度。详见[分流案例](flows.md#流程一新邮件如何出现)与[Watch 规则](modules/pa-agentmsg.md#结构化订阅)。
 
 ## 数据模型与归属
 

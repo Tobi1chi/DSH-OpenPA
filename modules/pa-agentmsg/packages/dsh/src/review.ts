@@ -2,6 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { AgentmsgError, type Core } from "@pa-agentmsg/core";
+import { allowHistory, type HistoryAccess } from "./autonomy.ts";
 
 const string = { type: "string" } as const;
 const required = { ...string, required: true } as const;
@@ -47,6 +48,25 @@ export function mountDreamCards(scope: Context, core: Pick<Core, "reviewCards" |
   }), options);
 }
 
+async function dreamProjects(scope: Context, core: Core, agent: Agent) {
+  const fork = scope.get("paFork");
+  const info = fork?.info(agent);
+  if (info?.role !== "dream" || info.parentId !== "pa-main") return;
+  const parent = scope.agents.get(info.parentId);
+  const memory = scope.get("paCognition" as never) as HistoryAccess | undefined;
+  if (!parent || !memory) return;
+  const authorized = () => scope.agents.get(info.parentId) === parent && fork?.info(agent) === info
+    && scope.tools.get("discussion", parent) && scope.tools.get("dream_topic", agent);
+  if (!authorized()) return;
+  const accepted = new Map<string, string>();
+  for (const { topic, title } of core.forum.projects()) {
+    if (await allowHistory(memory, [title])) accepted.set(topic, title);
+  }
+  if (!authorized()) return;
+  return core.forum.projects().filter(p => accepted.get(p.topic) === p.title)
+    .map(({ topic, title }) => ({ topic, title: clip(title, 120) }));
+}
+
 export function mountBrief(scope:Context,core:Core,main:string,date?:string,allowed?:(a:Agent)=>boolean,
   updates?:(agent:Agent)=>Promise<unknown>){
   scope.tools.register(defineTool({
@@ -67,8 +87,9 @@ export function mountBrief(scope:Context,core:Core,main:string,date?:string,allo
     }
   }),allowed?{when:({agent})=>allowed(agent)}:undefined);
   if(date)scope.tools.register(defineTool({
-    name:"dream_topic",description:"浏览共享主题和修订。archive 填本页消息 ID，选存有长期价值的协作证据。",parameters:{topic:string,after:{type:"integer"},archive:string},output,
-    async execute({topic,after,archive}){
+    name:"dream_topic",description:"浏览共享主题和修订。archive 填本页消息 ID。projects 仅列内部项目编号与标题。",parameters:{topic:string,after:{type:"integer"},archive:string},output,
+    async execute({topic,after,archive},{agent}){
+      if (allowed && (!agent || !allowed(agent))) throw Error("未授权");
       const result=core.forum.execute(main,{op:topic?"read":"ls",topic,after:after??0},true);
       if(archive){
         const m=(result as {updates?:{id:string;from:string;body:string;createdAt:number}[]}).updates?.find(x=>x.id===archive);
@@ -77,7 +98,8 @@ export function mountBrief(scope:Context,core:Core,main:string,date?:string,allo
         if(!observe)throw Error("记忆服务未加载");
         return JSON.stringify(observe({source:"discussion",event:topic+"/"+m.id,at:new Date(m.createdAt).toISOString(),author:m.from,trust:"system",text:"协作意见 "+topic+"/"+m.id+" "+m.from+" "+m.body.slice(0,800)})??"来源已排除");
       }
-      return JSON.stringify(result);
+      const projects = !topic && agent && allowed ? await dreamProjects(scope, core, agent) : undefined;
+      return JSON.stringify(projects?.length ? { ...result as object, projects } : result);
     }
   }),allowed?{when:({agent})=>allowed(agent)}:undefined);
 }

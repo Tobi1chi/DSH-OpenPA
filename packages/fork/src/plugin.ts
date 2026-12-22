@@ -4,14 +4,15 @@ import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
 import { SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { renderPrompt } from "@deepseek-ai/dsh-system-prompt";
 import type {} from "@deepseek-ai/dsh-tools";
+import type {} from "@deepseek-ai/dsh-subagent";
 import type {} from "@deepseek-ai/dsh-working-directory";
 import { bindScopeParent } from "@deepseek-ai/dsh-scope";
 import { createHash, randomUUID } from "node:crypto";
 import { clampOpenAIPromptCacheKey } from "@earendil-works/pi-ai/api/openai-prompt-cache";
 
 import { resultWriter } from "./append.ts";
-import { record, timeline } from "./trace.ts";
-import { committed, project, type History } from "./project.ts";
+import { record, timeline, traceHost } from "./trace.ts";
+import { coldResults, committed, project, type History } from "./project.ts";
 export const name = "pa-fork";
 export const inject = ["agents", "tools", "systemPrompt", "llm"];
 type Role = "fork" | "voice" | "recall" | "dream" | "watch" | "heartbeat";
@@ -48,6 +49,7 @@ declare module "@deepseek-ai/dsh-llm" {
 }
 type Identity = {
   id: string;
+  runId?: string;
   rootId: string;
   parentId: SessionId;
   role: Role;
@@ -71,6 +73,10 @@ export function service(ctx: Context) {
   // Shell publishes a new immutable layout for each committed context. Pin
   // that value alongside the event cut before model resolution can yield.
   const contexts = new WeakMap<Agent, unknown>();
+  const cognition = () => ctx.get("paCognition" as never) as {
+    prepare(agent: Agent): { boundary: number; batch?: string; text?: string } | undefined;
+    inherit(parent: Agent): (branch: Agent) => void;
+  } | undefined;
   // Pi-AI 1.7 indexes sockets by the full ID, but sends only the first 64
   // characters as both prompt_cache_key and session-id on Codex Responses.
   // Keep this encoding at dispatch only. Never rename a DSH session.
@@ -145,12 +151,7 @@ export function service(ctx: Context) {
     ]);
     lifetime.throwIfAborted();
 
-    const cycles = ctx.get("paCognition" as never) as
-      | {
-          prepare(agent: Agent): { boundary: number; batch?: string; text?: string } | undefined;
-          inherit(parent: Agent): (branch: Agent) => void;
-        }
-      | undefined;
+    const cycles = cognition();
     const inherit = cycles?.inherit(parent);
     const cycle = cycles?.prepare(parent);
     const from = cycle?.boundary ?? 0;
@@ -172,8 +173,8 @@ export function service(ctx: Context) {
       ? { provider: model.provider, model: model.model } : undefined;
     const inherited = history === "full" ? contexts.get(parent) : undefined;
     const snapshot = committed(parent);
-    const initialResults = history === "full" && !parent.session.surface.nodes.length
-      ? parent.inbox.nextStep.filter(m => m.source.kind === "pa-fork-result") : [];
+    const initialResults = history === "full"
+      ? coldResults(snapshot.events, snapshot.cut.boundary).filter(r => r.seq >= from).map(r => r.message) : [];
     const seed = project(parent, from, history, recent, pool, replay, snapshot);
     const { cut } = snapshot;
     const track: Identity["track"] = replay ? owner?.info.track ?? "foreground" : "background";
@@ -189,10 +190,11 @@ export function service(ctx: Context) {
     const system = seed.findLast((e) => e.type === "system/message");
     const prompt = system?.data.message.content.length
       ? system.data.message.content.map((b) => (b.type === "text" ? b.text : "")).join("")
-      : renderPrompt(await ctx.systemPrompt.assemble({ scope: parent, signal: lifetime }));
+      : renderPrompt(await ctx.systemPrompt.assemble({ scope: parent, agent: parent, signal: lifetime }));
     const id = SessionId("pa-" + role + "-" + randomUUID());
     const info = Object.freeze({
       id,
+      runId: options.runId,
       parentId: parent.session.id,
       rootId: owner?.info.rootId ?? parent.session.id,
       role,
@@ -207,8 +209,12 @@ export function service(ctx: Context) {
     });
     timeline.publish({
       action: "fork",
+      traceHost: traceHost(ctx.root),
       runId: options.runId,
       sessionId: id,
+      parentSessionId: info.parentId,
+      rootId: info.rootId,
+      role,
       links: [parent.session.id],
       history,
       from,
@@ -250,6 +256,9 @@ export function service(ctx: Context) {
       },
     });
     const { agent } = handle;
+    // Spawn settles back to its direct parent. The heartbeat is a separate
+    // DSH tree, so keep that parent alive without joining Main's own workers.
+    const tree = role === "heartbeat" ? ctx.get("subagents") : undefined;
     for (const message of initialResults) agent.inject(message);
     let busy = false,
       closing: Promise<void> | undefined;
@@ -257,7 +266,9 @@ export function service(ctx: Context) {
       lifetime.removeEventListener("abort", cancel);
       stop.abort();
       active.delete(dispose);
-      closing ??= handle.dispose();
+      closing ??= tree
+        ? tree.drainDescendants([agent]).finally(() => handle.dispose())
+        : handle.dispose();
       return closing;
     }
     function cancel() {
@@ -281,7 +292,10 @@ export function service(ctx: Context) {
       if (busy || agent.status !== "idle") throw new Error("分支忙");
       busy = true;
       const start = agent.session.snapshotEvents().length;
-      const abort = () => agent.cancel({ kind: "user" });
+      const abort = () => {
+        agent.cancel({ kind: "user" });
+        if (tree && !lifetime.aborted) cancel();
+      };
       turn.addEventListener("abort", abort, { once: true });
       const off = ctx.on("agent/assistant-stream", ({ agent: source, frame }) => {
         if (source === agent && frame.type === "chunk" && frame.chunk.type === "text-delta")
@@ -293,7 +307,15 @@ export function service(ctx: Context) {
             ? createUserMessage({ source: { kind: "pa-fork-task" }, content: [{ type: "text", text: task }] })
             : task,
         );
-        await agent.whenIdle();
+        // Same quiescence check as DSH headless. Settlement can start a new
+        // turn (and another delegation) while waitForTreeWork is resolving.
+        for (;;) {
+          await agent.whenIdle();
+          turn.throwIfAborted();
+          if (!tree) break;
+          const seq = agent.session.seq;
+          if (!await tree.waitForTreeWork(agent) && agent.status === "idle" && agent.session.seq === seq) break;
+        }
         turn.throwIfAborted();
         const history = agent.session.snapshotEvents().slice(start);
         const replies = history.filter((e) => e.type === "assistant/message");
@@ -321,7 +343,8 @@ export function service(ctx: Context) {
     setContext(agent: Agent, value: unknown) { contexts.set(agent, value); },
     context: (agent: Agent) => contexts.get(agent),
     inheritedContext: (agent: Agent) => owners.get(agent)?.inherited,
-    appendResult: resultWriter(ctx, shutdown.signal, agent => owners.get(agent)?.signal),
+    appendResult: resultWriter(ctx, shutdown.signal, agent => owners.get(agent)?.signal,
+      (agent): number => cognition()?.prepare(agent)?.boundary ?? 0),
     route,
     cacheRouting,
     info: (agent: Agent) => owners.get(agent)?.info,
@@ -344,9 +367,17 @@ export function service(ctx: Context) {
   };
 }
 export function apply(ctx: Context) {
-  if (process.env.PA_DATA_DIR) ctx.effect(() => record(process.env.PA_DATA_DIR ?? "") ?? (() => {}));
+  const dataDir = process.env.PA_DATA_DIR;
+  const host = traceHost(ctx.root);
+  const committedCycle = () =>
+    (ctx.get("paCognition" as never) as { committedCycle?(): string } | undefined)?.committedCycle?.();
+  if (dataDir) ctx.effect(() => record(dataDir, committedCycle, ctx.root) ?? (() => {}));
+  ctx.on("subagent/start", ({ id, parentSessionId, runId, provider, local }) =>
+    timeline.publish({ traceHost: host, action: "subagent/start", sessionId: id, parentSessionId, runId, provider, local }));
+  ctx.on("subagent/end", ({ id, parentSessionId, runId, provider, local, stopReason }) =>
+    timeline.publish({ traceHost: host, action: "subagent/end", sessionId: id, parentSessionId, runId, provider, local, status: stopReason }));
   ctx.on("session/event", (session, e) => {
-    if (e.seq < session.inheritedEventCount) return;
+    if (!timeline.hasSubscribers || e.seq < session.inheritedEventCount) return;
     if (
       [
         "turn/start",
@@ -368,14 +399,26 @@ export function apply(ctx: Context) {
         attempt?: number;
         message?: { toolCallId?: string; isError?: boolean };
       };
+      const source = e.type === "user/message" ? e.data.source : undefined;
+      const handoff = source?.kind === "pa-fork-result" ? source : undefined;
       timeline.publish({
         action: e.type,
+        traceHost: host,
         sessionId: session.id,
+        parentSessionId: session.header.parentSession,
+        role: session.header.agentPreset,
         turn: data.turn,
         step: data.step,
         attempt: data.attempt,
         callId: data.callId ?? data.message?.toolCallId,
-        status: data.message?.isError ? "error" : "observed",
+        toolName: e.type === "tool/call" ? e.data.name : undefined,
+        sourceKind: source?.kind,
+        sourceRole: handoff?.role,
+        senderSessionId: source?.kind === "subagent-settled" || source?.kind === "agent-message"
+          ? source.senderSessionId : undefined,
+        messageId: e.type === "user/message" ? e.data.id : undefined,
+        runId: handoff?.runId,
+        status: e.type === "turn/end" ? e.data.reason.kind : data.message?.isError ? "error" : "observed",
       });
     }
   });

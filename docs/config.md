@@ -85,11 +85,11 @@
 
 ## 会话分支与命令入口
 
-Main 业务工具默认使用 `legacy`。普通 Fork 继承父会话的执行环境。选择模型、缩短历史和限制工具是独立的配置。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。网页保存过整个插件配置时，以用户层为准。
+Linux（含 WSL）与 macOS 默认使用 `cli`，原生 Windows 默认 `legacy`。显式 `PA_TOOL_MODE` 优先。Web 保存过整个插件配置时，以用户层为准。普通 Fork 继承父会话的执行环境，受限分支按自己的工具授权运行。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。
 
 | 环境变量 | 插件字段 | 可选值和作用 |
 | --- | --- | --- |
-| PA_TOOL_MODE | pa-shell.toolMode | cli 通过 shell 发现和执行业务动作。legacy 使用原生工具 |
+| PA_TOOL_MODE | pa-shell.toolMode | `cli` 从 `pa --help` 查业务命令，另有文字 `im_send` 快捷入口。`legacy` 使用完整原生工具 |
 | PA_SHELL | pa-shell.shellPath | CLI 非交互解释器的绝对路径，默认 /bin/bash，参数由宿主单独传递 |
 | PA_L2_USER_TOKENS | pa-memory.userTokens | 对用户的理解，默认 8192 |
 | PA_L2_SELF_TOKENS | pa-memory.selfTokens | 忆灵的自我理解，默认 8192 |
@@ -124,6 +124,15 @@ Recall、Watch、空闲探索和通话文字分支跨提供商路由时，在 `P
 
 `PA_BACKGROUND_WINDOW` 限制跨模型 Fork 的上下文，宿主按 DSH 的 token 估算计入消息、工具及输出预留。具体用量以模型服务返回值为准。显式设置 `PA_RECALL_HISTORY=recent` 时，Recall 用快照和至多四条近期交流（用户来信和成功回复），跳过历史工具输出。通用 [Fork 的 `recent`](context.md#分支如何取上下文) 则按轮取历史。未获取到主会话已送达的对话时，仅提供快照和本次任务。并行 Recall、Watch 和心跳默认以 `full` 继承本周期已提交的上下文。Watch 可按订阅选择 `recent` 或 `snapshot`。
 
-PA_LOG_LEVEL=debug 开启本地结构化轨迹。PA_TRACE_SESSION 可指定会话，PA_TRACE_MINUTES 默认 15。PA_TRACE_CONTENT 与 PA_TRACE_REASONING 默认 off。显式设置 PA_TRACE_REASONING=provider 会保存适配器返回的推理文本或摘要，每次请求最多 262144 个 UTF-16 码元。按块合并后过滤常见凭据与链接。同 UID 进程仍可读取文件，脱敏后的文本仍可能包含私人信息。轨迹保留 72 小时，容量上限 256 MiB。bin/pa trace list 隐藏正文，bin/pa trace show ID 和 export ID 包含对应文本。请求正文和工具内容保持关闭。
+`PA_LOG_LEVEL=debug` 开启本机结构化轨迹。默认只记录元数据。可用 `PA_TRACE_SESSION` 指定一个会话，限时 `PA_TRACE_MINUTES` 默认 15 分钟。观察 Main、Fork 和委派的全链路时留空会话筛选。以下开关独立生效，默认均为 `off`。
+
+- `PA_TRACE_CONTENT=redacted` 保存发送端捕获的 JSON 正文，包括本次发送的工具定义和历史结果。正文只写入本地诊断文件，过滤环境凭据、常见密钥、链接、附件、签名和推理回放。单次发送超过 8 MiB 时保留字节数与 `oversize` 标记。无法解析时记录 `unavailable`。未覆盖的传输不会用会话历史填补。
+- `PA_TRACE_REASONING=provider` 额外保存适配器返回的推理文本或摘要。每次请求最多 262144 个 UTF-16 码元，按块合并后过滤常见凭据与链接。
+
+轨迹写入 `PA_DATA_DIR/developer-traces/`，目录权限 0700，文件权限 0600。首个周期用 `cycle-initial.jsonl`，Dream 成功提交记忆和主会话边界后，下一条事件写入 `cycle-YYYY-MM-DD.jsonl`。当日只追加。跨午夜、整理失败或重启均沿用已提交的周期。旧分支的 `cycleId` 可早于文件对应的 `logCycle`。
+
+已关闭的轨迹文件超过 72 小时或合计 256 MiB 时移入同目录的 `.trash/`。服务日志逐项列出原文件名和回收站路径。`bin/pa recycle list` 也会列出回收记录。用 `bin/pa recycle recover <ID>` 将其中一份复制到 `run/data/recovered-logs/`。恢复副本不参与活动周期的读取和清理。回收站会占用本地空间。
+
+`bin/pa trace list` 只列元数据。`bin/pa trace show ID` 和 `bin/pa trace export ID` 包含已开启的脱敏正文。查看指定请求时传入 `request.spanId`。同 UID 进程可读取这些文件，脱敏后仍可能包含个人经历和业务内容。建议用隔离数据目录和合成样本复现，分享前逐条检查。
 
 用 `bin/pa trace prefix [ID]` [排查缓存未命中](context.md#排查缓存未命中)。Codex 请求的最新比较基线分 Main、前台分支、后台分支三份，按 72 小时过期，保存在 `run/data/developer-traces/prefix/`。仅写入带本机密钥的 HMAC 指纹、类型及关联元数据。请将 `run/data/.pa-prefix-key` 留在本机，分享排查结果时只使用 `trace prefix` 输出。

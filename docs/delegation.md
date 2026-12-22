@@ -97,7 +97,7 @@ sequenceDiagram
 
 1. **自动结算回报**：DSH 以 `delivery: parent` 追踪任务完成，在父会话在线时自动送达终止状态与最终结果（空闲时排队、忙时插话；若子任务已直接回报则自动去重）。父会话重启恢复后，可结合工作区、共享讨论与未结现状卡随时续叫或推进。
 2. **基于最新条件验收**：Main 对照全部最新要求核查改动、测试结果与关键证据，如实向你汇报已完成项与待补测项，并在现状卡上清晰记录后续动作，由 Main 与你共同把控合并与对外发布节奏。
-3. **核对真实投递回执**：[`im_send`](../modules/pa-imgateway/gateway/packages/dsh/src/im-send.ts)（以及 CLI 模式的 `pa im send` 经 [`dispatch`](../packages/shell/src/cli.ts)）负责向 Web 或已绑定通道发送回复。通过 `paActions` 中的 `outcome` 清晰区分 `confirmed / queued / unknown / failed`，确保交付状态可核验；操作审批与[浏览器接管](flows.md#流程三浏览器事务接管与审批)分别守护动作许可与人工输入控制。
+3. **核对真实投递回执**。CLI 模式的 [`im_send`](../modules/pa-imgateway/gateway/packages/dsh/src/im-send.ts) 可直接发送文字，`pa im send` 经 [`dispatch`](../packages/shell/src/cli.ts) 处理完整参数。用 `paActions.outcome` 区分 `confirmed / queued / unknown / failed`。没有成功回执时，Shell 退出码不能证明送达。Main 的直接子任务运行中，网关暂缓漏回提醒。由心跳派出的子任务向发起它的 Fork 汇报，进入主会话的是心跳交接。
 4. **跨天回溯**：次日跟进进展时，结合现状卡、真实仓库状态以及带出处的[行动与记忆](modules/pa-mem.md#核对共同经历)，即可一目了然。
 
 ## 复核入口

@@ -22,15 +22,48 @@
 
 ### 排查缓存未命中
 
-用 `PA_LOG_LEVEL=debug` 启动后，运行 `bin/pa trace prefix heartbeat` 查看心跳，或用 `bin/pa trace prefix pa-main` 查看主会话。省略筛选词可查看所有已采集请求。每行汇总一次请求的最后一次发送与用量，`bin/pa trace show <parentSpanId>` 可查重试及回退。
+用 `PA_LOG_LEVEL=debug` 启动后，运行 `bin/pa trace prefix heartbeat` 查看心跳，或用 `bin/pa trace prefix pa-main` 查看主会话。省略筛选词可查看所有已采集的发送。每行汇总一次逻辑请求的最后一次发送与用量，`bin/pa trace show <parentSpanId>` 可查重试及回退。
+
+按[诊断设置](config.md#后台模型与开发者轨迹)显式开启 `PA_TRACE_CONTENT=redacted` 后，可以查看最终发出的 JSON。依次核对以下记录。
+
+| 轨迹 | 读取方式 |
+| --- | --- |
+| `request` | 适配前的会话、模型、工具和消息计数。`commonMessages` 与 `previousMessages` 比较这一步的消息前缀。 |
+| `provider.request` | 每次可观测的实际发送各一行。`body` 是脱敏后的正文，`wireModel`、`wireEffort` 取自该 JSON 的模型与推理配置。`bytes` 是原始发送字节数，`attempt` 区分重试。`encoding=zstd` 时，`decodedBytes` 是解压后的大小。HTTP 在发送完请求体时记录，不能单凭此行断定服务端受理。 |
+| `usage` | 通过 `parentSpanId` 与同一 `request.spanId` 关联。`inputTokens` 是缓存之外的输入，`cacheReadTokens` 和 `cacheWriteTokens` 另列。`outputTokens`、`totalTokens`、`reasoningTokens` 取 DSH 适配器返回值，缺项显示 `null`。 |
+| `finish`、`interrupted` | `wireAttempts` 和 `wireStatus` 说明实际捕获情况。`usageReported=false` 表示没有用量事件。 |
+
+沿 `fork` 的 `parentSessionId`、`boundary` 和 `runId` 查看分叉。每次委派按 `runId` 配对 DSH 的 `subagent/start`、`subagent/end`，再按子会话 ID 查看 Coding 或 Browser。父会话收到的 `subagent-settled` 带有 `senderSessionId`。工具执行按 `callId` 配对 `tool/call` 和 `tool/result`。
+
+主会话中 `sourceKind=pa-fork-result` 的 `user/message` 是已写入历史的静默交接，可按 `sourceRole`、`runId` 核对后续是否发生新请求。
+
+[HTTP 发送观测](../packages/fork/src/transport.ts)跟随 DSH 的模型流，覆盖 Node Fetch 的 `/messages`、`/chat/completions` 和 `/responses`。通过本机回环服务可以对照 DeepSeek 适配器合并扩展字段后的实际 JSON。运行 `node --test --test-concurrency=1 packages/shell/test/trace.test.ts` 检查捕获、脱敏、并发请求和换日。回环用量是模拟数据。
+
+Codex 另有 `provider.prefix` 指纹比较。
 
 1. 先看 `reference` 和 `restored`。主会话与前台 Fork 首步优先对比最近一次 Main 请求，后续步骤对比本会话上一步。后台轨及尚无 Main 基线的前台分支以同轨上一分支首步为参照（`peer`）。分支独有的任务提示往往从这里开始分叉，`peer-difference` 是定位线索。首次采集显示 `baseline`，从磁盘恢复参照时标记 `restored=true`。
 2. `commonItems` 与 `previousItems` 相等表示完整保留旧输入。若不等，查看从零开始的 `firstChangedItem`、`firstChangedField` 和前后类型，再对照适配前 `request` 的 `commonMessages`。结合换日、压缩或 Fork 取快照的时机判断变化是否符合预期。
 3. 工具、请求参数、路由和部分请求头分别比较。用 `firstChangedTool` 定位工具下标。WebSocket 增量续传时，`count` 记录逻辑输入项数，`sentItems` 记录实际发送项数。缓存命中量看 `cacheReadTokens`，缓外输入看 `inputTokens`。缺少用量事件时不估算。
 
-实现见 [Provider 发送位置](../packages/fork/src/provider-hook.mjs) 和 [指纹比较](../packages/fork/src/prefix.ts)。当前覆盖 Pi-AI 1.7.0 的 OpenAI Codex Responses WebSocket 与 SSE。启动器仅在调试模式且启用该路由时加载探针。版本或发送位置不匹配时发出告警，保留原始请求流程。
+实现见 [Codex 发送位置](../packages/fork/src/provider-hook.mjs) 和 [指纹比较](../packages/fork/src/prefix.ts)。当前覆盖 Pi-AI 1.7.0 的 OpenAI Codex Responses WebSocket 与 SSE。启动器仅在调试模式且启用该路由时加载该探针。版本或发送位置不匹配时发出告警，保留原始请求流程。WebSocket 续传时，正文只包含这次发送的增量帧。
 
-**两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维；模型侧的 `PA_TOOL_MODE` 发行默认采用原生工具（`legacy`），也可切换为 `cli` 模式——在模型工具表中聚焦保留 `shell` 与获准的 `coding / browser / send_message`，业务动作通过 Shell 内 [`pa`](../packages/shell/cli/pa) 命令（如 `pa im send`）经 `PA_CHANNEL` 路由回当前角色与工具视图的 `dispatch`。命令签名演进时，契约跟踪自动在后续请求中附上变更说明与帮助入口；实际权限由工具筛选、命令分派、沙箱与审批层共同保障。[接口与配置](config.md#会话分支与命令入口)
+**两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维。模型侧 Linux 和 macOS 默认 `cli`，原生 Windows 默认 `legacy`。CLI 工具表保留 `shell` 与获准的 `coding`、`browser`、`send_message`、纯文字 `im_send`。运行 `pa --help` 可以发现可用命令，运行 `pa im send --help` 查看指定通道、附件、语音等参数。Shell 内 [`pa`](../packages/shell/cli/pa) 经 `PA_CHANNEL` 回到当前角色的 `dispatch`。原生命令和 CLI 使用同一审批及结果通道，实际授权由宿主执行。工具契约变更在后续请求中提示。见[配置](config.md#会话分支与命令入口)。
+
+### 工具声明与调用授权
+
+主会话、通用 Fork、Heartbeat、Voice、Recall、Watch、Dream 共用主会话的模型侧声明。独立派出的 Coding、Browser 保留自己的工具表。系统从主会话实际发送的工具表取名称、参数、顺序和说明。在主会话首次推理前，由 DSH 按当前模型和授权组装一次。分支任务和当次权限放在消息末尾。切换模型、缩短历史或切换周期时，仍须分别检查消息前缀。
+
+| 场景 | 可执行范围 |
+| --- | --- |
+| 继承工作区的会话 | 保留角色原有工具和审批。父会话撤销的命令不可继续使用 |
+| Recall、Dream 的隔离 CLI | 在临时目录调用隔离 Shell。业务操作通过私有通道回到当前分支的 DSH 工具集 |
+| 无 Shell 的 Watch、原生 Dream 等 | 共用声明中的 `pa_branch` 只在受限分支绑定。操作名看分支当前清单。只传 `tool` 查参数，另传 `json` 对象字符串执行。Watch 只读已授权资料，Dream 的写入必须绑定当前事务 |
+
+例如 Watch 可用 `pa_branch({"tool":"source_read","json":"{\"ref\":\"desk:1\"}"})` 核对本批引用。若已直接声明同名工具，按原生入口调用。宿主只将分支已获准且主工具表缺少的特定操作绑定到这个入口。它没有命令解释器。Main 不注册该操作，分支不能借此发消息、派工或启动其他命令。插件自定义的额外工具或不同参数结构需要保留各自真实声明，可能导致工具表差异。
+
+同一会话内，工具变更仍在出现变化时追加一次。新分支的首步只建立自己的比较基线。DSH 环境快照只有协作指引消失时，模型看到一条短更新。工作目录、文件策略、审批或自定义内容改变时仍保留完整快照。声明共享不转移工具集，实际调用按当前 Agent、注册关系、步骤授权、上级限制、审批和执行前检查决定。
+
+实现见[声明装配](../packages/shell/src/fork-view.ts)、[分支专用入口](../packages/shell/src/branch-tool.ts)和[权限回归](../packages/shell/test/fork-view.test.ts)。
 
 ## 分支如何取上下文
 
@@ -83,7 +116,7 @@ flowchart TD
 
 | 到达时机 | 静默追加 |
 | --- | --- |
-| 主会话从未开始过推理 | 先持久化到静默收件箱，完整 Fork 立即可读。首次推理时由 DSH 建立系统消息，再按顺序接入 |
+| 主会话尚无首轮历史 | DSH 将静默交接记为收件箱事件，完整 Fork 立即可读。正常关闭清空队列后，按原编号恢复本周期的交接。首次推理由 DSH 建立系统消息，再按顺序接入一次。Dream 成功只截到分叉时的事件，期间新增的交接继续保留 |
 | 已初始化的主会话空闲 | 直接进入会话历史，不等待下一条用户输入 |
 | 主会话还有工具结果待处理 | 先完成工具调用与结果配对，在本来就会发生的下一个推理步骤带入 |
 | 主会话已决定结束 | 在安全边界写入，不为这条结果追加推理步骤 |
@@ -116,7 +149,7 @@ flowchart TD
 
 1. **即时线索（本步）**：快速路径在约 350 ms 预算内执行 L1 `smartgrep`，返回至多 5 条高相关候选（配置重排时按分数优选，否则按原短语精确匹配）。
 2. **后台深入查证（并行）**：具备经历与记忆权限时，Recall 分支在后台顺着线索查阅 L0/L1（至多 6 步，并行路径时限 45 秒，串行配置 15 秒），只采纳其实际查阅或已核验的来源引用。
-3. **跨轮回传**。即使原轮已经结束或用户发来新消息，检索仍可完成。宿主复核权限、有效性与引用，向原会话追加新增证据。没有新增内容也留下完成提示，失败与未执行单独说明。
+3. **跨轮回传**。检索可跨步或跨轮返回。宿主复核引用、权限、周期和有效性，在原会话仅追加新证据。相同引用的正文或来源变化时可以再次交付。没有增量、取消、超时或不可用只记诊断，缺少召回块本身无法说明检索状态。
 
 ## 跨过一次换日
 

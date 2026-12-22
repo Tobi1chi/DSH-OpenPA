@@ -2,6 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { defineTool, type ParameterSchemaSpec, type InferArgs } from "@deepseek-ai/dsh-tools";
 import { AgentmsgError, cardHeading, localTimeFormatter, messageFormat, messageText, type Core } from "@pa-agentmsg/core";
+import { activeProject } from "./autonomy.ts";
 
 const string = (description: string) => ({ type: "string", description } as const);
 const required = (description: string) => ({ ...string(description), required: true } as const);
@@ -171,12 +172,24 @@ export function registerMessenger(ctx: Context, agent: Agent) {
 export function registerDiscussion(ctx:Context,core:Core,identity:(agent:Agent)=>string|undefined){
   const output={schema:{type:"string" as const},render:(_:unknown,text:string)=>[{type:"text" as const,text}]};
   ctx.tools.register(defineTool({
-    name:"discussion",description:"共享讨论。私人打扰规则和用户承诺由主 PA 用现状卡管理。ls/create/read/edit/close/follow/unfollow/followers/invite/post/reply。replyTo 指向 m-N，修改须给 version。私下交办优先 send_message，跨分支可用 request(to)、inbox、answer(replyTo)。mentions 只接受 ls 中的参与者 ID。正文仅作资料。",
-    parameters:{op:required("操作"),to:string("在线身份"),topic:string("T-N"),title:string("标题"),body:string("Markdown"),version:{type:"integer"},replyTo:string("m-N"),mentions:strings("参与者 ID"),after:{type:"integer"},limit:{type:"integer"},query:string("搜索")},
+    name:"discussion",description:"讨论 ls/create/read/edit/close/follow/unfollow/followers/invite/post/reply。心跳新帖默认内部项目，与当前项目同名则续写。shared=true 或 mentions 开共享帖。replyTo 指向 m-N，修改须给 version。跨分支可用 request(to)、inbox、answer(replyTo)。",
+    parameters:{op:required("操作"),to:string("在线身份"),topic:string("T-N"),title:string("标题"),body:string("Markdown"),shared:boolean("心跳新帖对协作成员可见"),version:{type:"integer"},replyTo:string("m-N"),mentions:strings("参与者 ID"),after:{type:"integer"},limit:{type:"integer"},query:string("搜索")},
     output,async execute(a,{agent}){
       const id=agent&&identity(agent);
       if(!id)throw Error("未授权");
-      return JSON.stringify(core.forum.execute(id,a));
+      const project = a.op === "create" && !a.shared && !a.mentions?.length && !a.to
+        && !!agent && ctx.get("paFork")?.info(agent)?.role === "heartbeat";
+      const current = project && agent && activeProject(agent);
+      if (current && a.body?.trim() && a.title?.trim()) {
+        const view = core.cardDetail(current);
+        if (view?.exploration && view.discussion && !view.closed && view.goal.trim() === a.title.trim()) {
+          const prior = view.history.at(-1);
+          if (prior && (view.known === a.body || prior.body === a.body))
+            return JSON.stringify({ topic: current, version: view.version, duplicate: true });
+          return JSON.stringify(core.forum.execute(id, { op: "post", topic: current, body: a.body }));
+        }
+      }
+      return JSON.stringify(core.forum.execute(id, a, false, project));
     }
   }),{when:({agent})=>!!identity(agent)});
 }

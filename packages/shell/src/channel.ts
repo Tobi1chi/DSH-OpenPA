@@ -4,17 +4,14 @@ import { once } from "node:events";
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, chmodSync, existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { arch, homedir, release, type } from "node:os";
+import { arch, homedir, type } from "node:os";
 
 export const client = resolve(import.meta.dirname, "../cli");
 export const quote = (v: string) => "'" + v.replaceAll("'", "'\\''") + "'";
 export function environment(path: string, cwd: string) {
   if (!isAbsolute(path)) throw new Error("Shell 需要绝对路径 " + path);
   accessSync(path, constants.X_OK);
-  const version = execFileSync(path, ["--version"], { encoding: "utf8", timeout: 3000 }).match(/\d+\.\d+(?:\.\d+)?/)?.[0] ?? "unknown";
-  const os = process.platform === "darwin" ? "macOS " + execFileSync("/usr/bin/sw_vers", ["-productVersion"], { encoding: "utf8" }).trim() : type() + " " + release();
-  return ["Environment:", "OS: " + os + " (" + arch() + ")", "Shell: " + path + " " + version,
-    "CWD: " + cwd, "Timezone: " + Intl.DateTimeFormat().resolvedOptions().timeZone].join("\n");
+  return `${type()} ${arch()} · ${path} · ${cwd}`;
 }
 
 export function failure(code: number, message: string) {

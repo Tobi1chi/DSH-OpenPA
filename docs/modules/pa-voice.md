@@ -18,9 +18,9 @@ pa-voice 管通话、播放、打断和语音消息。按配置选择语音服�
 
 1. Web 或 App 接入通话，发送音频与控制消息；厂商返回音频、转写和发言时机。用户抢话时先停止当前播放。
 2. 配置了流水线工具时，`openBranch` 经 `paAgentmsg.openVoice` 和 [`openVoiceBranch`](../../modules/pa-agentmsg/packages/dsh/src/voice.ts) 创建可多轮复用的文字分支，绑定本次通话的话题和操作。正文用于播报。通话分支可在继承的权限内处理日程和日记。需要跨通话继续的工作可明确委派给 Main。
-3. 走任务委派接口时，优先由 `agentmsg-delegator.ts` 将语音请求交给总线。未装总线时使用 `session-delegator.ts` 对接 DSH 主会话。
+3. 走任务委派接口时，优先由 `agentmsg-delegator.ts` 将语音请求交给总线。未装总线时使用 `session-delegator.ts` 对接 DSH 主会话。正文只带通话转交标记、口语要求和任务。修订时保留简短的原请求与关联键。未播结果单独标记。宿主从通道与请求编号识别转交，避免把播报提示写成用户原话。跨模型投影用 `delegatedVoice` 保留转述身份，去掉原始通话路由。
 4. 通话原文留在语音侧。确认记录包括用户最终转写、文字输入和有完整播放回执的回复。中途打断时不按时间比例推测用户听到了哪些字。Iroh 语音桥接端播放队列的回执只能证明链路进度。
-5. 挂断后，同一个 Voice 分支根据确认记录生成一份摘要。Agent Message 按通话编号去重，静默追加摘要，不唤醒 Main。摘要为空或生成失败时不回传原文。明确委派仍在通话中实时送达，不附带最近几句转写。
+5. 挂断后，同一个 Voice 分支根据确认记录生成一份摘要，工具执行和对外播报均由宿主关闭。Agent Message 按通话编号去重，静默追加摘要和话题编号。超过 500 字时，Main 只收到首尾节选，完整摘要可按话题编号查阅。摘要为空或生成失败时，原文留在语音侧。只有明确委派会在通话中交给 Main 处理。PA Mem 按系统来源保存摘要，需独立依据才能据此更新对用户的长期判断。
 
 ## 对外接口
 
@@ -35,6 +35,8 @@ pa-voice 管通话、播放、打断和语音消息。按配置选择语音服�
 `dataDir` 下的 `voice.sqlite` 保存转写、任务和送达状态，只记已经听到的助手文本，不留原始音频。访问令牌 `token` 和带令牌的完整地址 `url.txt` 权限均为 0600。
 
 ## 测试
+
+主仓下运行 `node --test packages/shell/test/dream-voice.test.ts`，使用真实 DSH 与 Agent Message、模拟模型及播放回执，核对实时委派、重复挂断、静默交接和下一轮 Main 的实际输入。音频采集与外部语音服务另测。
 
 `npm test`、`npm run typecheck`；`npm run demo` 用假厂商启动演示。测试覆盖打断、连续对话、委派、取消、重连、重启恢复和归档。对照 [Cordis 生命周期测试](../../modules/pa-voice/packages/dsh/test/plugin.test.ts)、[语音组件测试](../../modules/pa-voice/packages/dsh/test/speech-components.test.ts)与 [Voice 分支换日测试](../../packages/shell/test/branches.test.ts)。
 

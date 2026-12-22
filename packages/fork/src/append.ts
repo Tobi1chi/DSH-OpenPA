@@ -1,6 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
+import { coldResults, initialReceipts } from "./project.ts";
 
 type Role = Extract<UserMessage["source"], {kind: "pa-fork-result"}>["role"];
 type Pending = {
@@ -19,7 +20,8 @@ const keyOf = (role: Role, id: string) => role + ":" + id;
 
 // During a turn, keep passive input outside nextStep: any item there can
 // re-open sampling after a final answer. A Session commit is the receipt.
-export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (agent: Agent) => AbortSignal | undefined) {
+export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (agent: Agent) => AbortSignal | undefined,
+  boundary: (agent: Agent) => number) {
   const lanes = new WeakMap<Agent["session"], Lane>();
   function laneFor(agent: Agent) {
     const session = agent.session;
@@ -27,10 +29,11 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
     if (!lane) {
       lane = { pending: new Map(), receipts: new Map() };
       for (const event of session.snapshotEvents(session.inheritedEventCount)) {
-        if (event.type !== "user/message") continue;
-        const source = event.data.source;
-        if (source.kind === "pa-fork-result")
-          lane.receipts.set(keyOf(source.role, source.runId), event.data.id);
+        for (const message of event.type === "user/message" ? [event.data] : initialReceipts(event)) {
+          const source = message.source;
+          if (source.kind === "pa-fork-result")
+            lane.receipts.set(keyOf(source.role, source.runId), message.id);
+        }
       }
       lanes.set(session, lane);
     }
@@ -86,12 +89,24 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
       const hadInput = claimed.length > 0;
       const decision = await next();
       const lane = lanes.get(agent.session);
-      if (decision.kind !== "enter" || signal.aborted || !lane?.pending.size) return decision;
+      if (decision.kind !== "enter" || signal.aborted) return decision;
       // Empty initial/filtered wakes must stay empty. Ordinary tool continuations
       // already have a next step, even with no newly claimed messages.
       if (!decision.messages.length && (step === 1 || hadInput)) return decision;
-      const messages = [...decision.messages];
+      const cold = !agent.session.surface.nodes.length ? coldResults(agent.session.snapshotEvents()) : [];
+      if (!cold.length && !lane?.pending.size) return decision;
       const queued = [...agent.inbox.nextStep, ...agent.inbox.nextTurn];
+      let messages = [...decision.messages];
+      if (cold.length) {
+        // Keep live claims in their original position. Only missing receipts
+        // from this cycle predate the newly claimed input after a restart.
+        const from = boundary(agent);
+        const existing = new Set([...claimed, ...messages, ...queued].map(m => m.id));
+        const expired = new Set(cold.filter(r => r.seq < from).map(r => r.message.id));
+        const restored = cold.filter(r => r.seq >= from && !existing.has(r.message.id)).map(r => r.message);
+        messages = [...restored, ...messages.filter(m => !expired.has(m.id))];
+      }
+      if (!lane?.pending.size) return { ...decision, messages };
       for (const item of lane.pending.values()) {
         if (item.admitted) continue;
         if (queued.some(m => !item.later.has(m.id))) break;
@@ -103,6 +118,8 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
     }, { prepend: true });
     stale = false;
   }
+  // A resumed session may take its first step before a new producer appears.
+  attach();
 
   return async function appendResult(parent: Agent, role: Role, runId: string, text: string,
     options: { signal?: AbortSignal; beforeCommit?(): void } = {}) {
@@ -156,6 +173,7 @@ export function resultWriter(ctx: Context, shutdown: AbortSignal, lifetime: (age
       // Persist early results in the non-waking inbox until that step.
       if (!parent.session.surface.nodes.length) {
         parent.inject(message);
+        lane.receipts.set(key, message.id);
         done.resolve(message.id);
         return;
       }

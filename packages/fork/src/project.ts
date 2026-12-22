@@ -1,5 +1,5 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
-import { ToolCallId } from "@deepseek-ai/dsh-llm";
+import { ToolCallId, type UserMessage } from "@deepseek-ai/dsh-llm";
 import { deriveEventMessage, foldSurface, SessionSeq, type SessionEvent } from "@deepseek-ai/dsh-session";
 
 export type History = "full" | "recent" | "snapshot";
@@ -14,6 +14,45 @@ function identity(value: object) {
 }
 const mirrors = new WeakMap<Agent, Map<string, Entry>>();
 
+// DSH records a non-waking injection as a durable splice. Normal disposal
+// clears the queue, but a passive result already acknowledged by the host
+// remains part of the committed history. Never replay ordinary inbox items.
+export function initialReceipts(event: SessionEvent): UserMessage[] {
+  return event.type === "agent/inbox/spliced" && event.data.target === "next-step"
+    ? event.data.inserted.filter(m => m.source.kind === "pa-fork-result") : [];
+}
+
+export function coldResults(events: readonly SessionEvent[], through = events.length) {
+  const entries = new Map<string, { seq: number; message: UserMessage }>();
+  for (let i = 0; i < through; i++) {
+    const event = events[i];
+    // After first admission the visible surface is authoritative, including
+    // compaction and replacement. Nothing may be resurrected behind it.
+    if (event.surfaceOp) return [];
+    for (const message of initialReceipts(event))
+      entries.set(message.id, { seq: event.seq, message });
+  }
+  return [...entries.values()];
+}
+
+/** Carry speaker provenance across sanitized forks without copying the call route. */
+export function isVoiceDelegation(message: Pick<UserMessage, "source" | "id">): boolean {
+  if (message.source.kind !== "user") return false;
+  const source = message.source as { delegatedVoice?: boolean; paMessage?: { channel?: string; id?: string } };
+  const origin = source.paMessage;
+  if (origin) return origin.channel === "voice" && !!origin.id?.startsWith("pa-voice:");
+  return source.delegatedVoice === true || message.id.startsWith("pa-voice:");
+}
+
+function projectedSource(message: UserMessage) {
+  if (isVoiceDelegation(message)) return { kind: "user", delegatedVoice: true };
+  const { kind } = message.source;
+  // A quoted recall block is not a receipt. Keep only the trusted producer
+  // role needed to recognize the existing evidence, without its run ID.
+  if (kind === "pa-fork-result" && message.source.role === "recall") return { kind, role: "recall" };
+  return { kind };
+}
+
 // A committed context can extend past the last turn. Use the same immutable
 // event cut for the branch seed and for advancing the parent's cycle.
 export function committed(agent: Agent) {
@@ -22,7 +61,7 @@ export function committed(agent: Agent) {
   for (let i = boundary; i < events.length; i++) {
     const e = events[i];
     if (e.type === "turn/start") break;
-    if (e.type === "user/message" && (e.data.source.kind === "pa-fork-result" ||
+    if (initialReceipts(e).length || e.type === "user/message" && (e.data.source.kind === "pa-fork-result" ||
       String(e.data.source.kind) === "compact-checkpoint")) boundary = i + 1;
   }
   return { events, cut: Object.freeze({ boundary, endTime: events[boundary - 1]?.time ?? 0 }) };
@@ -167,18 +206,19 @@ export function project(agent: Agent, from: number, history: History, n: number,
       }
       if (!content.length && m.role === "assistant") continue;
       if (m.role === "tool" && !called.has(key(d.turn, d.step, m.toolCallId))) continue;
+      const toolCallId = m.role === "tool" ? pairs.get(key(d.turn, d.step, m.toolCallId)) : undefined;
       const source =
         m.role === "assistant"
           ? { kind: "model", provider: m.source?.provider || "unknown", model: m.source?.model || "unknown" }
           : m.role === "tool"
-            ? { kind: "tool", callId: pairs.get(key(d.turn, d.step, m.toolCallId)) }
-            : { kind: m.role === "system" ? "system-prompt" : (m.source?.kind ?? "user") };
+            ? { kind: "tool", callId: toolCallId }
+            : m.role === "user" ? projectedSource(m) : { kind: "system-prompt" };
       data.message = {
         id: m.id,
         role: m.role,
         source,
         content,
-        ...(m.role === "tool" ? { toolCallId: source.callId, isError: !!m.isError } : {}),
+        ...(m.role === "tool" ? { toolCallId, isError: !!m.isError } : {}),
       };
       if (m.role === "user") {
         Object.assign(data, data.message);

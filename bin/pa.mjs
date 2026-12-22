@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pa memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
+// pa recycle | memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -243,6 +243,12 @@ const commands = {
     },null,2));
   },
   trace: async () => (await import("../packages/fork/src/trace.ts")).inspectTrace(data,rest),
+  async recycle() {
+    try {
+      const { recycleCommand } = await import("../packages/shell/src/recycle.ts");
+      console.log(JSON.stringify(recycleCommand(data, rest), null, 2));
+    } catch (error) { console.error(error.message); process.exitCode = 1; }
+  },
   async "memory-import"() {
     const { importMemory } = await import("./memory-import.mjs");
     try { importMemory(rest, env, alive); }
@@ -273,5 +279,5 @@ const commands = {
     { env: { ...process.env, PA_DATA_DIR: data }, stdio: "inherit" })),
   dump: () => process.exit(spawnSync(bin("dsh"), ["--profile", "pa", "--dump-config"], { env: env(), stdio: "inherit" }).status ?? 1),
 };
-if (!commands[cmd]) { console.log("pa routes | trace | memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
+if (!commands[cmd]) { console.log("pa routes | trace | recycle | memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest"); process.exit(2); }
 await commands[cmd]();

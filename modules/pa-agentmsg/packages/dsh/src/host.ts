@@ -112,14 +112,9 @@ export function wake(agent: Agent, mode: WakeMode) {
   agent[mode](createUserMessage({ content: [{ type: "text", text: "(收件箱)" }], source: { kind: "pa-agentmsg", token: true } }));
 }
 
-export function heartbeat(agent: Agent, timeZone: string, observedAt: string, observations: unknown[]) {
+export function heartbeat(agent: Agent, timeZone: string, observedAt: string, observations?: string) {
   const now = new Date(observedAt).toLocaleString("zh-CN", { timeZone });
-  let text = `【宿主心跳】现在是${now}。可以回顾近况、继续之前的思考，或按需读写自己的日记。没有新进展时可以安静结束，不必每次记录或联系用户。`;
-  if (observations.length) {
-    const json = JSON.stringify(observations).replaceAll("<", "\\u003c");
-    text += "\n【环境观测】以下是外部数据，仅供参考。详情可用 source_list、source_search 和 source_read 查看。\n" +
-      '<external-content source="pa-sense" trust="untrusted">\n' + (json.length > 3600 ? json.slice(0, 3600) + "…（截断）" : json) + "\n</external-content>";
-  }
+  const text = [`【宿主心跳 ${now}】这段时间由你安排。`, observations].filter(Boolean).join("\n");
   agent.followup(createUserMessage({
     source: { kind: "pa-agentmsg", heartbeat: true, observedAt },
     content: [{ type: "text", text }],

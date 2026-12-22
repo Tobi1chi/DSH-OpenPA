@@ -353,7 +353,7 @@ export function scheduler(
               from: "system",
               type: "system",
               topic: cardId ?? m.topic,
-              body: "请复核最新状态，以下仅为建议和证据：" + v.reason.slice(0, 500) + " " + refs.join(" "),
+              body: "【Watch 建议 · 待复核】" + v.reason.slice(0, 500) + " " + refs.join(" "),
               refs,
               fields:{watchRule:String(job.rule), ...(synopsis && m.refs.length ? {watchTitle:synopsis, observedAt:String(m.createdAt)} : {})},
               surfacingCause: delegated(job.rule) ? "reminder" : "notify",

@@ -109,7 +109,7 @@ export function forum(
         log("answer", { messageId: m.id, replyTo: a.replyTo });
         return { id: m.id };
       }
-      if (a.op === "ls") {
+      if (a.op === "ls" || a.op === "list") {
         return {
           agent,
           pending: get<{ n: number }>(
@@ -120,6 +120,7 @@ export function forum(
           topics: all(
             `SELECT 'T-'||t.seq topic, json_extract(card,'$.goal') title,
           json_extract(card,'$.version') version,json_extract(card,'$.closed') closed,f.cursor,
+          CASE WHEN json_extract(card,'$.exploration')=1 THEN 'project' ELSE 'shared' END visibility,
           (SELECT count(*) FROM messages m JOIN revisions r ON r.seq=m.seq LEFT JOIN notices n ON n.seq=m.seq AND n.agent=?
            WHERE m.topic=t.seq AND m.sender<>? AND (m.seq>f.cursor OR n.seq IS NOT NULL)) unread
           FROM topics t LEFT JOIN follows f ON t.seq=f.topic AND f.agent=?
@@ -157,7 +158,7 @@ export function forum(
         if (!target || (a.topic && id !== target.topic)) refuse("reply", "引用不在本话题");
         id = target.topic;
         reply = a.replyTo ?? null;
-        mentions.add(target.sender);
+        if (target.sender !== agent) mentions.add(target.sender);
       }
       for (const who of a.mentions ?? []) if (!members.has(who)) refuse("member", "参与者不可达");
       const row = get<{ card: string; opener: string; opened: number }>(
@@ -297,6 +298,13 @@ export function forum(
   return {
     bind,
     execute,
+    // Only the host can request this index. Dream still cannot peek at,
+    // archive or mark a private discussion read.
+    projects: () => all<{ topic: string; title: string }>(
+      `SELECT 'T-'||seq topic, json_extract(card,'$.goal') title FROM topics
+       WHERE key='forum' AND json_extract(card,'$.exploration')=1 AND json_extract(card,'$.closed')=0
+       ORDER BY json_extract(card,'$.updatedAt') DESC, seq DESC LIMIT 6`,
+    ),
     explore: (title: string, body: string) => execute(main, { op: "create", title, body }, false, true),
     expire,
     stop() {

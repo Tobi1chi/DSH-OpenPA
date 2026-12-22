@@ -50,6 +50,8 @@ function computeWeek(sql: Pick<Store, "all"> | undefined, now: number, timeZone:
 
 export function printWeeklyStats(stats: WeeklyStats, heading = "【上周】"): string {
   const { from, through, outcomes: o, interruptions: i, missed, completed } = stats;
+  if (!i.max && !missed && !completed && Object.values(o).every(n => n === 0))
+    return heading + "\n" + from + " 至 " + through + " 无主动联系或承诺记录。";
   return [
     heading,
     `${from} 至 ${through}：有用 ${o.useful}，中性 ${o.neutral}，嫌烦 ${o.annoyed}，已知 ${o.redundant}，待复查 ${o.pending}。`,

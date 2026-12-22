@@ -300,7 +300,7 @@ test("opening an already stamped database preserves the reaction records and rep
     db.exec("DROP TABLE surfacing_keys; PRAGMA user_version=7");
   }
   const after = setup(t, path);
-  assert.match(after.take("main", 1)?.text ?? "", /【上周】/);
+  assert.match(after.take("main", 1)?.text ?? "", /【上周】\n2026-11-23 至 2026-11-29 无主动联系或承诺记录。/);
   {
     using db = new DatabaseSync(path);
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='surfacing_keys'").get());

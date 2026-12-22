@@ -17,6 +17,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 | `profile/cordis.patch.yml` | 发行配置：主 PA 的模型引用、人设、订阅和工具清单，Coding 与 Browser 预设，shell 的调度参数。`packages/shell/assembly.patch.yml` 是指向它的软链，作为 shell 的 bundle 层加载，排在用户层之前。 |
 | [`packages/fork/src/plugin.ts`](../../packages/fork/src/plugin.ts)、[`project.ts`](../../packages/fork/src/project.ts) | `paFork` 注册、模型路由、历史投影、分支生命周期。 |
 | [`packages/shell/src/cli.ts`](../../packages/shell/src/cli.ts)、`contracts.ts` | 请求装配、CLI 桥接、角色工具视图、工具契约变化提示和 `paActions`。 |
+| [`fork-view.ts`](../../packages/shell/src/fork-view.ts)、[`branch-tool.ts`](../../packages/shell/src/branch-tool.ts) | 主会话与 Fork 共用的声明、分支实际可用操作和受限入口。详见[调用授权](../context.md#工具声明与调用授权)。 |
 | `packages/shell/src/plugin.ts` | 注入当前时间，限制其他会话的 PA 专用工具，注册每日任务和登录代理。 |
 | shell 的 `provider-status.ts`、`client.js` | `/pa-shell/providers` 列出已登录或已配密钥的模型服务商；设置页的夜间整理模型与晨报行。 |
 | shell 的 `daily.ts`、`dream.ts` | 每日调度和完成进度；整理会话、工具白名单、步数和预算，以及整理结果的事件发布。 |
@@ -33,6 +34,7 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 ## 对外接口
 
 - `bin/pa setup|start|stop|restart|status|url|logs|doctor|dump` 处理 profile、进程和诊断；`bin/pa browser|autostart` 安装 systemd 用户服务。
+- `bin/pa recycle list` 列出已移入回收站的日记原始日志和调试轨迹，包括编号、原文件名、字节数和存放位置。`bin/pa recycle recover <ID>` 复制到 `run/data/recovered-logs/` 供核对，保留回收原件和当前周期，不覆盖已恢复的文件。该入口只读取两类宿主管理的日志。
 - `bin/pa mail …`、`sense status`、`pair [码]` 转给相应模块 CLI。`bin/pa login [服务商] [方式]`、`logout <服务商>` 和 `dream|digest` 需要已运行的宿主。
 - `paJobs.run(name: "dream" | "digest", date?: string): Promise<JobResult>` 为手动与计划任务的共同入口。
 - `paJobs.nextDigestAt(): string | undefined`、`onChange(cb): () => void` 给看板预告下次晨报。整理依赖 `paMemoryDream.run`，事件经 `paAgentmsg.publish` 发布。

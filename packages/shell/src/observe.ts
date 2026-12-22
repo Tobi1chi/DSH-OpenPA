@@ -1,9 +1,10 @@
-import { channel } from "node:diagnostics_channel";
 import { randomUUID } from "node:crypto";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { GenerateOptions, StreamChunk } from "@deepseek-ai/dsh-llm";
+import { inDispatch } from "../../fork/src/transport.ts";
+import { redactText } from "../../fork/src/redact.ts";
+import { timeline as trace, traceHost } from "../../fork/src/trace.ts";
 
-const trace = channel("pa.trace");
 // Compare the pre-adapter view. Only counts go to the trace. Model-side
 // token reuse comes separately from usage.cacheReadTokens.
 const previous = new WeakMap<
@@ -38,19 +39,23 @@ function prefixStats(
 	};
 }
 export function observeStream(
-	agent: Agent,
+	agent: Agent | undefined,
 	view: GenerateOptions,
-	stream: AsyncIterable<StreamChunk>,
+	start: () => AsyncIterable<StreamChunk>,
 	context: object,
+	root = agent?.ctx.root,
 ) {
-	if (!trace.hasSubscribers) return stream;
+	if (!trace.hasSubscribers) return start();
 	const started = performance.now();
-	const step = agent.session
+	const step = agent?.session
 		.snapshotEvents()
 		.findLast((e) => e.type === "step/start")?.data;
 	const spanId = randomUUID();
 	const base = {
-		sessionId: agent.session.id,
+		traceHost: root && traceHost(root),
+		sessionId: agent?.session.id ?? view.sessionId,
+		parentSessionId: agent?.session.header.parentSession,
+		purpose: view.purpose,
 		spanId,
 		...context,
 		turn: step?.turn,
@@ -61,18 +66,17 @@ export function observeStream(
 	};
 	const log = (action: string, fields: object) =>
 		trace.publish({ ...base, action, ...fields });
-	log("request", {
-		...prefixStats(agent, view),
-		status:
-			process.env.PA_TRACE_CONTENT === "redacted"
-				? "isolation-unavailable"
-				: "metadata",
-		tools: view.tools?.map((t) => t.name),
-		count: view.messages.length,
-	});
 	return (async function* () {
+		log("request", {
+			...(agent && prefixStats(agent, view)),
+			status:
+				process.env.PA_TRACE_CONTENT === "redacted" ? "pending" : "metadata",
+			tools: view.tools?.map((t) => t.name),
+			count: view.messages.length,
+		});
 		let firstDeltaMs: number | undefined,
 			firstTextMs: number | undefined,
+			usageReported = false,
 			finished = false;
 		const capture =
 			process.env.PA_LOG_LEVEL === "debug" &&
@@ -82,34 +86,14 @@ export function observeStream(
 		let truncated = false;
 		function flush() {
 			for (const [index, parts] of fragments) {
-				let text = parts.join("");
-				for (const [name, value] of Object.entries(process.env)) {
-					if (
-						value &&
-						value.length >= 6 &&
-						/key|token|secret|pass(word)?|cookie|auth/i.test(name)
-					)
-						text = text.replaceAll(value, "[redacted]");
-				}
-				const providerText = text
-					.replace(/https?:\/\/[^\s<>"']+/gi, "[url]")
-					.replace(
-						/(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w.-]+/gi,
-						"[redacted]",
-					)
-					.replace(/\b(?:Bearer|Basic)\s+\S+/gi, "[redacted]")
-					.replace(
-						/((?:api[_-]?key|token|secret|password|authorization|cookie)["']?\s*[:=]\s*)[^\r\n]+/gi,
-						"$1[redacted]",
-					)
-					.replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[redacted]");
+				const providerText = redactText()(parts.join(""));
 				log("provider.reasoning", { index, providerText, truncated });
 			}
 			fragments.clear();
 		}
 		const sizes = new Map<number, number>();
 		try {
-			for await (const chunk of stream) {
+			for await (const chunk of inDispatch(spanId, start)) {
 				if (chunk.type === "reasoning-delta") {
 					sizes.set(
 						chunk.index,
@@ -130,12 +114,16 @@ export function observeStream(
 					firstDeltaMs ??= performance.now() - started;
 				if (chunk.type === "text-delta")
 					firstTextMs ??= performance.now() - started;
-				if (chunk.type === "usage") log("usage", chunk.usage);
+				if (chunk.type === "usage") {
+					usageReported = true;
+					log("usage", chunk.usage);
+				}
 				if (chunk.type === "finish") {
 					flush();
 					finished = true;
 					log("finish", {
 						status: chunk.reason.kind,
+						usageReported,
 						elapsedMs: performance.now() - started,
 						firstTextMs,
 						firstDeltaMs,
@@ -158,7 +146,10 @@ export function observeStream(
 		} finally {
 			flush();
 			if (!finished)
-				log("interrupted", { elapsedMs: performance.now() - started });
+				log("interrupted", {
+					elapsedMs: performance.now() - started,
+					usageReported,
+				});
 		}
 	})();
 }

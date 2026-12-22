@@ -207,8 +207,8 @@ test("real DSH request/reply, shutdown recovery, compaction and owner images", {
   assert.deepEqual(await (await op("owner")).json(), { accepted: true, duplicate: false });
   const inboxWake = await waitFor(() => requests.find(r => r.answer === "SMOKE_AWAKE"), "A to see B's reply");
   const ownerTurn = requests.find(r => r.action?.[0] === "open_topic");
-  assert.match(ownerTurn.messages.join("\n"), /（这轮的正文会直接发给用户，别再 send 给 user 说一遍。）/);
-  assert.match(inboxWake.latest, /SMOKE_REPLY[\s\S]*（这轮的正文用户看不到：.*正文写「无」结束。）/);
+  assert.match(ownerTurn.messages.join("\n"), /（这轮的正文直接发给用户。）/);
+  assert.match(inboxWake.latest, /SMOKE_REPLY[\s\S]*（这轮的正文留在内部。联系用户用 send 给 user。）/);
   assert.equal(requests.filter(r => r.action?.[1].body === "SMOKE_REQUEST").length, 1);
   assert.equal(requests.filter(r => r.action?.[1].body === "SMOKE_REPLY").length, 1);
   assert.equal(requests.filter(r => r.messages.some(m => m.includes("SMOKE_OWNER_INTENT"))).length > 0, true);
@@ -358,7 +358,7 @@ test("real DSH request/reply, shutdown recovery, compaction and owner images", {
   await t.test("real DSH custom request, raise, delegation and background hint", async () => {
     assert.equal((await op("background")).ok, true);
     const bg = await waitFor(() => requests.find(r => r.answer === "SMOKE_BACKGROUND_OK"), "background turn");
-    assert.match(bg.latest, /正文用户看不到/);
+    assert.match(bg.latest, /正文留在内部。联系用户用 send 给 user/);
     for (const mode of ["bubble", "delegate"]) {
       assert.equal((await (await op("throw/" + mode)).json()).accepted, true);
       const raised = await waitFor(() => requests.find(r => r.action?.[0] === "raise"
@@ -396,8 +396,8 @@ test("real DSH request/reply, shutdown recovery, compaction and owner images", {
       const result = requests.find(r => r.action?.[0] === "im_send");
       return result && ownerState("gateway:send") === "done" && result;
     }, "im_send and owner turn settlement");
-    assert.match(sent.messages.join("\n"), /要让用户看到就用 im_send/);
-    assert.doesNotMatch(sent.latest, /正文会直接发给用户|正文用户看不到/);
+    assert.match(sent.messages.join("\n"), /给用户回信调用 im_send\(\{"text":"…"\}\)，送达以通道回执为准/);
+    assert.doesNotMatch(sent.latest, /正文(?:会)?直接发给用户|正文用户看不到|正文留在内部/);
     assert.equal(reminderRow("gateway:send"), undefined);
     const row = db.prepare("SELECT key,delivered FROM deliveries WHERE json_extract(payload,'$.text')='SMOKE_GATEWAY_SENT'").get();
     assert.ok(row?.delivered);

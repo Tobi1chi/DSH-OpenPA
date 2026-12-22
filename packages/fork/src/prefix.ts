@@ -18,6 +18,7 @@ type Send = (
 	headers: Headers,
 	transport: string,
 	reused?: boolean,
+	frame?: string,
 ) => void;
 const pending = new Map<string, Send>();
 
@@ -140,6 +141,7 @@ export function prefixTracker(
 	dir: string,
 	write: (row: Fields) => void,
 	until: number,
+	socket?: (spanId: string, frame: string) => void,
 ) {
 	const base = join(dir, "prefix");
 	const path = (slot: Slot) => join(base, slot + ".json");
@@ -227,9 +229,10 @@ export function prefixTracker(
 			reference = "session",
 			restored = false,
 			attempt = 0;
-		pending.set(id, (body, sent, headers, transport, reused) => {
+		pending.set(id, (body, sent, headers, transport, reused, frame) => {
 			if (Date.now() > until) return;
 			try {
+				if (transport === "ws" && frame) socket?.(spanId, frame);
 				const snapshot = sign(body, headers, spanId, key());
 				if (!attempt++) {
 					baseline = previous;

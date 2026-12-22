@@ -28,11 +28,18 @@ pa-sense 把多种信息源映射为统一的只读条目和可选推送事件�
 3. 网关按序调用 `paAgentmsg.publish` 投递。总线不可用或抛错时保留队列，每 5 秒重试；被拒绝的事件做标记，供命令行排查。已接受或重复的事件删掉 payload，只留 ID 和时间用于去重。
 4. `source_search` 可同时查多个连接器，按时间倒序合并、截断，并列出单个来源的错误。`source_read` 按引用前缀选择连接器，返回指定条目和可选的邻近条目。三个工具都把结果包在 `<external-content … trust="untrusted">` 里。事件方面，只有连接器自己写的状态事件（不含来源原文）可以标 `trust: "system"`，需要直接送达用户时再加 `asked: true`。
 
+### 进入空闲心跳的观测
+
+连接器声明 `observe(since)` 时，普通推送作为观测保留，显式订阅仍可匹配。发行版的心跳 Fork 同时获准使用 `source_list` 和 `source_read` 时，会从本地缓存读取变化摘要。首次查看过去 30 分钟，以后从上次成功心跳的起点继续。过滤或读取抛错时保留原来的观察起点。分支可用引用回查原文，Main 只接收分支最终交接。
+
+宿主把同一引用的最近变化合并，保留来源、采样时间、次数和引用。在约 3600 个字符内按完整条目装入，`omitted` 说明省略的条数，`truncated` 说明文字是节选。手机连接器的通知正文保持在来源。心跳按记忆留存设置过滤，观测摘要和三个读取工具均沿用已配置 PA Policy 的 `watch` 规则与当前会话标识。策略过滤后无法安全恢复 JSON 时只提供状态。
+
 ## 对外接口
 
 - `paSense.register(connector: SourceConnector): () => Promise<void>`；`paSense.unavailable(id, detail, label?): () => Promise<void>`；`paSense.list(since?)`；`paSense.read(ref, around?)`；`paSense.routesMail` 表示邮件是否经 pa-sense 投递。
 - `SourceConnector.start(sink)`、`stop()`，按声明实现 `days(range)`、`search(query, range, limit)`、`read(ref, around?)`；`sink.event(event): Promise<void>` 表明事件已进队列。
 - `source_list({ since? })`；`source_search({ query, source?, from?, to?, limit? })`；`source_read({ ref, around? })`。时间用带时区 ISO，起点包含，终点排除。搜索最多 50 项，邻近读取最多前后各 5 项。
+- `source_list` 近期条目与 `source_search` 搜索结果的正文分别展示至多 120、320 个字符。搜索命中正文时尽量保留命中处的连续原文。长元数据省略，有节选时标记 `truncated: true`，完整内容可按 `ref` 申请读取。
 - 内置的 `sense.mail.new` 带新信引用；`sense.mail.account` 承载邮箱登录状态提醒；`sense.rss.item` 承载新增 RSS/Atom 条目（首次抓取仅归档不推送）。邮件引用形如 `mail:12`，日程和待办引用形如 `calendar:e3`、`calendar:t7`，RSS 引用形如 `rss:<16位哈希>`。
 - `bin/pa sense status` 查看各来源状态和总线拒绝的事件；`bin/pa sense rss list|add|remove|enable|disable|test` 管理 RSS 订阅。[扩展示例](../extend/sources.md)
 

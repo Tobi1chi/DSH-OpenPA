@@ -92,7 +92,7 @@ plugins:
     id: pa_shell
     stage: 底座
     label: 组装与定时
-    purpose: 按角色组装模型请求和工具，分派时固定提示位置。提供 Shell 命令通道，按计划启动 Dream 和发布晨报事件。
+    purpose: 按角色组装请求与工具，分派时固定提示位置。提供命令通道和实际请求诊断。按计划启动 Dream 和发布晨报事件。
 
 # DSH 自带、不属于任何 PA 插件的工具。
 dsh:
@@ -120,14 +120,14 @@ agents:
     stage: 整理
     label: 空闲心跳
     runtime: Heartbeat 从主会话 full Fork 开始，默认跟随主模型与推理档位，可单独指定模型。
-    purpose: 在共享工作区探索问题、验证想法或委派工作。沿用主会话审批规则，每次结束都静默交接结果。
+    purpose: 在授权内查看新观测和内部项目，自行决定是否实验、委派、交流或休息。延续同一 Topic，每次结束都静默交接结果。
     toolFiles: {}
   recall:
     id: agent_recall
     stage: 整理
     label: Recall
     runtime: pa-mem 按需分叉，携带检索任务和预算。工作区可提供线索，记忆引用须通过证据核验。
-    purpose: 核对 L1 事实及 L0 原始记录，只返回读过的引用。异步检索关联原请求，跨轮静默追加证据或完成状态。
+    purpose: 核对 L1 事实与 L0 原文，按原轮次静默追加已读且当前获准的新证据。无增量时只留诊断。
     toolFiles: {}
   watch:
     id: agent_watch
@@ -140,7 +140,7 @@ agents:
     id: agent_dream
     stage: 整理
     label: 夜间整理
-    purpose: Dream 分页读日记，核对原始证据，提出记忆修订与跟进线索。整理成功后按分叉时固定的提交切点换日，保留并发新增的消息。
+    purpose: Dream 分页读日记，查获准的项目索引与原始证据。提交成功按分叉切点换日，保留并发新增的消息。失败沿用原周期。
     # 它的工具来自这些文件（或文件里的某个函数）注册的工具，加上 pa-shell 配置的 dreamExtraTools。
     toolFiles:
       pa-mem: [packages/core/src/dream-tools.ts]
@@ -197,10 +197,12 @@ edges:
   - { from: agent_watch, to: agent_main, contract: context 静默追加。notify 经宿主审核再唤醒，由主 PA 决定是否联系用户 }
   - { from: pa_agentmsg, to: agent_main, contract: 主人来信可插话。工作批次按步领取、轮末结算。定时提醒和直达订阅可唤醒主会话 }
   - { from: pa_agentmsg, to: agent_heartbeat, contract: idle-main 到期且主会话空闲时 Fork，启动后与用户交互并行 }
+  - { from: pa_sense, to: agent_heartbeat, contract: 按来源策略过滤有时间和引用的观测，成功处理后推进游标 }
+  - { from: agent_heartbeat, to: pa_agentmsg, contract: 内部探索可创建和续写项目。共享讨论显式开放，用户联系经过配额与路由检查 }
   - { from: agent_heartbeat, to: pa_journal, contract: 探索成功后由宿主按权限追加日记，交给夜间整理复核 }
   - { from: agent_heartbeat, to: agent_main, contract: 每次心跳静默追加一条结果供后续 Fork 继承，独立于话题与日记 }
   - { from: pa_memory, to: agent_recall, contract: 初步候选、分叉时的可见历史与原始问题 }
-  - { from: agent_recall, to: agent_main, contract: 异步检索结束后经总线静默追加证据或检索状态，关联原始请求 }
+  - { from: agent_recall, to: agent_main, contract: 按原请求交回新增证据，复核当前授权与周期，重复或失效项只记诊断 }
   - { from: pa_memory, to: pa_journal, contract: 按本地日期读取日记，追加带时间和可选出处的条目 }
   - { from: agent_dream, to: agent_main, contract: pa-mem 成功提交后，下一周期从新边界读取固定双 L2 与可选回顾, kind: feedback }
 

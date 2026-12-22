@@ -23,8 +23,8 @@ export interface IdleRun {
   task?: string;
 }
 
-// The host owns the clock. A fork can suggest one next time but cannot
-// unpause itself, edit other watches, or deliver anything directly.
+// The clock reserves the next opportunity. An explicit user-facing tool
+// call has its own delivery authorization, independent of this timer.
 export function idleClock(
   store: ReturnType<typeof openStore>,
   now: () => number,
@@ -77,15 +77,19 @@ export function idleClock(
     return Math.min(t + 24 * 60 * minute, Math.max(at, t + Math.min(10, fallback) * minute));
   }
   function finish(job: IdleRun, outcome: "quiet" | "progress" | "cancelled" | "failed",
-    result: { due?: number; topic?: string; messageId?: string } = {}) {
+    result: { due?: number; topic?: string; messageId?: string; observationsRead?: boolean } = {}) {
     return tx(() => {
       if (!current(job)) return;
       const completed = outcome === "quiet" || outcome === "progress";
       const due = (completed && result.due) || dueFor();
       const messageId = result.messageId;
       const status = completed && messageId ? "appended" : outcome;
+      // An unavailable connector or policy must not consume the observation
+      // window. A confirmed tool write survives a malformed final summary.
+      const observed = completed && result.observationsRead !== false ? job.start : null;
+      const project = completed || outcome === "failed" && messageId ? result.topic ?? null : null;
       run(`UPDATE idle_clock SET run=NULL,due=?,outcome=?,observed=coalesce(?,observed),
-        topic=coalesce(?,topic) WHERE id=1`, due, status, completed ? job.start : null, completed ? result.topic ?? null : null);
+        topic=coalesce(?,topic) WHERE id=1`, due, status, observed, project);
       trace.publish({action:"heartbeat.finish",watchId:"idle-main",runId:job.id,status,messageId,
         topicId:result.topic,elapsedMs:now()-job.start,nextAt:due});
       return { status, messageId };

@@ -31,7 +31,7 @@
           "status": "super_node",
           "type": "super_node",
           "stage": "感知",
-          "spec": "连接器声明可观测状态和事件。网关提供列、搜、读工具，把 sense.<来源>.<种类> 事件逐条送往总线，另给心跳提供状态与聚合变化。\n提供服务：paSense\n使用服务：paAgenda、paAgentmsg、paExperience、paMailSource\n源码工具定义（含兼容接口）：source_list、source_read、source_search\n发布事件：sense.*\n代码：modules/pa-sense",
+          "spec": "连接器声明可观测状态和事件。网关提供列、搜、读工具，把 sense.<来源>.<种类> 事件逐条送往总线，另给心跳提供状态与聚合变化。\n提供服务：paSense\n使用服务：paAgenda、paAgentmsg、paExperience、paMailSource、paPolicy\n源码工具定义（含兼容接口）：source_list、source_read、source_search\n发布事件：sense.*\n代码：modules/pa-sense",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -947,7 +947,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "整理",
-          "spec": "在共享工作区探索问题、验证想法或委派工作。沿用主会话审批规则，每次结束都静默交接结果。\nHeartbeat 从主会话 full Fork 开始，默认跟随主模型与推理档位，可单独指定模型。",
+          "spec": "在授权内查看新观测和内部项目，自行决定是否实验、委派、交流或休息。延续同一 Topic，每次结束都静默交接结果。\nHeartbeat 从主会话 full Fork 开始，默认跟随主模型与推理档位，可单独指定模型。",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -961,7 +961,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "整理",
-          "spec": "核对 L1 事实及 L0 原始记录，只返回读过的引用。异步检索关联原请求，跨轮静默追加证据或完成状态。\npa-mem 按需分叉，携带检索任务和预算。工作区可提供线索，记忆引用须通过证据核验。",
+          "spec": "核对 L1 事实与 L0 原文，按原轮次静默追加已读且当前获准的新证据。无增量时只留诊断。\npa-mem 按需分叉，携带检索任务和预算。工作区可提供线索，记忆引用须通过证据核验。",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -975,7 +975,7 @@
           "status": "solid",
           "type": "agent",
           "stage": "整理",
-          "spec": "Dream 分页读日记，核对原始证据，提出记忆修订与跟进线索。整理成功后按分叉时固定的提交切点换日，保留并发新增的消息。\npaFork 从主会话派生，每晚核对共同证据并独立修订 user 和 self\n静态识别的 PA 工具（另查 DSH 预设与动态授权）：card_close、card_retitle、cards_review、daylog_overview、daylog_result、daylog_turn、dream_brief、dream_exclude、dream_finish、dream_note、dream_preview、dream_topic、history_search、journal_read、journal_write、memory_history、memory_propose、memory_search、negatives、source_list、source_read、source_search、surfacing_mark、surfacing_yesterday",
+          "spec": "Dream 分页读日记，查获准的项目索引与原始证据。提交成功按分叉切点换日，保留并发新增的消息。失败沿用原周期。\npaFork 从主会话派生，每晚核对共同证据并独立修订 user 和 self\n静态识别的 PA 工具（另查 DSH 预设与动态授权）：card_close、card_retitle、cards_review、daylog_overview、daylog_result、daylog_turn、dream_brief、dream_exclude、dream_finish、dream_note、dream_preview、dream_topic、history_search、journal_read、journal_write、memory_history、memory_propose、memory_search、negatives、source_list、source_read、source_search、surfacing_mark、surfacing_yesterday",
           "impl": "built",
           "file_path": "",
           "last_tag": "",
@@ -1307,7 +1307,7 @@
           "last_tag": "",
           "impl": "built",
           "verify": {
-            "level": "none",
+            "level": "unit",
             "date": ""
           },
           "refs": [
@@ -1382,7 +1382,7 @@
           "status": "solid",
           "type": "plugin",
           "stage": "底座",
-          "spec": "按角色组装模型请求和工具，分派时固定提示位置。提供 Shell 命令通道，按计划启动 Dream 和发布晨报事件。\n提供服务：paCli、paJobs\n使用服务：paAgentmsg、paCognition、paFork、paMemoryCommands、paMemoryDream\n源码工具定义（含兼容接口）：shell\n发布事件：digest.morning、dream.done、dream.failed、dream.followups\n代码：packages/shell",
+          "spec": "按角色组装请求与工具，分派时固定提示位置。提供命令通道和实际请求诊断。按计划启动 Dream 和发布晨报事件。\n提供服务：paCli、paJobs\n使用服务：paAgentmsg、paCognition、paFork、paMemoryCommands、paMemoryDream\n源码工具定义（含兼容接口）：shell\n发布事件：digest.morning、dream.done、dream.failed、dream.followups\n代码：packages/shell",
           "file_path": "packages/shell",
           "last_tag": "",
           "impl": "built",
@@ -1496,20 +1496,14 @@
     {
       "from": "stage_base",
       "to": "stage_digest",
-      "contract": "pa-fork · 会话分支 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paExperience；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paCognition；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryCommands；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryDream；pa-shell · 组装与定时 → 夜间整理：按计划从 Main 分叉，挂载当次整理工具并应用整理预算；pa-agentmsg · 消息总线 → 空闲心跳：idle-main 到期且主会话空闲时 Fork，启动后与用户交互并行"
-    },
-    {
-      "from": "stage_digest",
-      "to": "stage_base",
-      "dep": true,
-      "contract": "pa-mem · 记忆 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-mem · 记忆 → pa-shell · 组装与定时：调用 paCli；pa-mem · 记忆 → pa-fork · 会话分支：调用 paFork；夜间整理 → pa-agentmsg · 消息总线：工具 card_close、card_retitle、cards_review、dream_brief、dream_topic、surfacing_mark、surfacing_yesterday"
+      "kind": "bidirectional",
+      "contract": "pa-fork · 会话分支 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paCognition；pa-agentmsg · 消息总线 → pa-mem · 记忆：调用 paExperience；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paCognition；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryCommands；pa-shell · 组装与定时 → pa-mem · 记忆：调用 paMemoryDream；pa-shell · 组装与定时 → 夜间整理：按计划从 Main 分叉，挂载当次整理工具并应用整理预算；pa-agentmsg · 消息总线 → 空闲心跳：idle-main 到期且主会话空闲时 Fork，启动后与用户交互并行 ⇄ pa-mem · 记忆 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-mem · 记忆 → pa-shell · 组装与定时：调用 paCli；pa-mem · 记忆 → pa-fork · 会话分支：调用 paFork；夜间整理 → pa-agentmsg · 消息总线：工具 card_close、card_retitle、cards_review、dream_brief、dream_topic、surfacing_mark、surfacing_yesterday；空闲心跳 → pa-agentmsg · 消息总线：内部探索可创建和续写项目。共享讨论显式开放，用户联系经过配额与路由检查"
     },
     {
       "from": "stage_digest",
       "to": "stage_sense",
-      "kind": "bidirectional",
       "dep": true,
-      "contract": "pa-mem · 记忆 → pa-sense · 来源接入：调用 paSense；夜间整理 → pa-sense · 来源接入：工具 source_list、source_read、source_search ⇄ pa-sense · 来源接入 → pa-mem · 记忆：调用 paExperience"
+      "contract": "pa-mem · 记忆 → pa-sense · 来源接入：调用 paSense；夜间整理 → pa-sense · 来源接入：工具 source_list、source_read、source_search"
     },
     {
       "from": "stage_base",
@@ -1556,9 +1550,14 @@
     },
     {
       "from": "stage_sense",
+      "to": "stage_digest",
+      "contract": "pa-sense · 来源接入 → pa-mem · 记忆：调用 paExperience；pa-sense · 来源接入 → 空闲心跳：按来源策略过滤有时间和引用的观测，成功处理后推进游标"
+    },
+    {
+      "from": "stage_sense",
       "to": "stage_act",
       "dep": true,
-      "contract": "pa-mail · 邮件 → pa-policy · 审查与审批：调用 paPolicy"
+      "contract": "pa-sense · 来源接入 → pa-policy · 审查与审批：调用 paPolicy；pa-mail · 邮件 → pa-policy · 审查与审批：调用 paPolicy"
     },
     {
       "from": "user",
@@ -1584,7 +1583,7 @@
     {
       "from": "stage_digest",
       "to": "stage_interaction",
-      "contract": "空闲心跳 → 主 PA：每次心跳静默追加一条结果供后续 Fork 继承，独立于话题与日记；Recall → 主 PA：异步检索结束后经总线静默追加证据或检索状态，关联原始请求；夜间整理 → 主 PA：pa-mem 成功提交后，下一周期从新边界读取固定双 L2 与可选回顾"
+      "contract": "空闲心跳 → 主 PA：每次心跳静默追加一条结果供后续 Fork 继承，独立于话题与日记；Recall → 主 PA：按原请求交回新增证据，复核当前授权与周期，重复或失效项只记诊断；夜间整理 → 主 PA：pa-mem 成功提交后，下一周期从新边界读取固定双 L2 与可选回顾"
     }
   ]
 }

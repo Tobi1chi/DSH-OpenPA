@@ -15,9 +15,16 @@ import { dreamOutcome, runDream } from "../bin/pa-agentmsg.ts";
 import { contextSources } from "../src/compaction.ts";
 import { createContextManager, decideSwap, excerpts, type SwapState } from "../src/context.ts";
 import { answeredByImSend, delegatedTool, isOurs, isToken, ownerId, ownerMessage, preStep, steerOwner, steerWithAttachments, stripWakeTokens, textOf, turnSettlements, unansweredToolStep, wake, type PaImGateway } from "../src/host.ts";
-import { apply, Config, imSender, promptFor } from "../src/plugin.ts";
+import { apply, Config, imSender, promptFor, watchSourceRefs } from "../src/plugin.ts";
 import { watchSpool, writeSpool } from "../src/spool.ts";
 import { registerMessenger, registerTools } from "../src/tools.ts";
+
+test("Watch binds only this batch of connector refs, including after a Dream", () => {
+  const refs = ["desk:1", "L0/pa-sense%3Adesk:pa-sense%3Adesk%3A1:0", "L1/summary", "L2/user", "desk:1", "mail:inbox:2"];
+  assert.deepEqual([...watchSourceRefs(refs)], ["desk:1", "mail:inbox:2"]);
+  assert.equal(watchSourceRefs(refs.slice(1,4)).size, 0);
+  assert.equal(watchSourceRefs(["bad", ":empty", "s:", "L2/user:card"]).size, 0);
+});
 
 const local = (s: string) => Date.parse(s + "+08:00");
 const at = local("2026-11-29T06:00:00");
@@ -250,7 +257,7 @@ test("fresh context for main includes open and due goals only for its own topics
   assert.doesNotMatch(due, /更新年报/);
   assert.doesNotMatch((fresh.get("b") ?? assert.fail("Expected fresh.get")), /订周五的车/);
   const remembered = manager.lastRemembered("a");
-  assert.match(remembered, /【昨晚记住的】\n这是你自己记住的，不用主动告诉用户/);
+  assert.match(remembered, /^【昨晚记住的】\n2026-12-02/);
   assert.match(remembered, /2026-12-02 \[f123\] 车钥匙在门口/);
   assert.match(remembered, /2026-12-02 \[f124\] 旧地址 → 新地址/);
   assert.match(remembered, /2026-12-02 \[f125\] 已作废：旧电话/);
@@ -268,6 +275,9 @@ test("recent exchanges include only successful im_send text in turn order", () =
     ({ type: "tool/result", data: { message: { toolCallId, isError } } });
   const events = [
     { type: "turn/start" },
+    { type: "user/message", data: { id: "pa-voice:call:17", source: { kind: "user" }, content: content("通话分支转述") } },
+    { type: "user/message", data: { source: { kind: "user", paMessage: { id: "pa-voice:call:19", channel: "voice" } }, content: content("通话任务") } },
+    { type: "user/message", data: { source: { kind: "user", paMessage: { id: "speech-17", channel: "voice" } }, content: content("语音原话") } },
     { type: "user/message", data: { source: { kind: "user" }, content: content("进展如何？") } },
     { type: "assistant/message", data: { message: { content: content("我看看。") } } },
     call("shared", "尚无结果"),
@@ -282,14 +292,14 @@ test("recent exchanges include only successful im_send text in turn order", () =
   const session = { seq: events.length, eventAt: (seq: number) => ({
     ...events[seq], time: local(seq < nextTurn ? "2026-11-28T23:59:00" : "2026-11-29T00:00:00"),
   }) } as unknown as Session;
-  assert.deepEqual(excerpts(session), ["2026-11-28 用户：进展如何？", "2026-11-28 PA：我看看。", `2026-11-28 PA：${"好".repeat(400)}`,
+  assert.deepEqual(excerpts(session), ["2026-11-28 用户：语音原话", "2026-11-28 用户：进展如何？", "2026-11-28 PA：我看看。", `2026-11-28 PA：${"好".repeat(400)}`,
     "2026-11-28 PA：还有一条。", "2026-11-29 PA：后来有进展。"]);
 });
 
 test("the user's tone prompt comes last and keeps its line breaks", () => {
   const main = { id: "a", name: "主PA", main: true, persona: "先说结论。", tone: "说话带点猫味。\n* 技术内容照常用 Markdown。" };
   const text = promptFor(main, [main]);
-  assert.match(text, /先说结论。\n【人格设定】\n[^\n]*协作规则始终适用。\n说话带点猫味。\n\* 技术内容照常用 Markdown。$/);
+  assert.match(text, /先说结论。\n【人格设定】\n说话带点猫味。\n\* 技术内容照常用 Markdown。$/);
   assert.doesNotMatch(promptFor({ ...main, tone: "  " }, [main]), /【人格设定】/);
 });
 
@@ -298,15 +308,11 @@ test("system prompts give the two roles distinct owner-facing directions", () =>
   const worker = { id: "b", name: "日程", can: ["排期"], persona: "短一点。\n先报结果。" };
   const roster = [main, worker];
   const a = promptFor(main, roster), b = promptFor(worker, roster);
-  assert.match(a, /「已经用你的口吻告诉用户」.*自己说过/);
   assert.match(a, /日程.*擅长排期/);
-  assert.match(a, /正文会发给用户.*要带按钮才用 send.*其他轮次正文用户看不到/);
-  assert.match(a, /accepted 只表示在办，failed 是正常的办事结果/);
-  assert.match(a, /收到 raise 要处理或继续 raise，正文写「无」不算处理/);
-  assert.match(b, /其他时候正文没人看得到，答复用 send 发出去/);
-  assert.match(b, /发给 user 的话直接用 PA 的口吻写.*别自称别的助理/);
-  assert.match(b, /短一点。 先报结果。/);
-  assert.ok(a.split("\n").length <= 12 && b.split("\n").length <= 12);
+  assert.match(a, /回复用户时正文直接送达。主动联系或附按钮用 send 给 user/);
+  assert.match(b, /答复用 send，联系用户用 PA 的口吻/);
+  assert.match(b, /短一点。\n先报结果。/);
+  assert.ok(a.length < 120 && b.length < 120);
 });
 
 function registeredTools(core: Core, format?: ReturnType<typeof messageFormat>) {
@@ -597,9 +603,9 @@ test("format config validates reserved names and custom prompt keeps only identi
   const main = { id: "a", name: "主PA", persona: "给出要点。", main: true };
   const roster = [main, { id: "b", name: "日程" }];
   assert.equal(promptFor(main, roster, parsed.prompt),
-    "你是主PA（a），和其他助理一起为同一位用户做事。\n可以找 日程（b）。\n按自定义规则办。\n给出要点。");
+    "你的角色是主PA（a）。\n可以找 日程（b）。\n按自定义规则办。\n给出要点。");
   assert.equal(promptFor(main, roster, "").split("\n").length, 3);
-  assert.match(promptFor(main, roster, null), /accepted/);
+  assert.match(promptFor(main, roster, null), /回复用户时正文直接送达/);
   assert.throws(() => apply({} as Context, Config({ kinds: { " Raise ": {} } })), /系统保留/);
   assert.throws(() => apply({} as Context, Config({ fields: { " BODY ": "重复" } })), /冲突/);
 });
@@ -657,7 +663,7 @@ test("main's background first step receives a delivery hint even with an empty P
     assert.equal(decision.kind, "enter");
     if (decision.kind === "enter") {
       assert.equal(decision.messages.length, kind === "user" ? 1 : 2);
-      if (kind !== "user") assert.match(textOf(decision.messages[1].content), /正文用户看不到/);
+      if (kind !== "user") assert.match(textOf(decision.messages[1].content), /正文留在内部。联系用户用 send 给 user/);
     }
   }
 });
@@ -683,9 +689,9 @@ test("gateway prompts point main to im_send and workers to main by name", () => 
   const worker = { id: "b", name: "信息聚合" };
   const roster = [main, worker];
   assert.match(promptFor(main, roster, null, true),
-    /要让用户看到就用 im_send，不管用户在聊天软件还是网页说话，正文用户看不到。语音来的那轮，正文就是交回的结果，不用 im_send。/);
+    /给用户回信调用 im_send\(\{"text":"…"\}\)，送达以通道回执为准。通话中直接说话。/);
   assert.doesNotMatch(promptFor(main, roster, null, true), /send 给 user/);
-  assert.match(promptFor(worker, roster, null, true), /有话要告诉用户就交给阿主。/);
+  assert.match(promptFor(worker, roster, null, true), /联系用户交给阿主。/);
   assert.doesNotMatch(promptFor(worker, roster, null, true), /发给 user/);
   assert.doesNotMatch(promptFor(main, roster, "自己的规则", true), /im_send/);
 });

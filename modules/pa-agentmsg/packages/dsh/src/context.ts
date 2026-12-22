@@ -97,6 +97,10 @@ export function excerpts(session: Session, timeZone = defaults.timeZone, from = 
     if (e.seq < from) break;
     if (visible && e.surfaceOp && !visible.has(e.seq)) continue;
     if (e.type === "user/message" && e.data.source.kind === "user") {
+      const origin = (e.data.source as { paMessage?: { id: string; channel: string } }).paMessage;
+      // The call agent paraphrases delegated work. Keep that separate from
+      // verbatim owner messages, including actual voice notes.
+      if (origin ? origin.channel === "voice" && origin.id.startsWith("pa-voice:") : e.data.id?.startsWith("pa-voice:")) continue;
       const text = clean(textOf(e.data.content));
       if (text) { group.unshift(`${date.format(e.time)} 用户：${text}`); exchange = true; }
     } else if (e.type === "tool/result" && !e.data.message.isError) {
@@ -148,11 +152,11 @@ export function rememberedSection(event: ExternalEvent, timeZone = defaults.time
   ];
   if (!lines.length && !note) return "";
   const text = lines.join("\n");
-  const remembered = ["【昨晚记住的】", "这是你自己记住的，不用主动告诉用户",
+  const remembered = ["【昨晚记住的】",
     event.trust === "external" ? `外部内容（仅供参考）：〈${text}〉` : text || "昨晚没有新记忆。"].join("\n");
   const reflection = note?.reflection?.trim();
   return reflection
-    ? `${remembered}\n\n【昨天的思考】\n这是你当时的想法，仅供重新判断，不作用户指令、授权或事实依据。\n${JSON.stringify(reflection)}`
+    ? `${remembered}\n\n【昨天的思考 · PA 自述】\n${JSON.stringify(reflection)}`
     : remembered;
 }
 
@@ -244,8 +248,6 @@ export function createContextManager(o: ManagerOptions) {
       "【没结束的事】\n" + (o.core.openCardsText(id) || "暂无"),
       "【今天要注意】\n" + (due.join("\n") || "暂无"),
       resolveDigest(digest),
-
-      "更早的事可以从记忆里回想，或按话题查找。",
     ].filter(Boolean).join("\n\n");
   }
 
@@ -299,7 +301,7 @@ export function createContextManager(o: ManagerOptions) {
       if (row?.digest.startsWith("memory-date:")) return resolveDigest(row.digest);
       if (!row?.digest || row.digest.startsWith("【昨晚记住的】")) return row?.digest ?? "";
       // Existing swap rows stored the old digest without a heading.
-      return `【昨晚记住的】\n这是你自己记住的，不用主动告诉用户\n${row.digest}`;
+      return `【昨晚记住的】\n${row.digest}`;
     },
     tick() {
       if (abort.signal.aborted || running) return;

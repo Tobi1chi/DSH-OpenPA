@@ -118,6 +118,12 @@ export function openStore(path: string,backup=false) {
       ALTER TABLE watches ADD COLUMN expires INTEGER;
       ALTER TABLE inbox ADD COLUMN watch_note TEXT;
     `);
+    // Additive for existing v9 stores. A pending retry keeps its deadline
+    // through a restart or an unrelated inbox recovery.
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('owner_inbox') WHERE name='retry_count'").get()) db.exec(`
+      ALTER TABLE owner_inbox ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE owner_inbox ADD COLUMN failure_code TEXT;
+    `);
     db.exec(`
       CREATE TABLE IF NOT EXISTS notify_quota (day TEXT PRIMARY KEY, used INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS attention_actions (seq INTEGER PRIMARY KEY REFERENCES messages(seq) ON DELETE CASCADE);

@@ -33,7 +33,7 @@ registerHooks({
 					src
 						.replace(
 							ws,
-							'paProviderSend(cacheSessionId,fullBody,requestBody,headers,"ws",reused);\n$&',
+							'const paFrame = JSON.stringify({ type: "response.create", ...requestBody });\nsocket.send(paFrame);\npaProviderSend(cacheSessionId,fullBody,requestBody,headers,"ws",reused,paFrame);',
 						)
 						.replace(
 							sse,

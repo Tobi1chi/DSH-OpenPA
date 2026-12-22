@@ -126,6 +126,52 @@ test("三个工具共用连接器、支持范围和引用并保留外部内容�
   assert.deepEqual(full.items[0], original);
 });
 
+test("broad Sense queries return short exact excerpts; direct reads retain the authorized text", async t => {
+  const { ctx, call } = toolsContext();
+  const gateway = createGateway({ dataDir: dataDir(t), bus: () => undefined });
+  t.after(() => gateway.close());
+  const text = "前".repeat(800) + "柳树" + "后".repeat(900);
+  const item = { ref, at, kind: "note", title: "观察记录", text, meta: { detail: "长".repeat(3000) } };
+  gateway.register(fakeConnector([item]).connector);
+  registerTools(ctx, gateway);
+  const listing = await call("source_list", { since: "2025-01-01T00:00:00Z" });
+  assert.equal(listing.sources[0].recent[0].text, text.slice(0, 120));
+  const { items: [excerpt] } = await call("source_search", { query: "柳树" });
+  assert.equal(excerpt.ref, ref);
+  assert.equal(excerpt.truncated, true);
+  assert.equal(excerpt.meta, undefined);
+  assert.equal(excerpt.text.length, 320);
+  assert.match(excerpt.text, /柳树/);
+  assert.ok(text.includes(excerpt.text));
+  assert.deepEqual((await call("source_read", { ref })).items[0], item);
+});
+
+test("Sense applies the configured policy to the actual session, including direct reads", async t => {
+  const { ctx, call } = toolsContext();
+  const gateway = createGateway({ dataDir: dataDir(t), bus: () => undefined });
+  t.after(() => gateway.close());
+  const secret = "SYNTHETIC_PRIVATE_TEXT";
+  gateway.register(fakeConnector([{ ref, at, kind: "note", text: secret }]).connector);
+  let blocked = false;
+  const checks: string[] = [];
+  ctx.provide("paPolicy" as never, { async inspect(body: string, meta: { sessionId:string; source:string }) {
+    checks.push(meta.sessionId);
+    assert.equal(meta.source, "watch");
+    const safe = blocked ? "[外部内容已隔离]" : "已检查\n" + body.replaceAll(secret, "摘要");
+    return { content: `<external-content source="watch" trust="untrusted">\n${safe}\n</external-content>` };
+  } } as never);
+  registerTools(ctx, gateway);
+  const listing = await call("source_list", { since: "2025-01-01T00:00:00Z" });
+  assert.equal(listing.sources[0].recent[0].text, "摘要");
+  const results = await call("source_search", { query: "" });
+  assert.equal(results.notice, "已检查");
+  assert.equal(results.items[0].ref, ref);
+  assert.equal(results.items[0].text, "摘要");
+  blocked = true;
+  assert.deepEqual(await call("source_read", { ref }), { notice: "感知结果已被策略过滤。" });
+  assert.deepEqual(checks, ["sense-test", "sense-test", "sense-test"]);
+});
+
 test("无效入站会被拒绝，总线拒绝的行可以查并放行后续事件，送达编号按时清理", async t => {
   const dir = dataDir(t);
   const day = 86_400_000;

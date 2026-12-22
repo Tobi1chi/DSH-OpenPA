@@ -83,6 +83,8 @@ export interface Core {
   // ---- agent operations (tools call these). Throw AgentmsgError{code,message} on refusal ----
   send(from: string, a: SendArgs, detached?: boolean): SendResult;
   imSend(agent: string, a: ImSendArgs, capture?: (surfacing: Surfacing) => void, detached?: boolean): ImSendResult;
+  /** Reserve one proactive contact under the live attention settings. */
+  reserveNotification(urgent?: boolean): void;
   recordSurfacing(surfacing: Surfacing): void;
   recordSurfacingReply(reply: SurfacingReply): void;
   recentSurfacings(options?: { days?: number; query?: string }): Surfacing[];
@@ -100,9 +102,9 @@ export interface Core {
   /** Called at each pre-step. token=true when one of our wake tokens was claimed in this step. userIds = ids of our user messages claimed in this step. */
   take(agent: string, p: { turn: number; step: number; token: boolean; userIds?: string[]; attachmentPartIds?: string[]; hasUser?: boolean; acknowledgeWeekly?: true }): Batch | null;
   /** Turn finished. Everything taken in that turn is settled by outcome. */
-  settle(agent: string, p: { turn: number; outcome: "completed" | "error" | "cancelled" | "lost"; lastSuccessfulToolStep?: number; imSendStep?: number }): void;
+  settle(agent: string, p: { turn: number; outcome: "completed" | "error" | "cancelled" | "lost"; lastSuccessfulToolStep?: number; imSendStep?: number; errorCode?: string }): void;
   /** Our user message was discarded from the host inbox before being taken. */
-  userDiscarded(agent: string, id: string, cause: "cancelled" | "lost"): void;
+  userDiscarded(agent: string, id: string, cause: "cancelled" | "lost" | "error"): void;
   /** Agent (re)attached. Everything taken-but-unsettled or queued-to-host becomes pending again, flagged redelivered. `seenIds`: user message ids already visible in the session history. Then pumps. */
   recover(agent: string, p?: { seenIds?: string[] }): void;
   /** Host reports idle (after settle); pumps anything waiting. */

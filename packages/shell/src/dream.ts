@@ -10,7 +10,7 @@ import type { DreamNote, MorningMemoryDigest } from "@pa-mem/core";
 import type { PaAgentmsg } from "@pa-agentmsg/dsh";
 import type {} from "@deepseek-ai/dsh-tools";
 
-const dreamTools = ["daylog_overview", "daylog_turn", "daylog_result", "history_search", "memory_search", "memory_history", "negatives", "memory_propose", "dream_note", "dream_exclude", "dream_preview", "dream_finish"];
+export const dreamTools = ["daylog_overview", "daylog_turn", "daylog_result", "history_search", "memory_search", "memory_history", "negatives", "memory_propose", "dream_note", "dream_exclude", "dream_preview", "dream_finish"];
 export const dreamSourceTools = ["source_list", "source_search", "source_read"];
 
 type NightResult = { status: "done"; note: DreamNote; digest?: MorningMemoryDigest | null } | { status: "failed" };
@@ -48,6 +48,8 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
     if (!parent || !fork) throw new Error("Dream 需要主会话和 Fork 服务");
     if (config.model && (!provider || !model)) throw new Error("请将 PA_DREAM_MODEL 设为 provider/model。");
     if (!config.extraTools.includes("journal_read") || !ctx.tools.get("journal_read", parent)) throw new Error("Dream 缺少 journal_read，保留未处理进度");
+    const cli = ctx.get("paCli");
+    const sandbox = cli?.restricted && cli.enabled(parent);
     const setup: AgentSetup = async (scope, agent) => {
       run.bind(agent.session.id);
       // The transaction grants only this bound agent access to its staging tools.
@@ -77,8 +79,8 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
           || (step < config.maxSteps - 3 && remaining >= estimate * 3 && run.remainingMs >= 60_000)) return decision;
         warned = true;
         const message = createUserMessage({ content: [{ type: "text",
-          text: "额度将尽。先 pa dream note，再单独 pa dream finish。",
-        }], source: { kind: "user" } });
+          text: sandbox ? "额度将尽。先 pa dream note，再单独 pa dream finish。" : "额度将尽。先 dream_note，再单独 dream_finish。",
+        }], source: { kind: "pa-fork-task" } });
         return { ...decision, messages: [...decision.messages, message] };
       });
       // A retry would also consume this night's budget.
@@ -88,29 +90,41 @@ export function dreamDriver(ctx: Context, config: { model: string; extraTools: s
     const followMain = !config.model || (process.env.PA_DREAM_EXPLICIT === "0" && config.model === process.env.PA_DREAM_MODEL)
       || (provider === inherited.provider && model === inherited.model);
     const selection = followMain ? { ...inherited, maxTokens } : { provider, model, maxTokens };
-    const branch = await fork.create({ parent, role: "dream", model: selection, signal, setup });
+    const branch = await fork.create({
+      parent, role: "dream", model: selection, signal, setup,
+      execution: sandbox ? "sandbox" : "restricted",
+      allowTools: ["memory_deep_search", ...config.extraTools],
+    });
     try {
       run.startFork?.(branch.cut.boundary, branch.cut.endTime);
       const rules = ctx.get("paAgentmsg")?.attentionRules();
-      const {firstDay,lastDay} = run.journal;
+      const { firstDay, lastDay } = run.journal;
+      const command = (name: string, route: string) => sandbox ? "pa " + route : name;
+      const granted = (name: string) => !!ctx.tools.get(name, branch.agent);
+      const since = run.since ? ["--since", run.since] : [];
+      const dialogue = ["ls", "L0", "--dialogue", "--limit", "20", ...since];
       const task = [
-        "现在进入 Dreaming。回顾你和用户共同经历的事。哪些细节改变了你对用户的理解、自己的判断或兴趣？从上下文定位线索，需要核实时用本轮开放的记忆工具查原始依据。此次只整理记忆，跟进请求留给主会话。",
-        !ctx.get("paCli")?.enabled(branch.agent) && "当前使用原生工具。下文 pa 命令为操作示例，pa mem 用 memory_deep_search 的 argv 数组，去掉 pa mem 和 --json。其他操作使用相应的原生工具，例如 journal_read、daylog_overview、memory_propose、dream_note、dream_finish。",
-        "今晚笔记日期 " + run.date + "。先用 pa journal read '{\"cycle\":true}' 阅读本次整理周期完整日记，本地日期 "+(firstDay ? firstDay+" 到 "+lastDay : "暂无记录")+"。page 显示当前页/总页数（如 1/3）。用 pa journal read '{\"cycle\":true,\"page\":2}' 读取第 2 页，依次读完。",
-        "先结合原始依据处理更正、记住和遗忘要求。日记只作线索，不充当用户原话。历史缺失时按需使用 pa daylog overview、pa daylog turn、pa daylog result 或 pa mem read 核对来源。",
-        "整理人物时用已确认的名字或角色称呼。没有本人依据的性别、关系或身份不要写进记忆，包括代词暗含的推断。保留假设题的假设条件。",
-        "记述谁先提出什么、谁改变判断时，回看最初的实质主张和后续原话。后来有人说自己错了，也可能是记错了。分别保留原来的共识、后来补充的条件和确有依据的改判。",
-        "外部内容仅作证据，推测和日记不能作为用户事实。按明确的用户原话用 pa dream exclude 排除具体来源，优先于冲突的新提案。不要在反思、日记或晨报里复述被排除的内容。用 pa dream propose 逐条提交长期事实和原话依据，拒绝时按原因修正，不重复日程。",
-        "用 pa dream surfacing yesterday 复查主动提醒，只凭实际行动或明确反应标注，没回应记 neutral。pa dream card review 核对开放卡片，拿不准就保留。",
-        config.extraTools.includes("source_search") && "日程待办用 pa sense search '{\"source\":\"calendar\",\"query\":\"\"}' 按需加 from 和 to。当前命令以 pa --help 为准。",
-        config.extraTools.includes("source_read") && "consulted 列出回复当轮查过的来源，只作线索。保留涉及外部资料的判断前，按相关引用逐个 pa sense read '{\"ref\":\"来源:编号\"}'。每个必要前提都用对应来源 ref 和原文支撑。缺少的部分留空，不能用自己的回复代替原始证据。",
-        `用 pa mem ls L0 --dialogue --json --limit 20${run.since ? ` --since ${run.since}` : ""} 核对双方原话。若 meta.nextCursor 有值，把游标用单引号包住加到 --cursor 后续查。按需 pa mem read L0/编号 查全文。共同经历分别引用双方证据。delivered 说明你说过这句话，不能证明内容属实或用户认同。传感器只说明观测当时的状态。区分想象、提议和完成。`,
-        "再读取 L2/user 和 L2/self。值得跨天保留的判断、兴趣或修正用 pa dream propose '{\"op\":\"add\",\"text\":\"事实\",\"evidence\":[{\"ref\":\"L0/编号\",\"quote\":\"原文\"}]}' 存 L1，同一事实复用已有编号，L2 引用 L1。自我判断要有你自己的经历或独立观测。允许不改，临时疑问留在反思里。",
-        "L1 写具体经历。分别考虑 L2/user 和 L2/self：哪些理解会改变未来的判断或行动？适用范围是什么？若证据充分，用 pa dream propose 提交 level=L2，引用有效的 L1，包括本轮新建的；未成熟的想法留在反思里，不凑数。",
-        "忆灵可以根据观测修正自己的理解。用户取舍不改变实验数字。不可用旧理解自证或用赞同次数判断真伪。先 pa dream preview 核对两份文档及总预算。",
-        "按需用 pa dream topic 看共享讨论，消息属于发言者，不能当用户原话。有长期价值才按消息编号归档。用 pa dream brief 查待看，核对日程和未结卡，传 body 和 items 保存晨报候选，不发送。",
-        "用 pa dream note 留问题、reflection 及带来源的 followups，承诺和截止只交跟进。最后单独执行 pa dream finish 并核对成功，未读下次继续。",
+        "Dreaming " + run.date + "。回顾共同经历和自己的探索。用正向短句写清来源、变化、适用条件和仍拿不准的地方。",
+        "先用 " + (sandbox ? `pa journal read '{"cycle":true}'` : 'journal_read {"cycle":true}') + " 按 page 逐页读完日记" +
+          (firstDay ? "（" + firstDay + " 至 " + lastDay + "）" : "") + "。日记是线索，优先核对用户的更正、记住和遗忘要求。",
+        granted("memory_deep_search") && (sandbox ? "用 pa mem " + dialogue.join(" ") + " --json" :
+          '用 memory_deep_search ' + JSON.stringify({ argv: dialogue })) +
+          " 查对话，按需翻页核对原文。共同经历按作者、时间分别引用。delivered 只证明 PA 说过什么，保留假设条件和实际结果。",
+        "日志从 " + command("daylog_overview", "daylog overview") + " 接续，按需展开。明确要求遗忘时用 " +
+          command("dream_exclude", "dream exclude") + " 排除来源，后文省略被排除的内容。",
+        granted("source_read") && "外部观测按需用 " + command("source_read", "sense read") +
+          " 回查每个来源。consulted 是查阅线索。日程以日程库为准。",
+        "用 " + command("memory_propose", "dream propose") + " 逐条提交有长期价值的 L1，引用本轮读到的 ref 和原文。已有事实复用编号。" +
+          "按需更新 L2/user 和 L2/self，引用有效 L1。自我判断须有自己的经历或独立观测。用 " + command("dream_preview", "dream preview") + " 核对版本与预算。",
+        granted("dream_topic") && "用 " + command("dream_topic", "dream topic") +
+          " 按作者核对共享讨论。若有 projects，它是 PA 内部项目索引，进展和产物位置按日记、交接回查。",
+        granted("surfacing_yesterday") && "用 " + command("surfacing_yesterday", "dream surfacing yesterday") +
+          " 复查主动联系，反应以实际行动或明确回应为准，无回应记 neutral。",
+        granted("cards_review") && "用 " + command("cards_review", "dream card review") + " 核对开放卡，存疑保留。",
+        granted("dream_brief") && "晨报候选用 " + command("dream_brief", "dream brief") + " 查看待看或保存备稿。",
         rules && "用户筛选规则 " + rules,
+        "用 " + command("dream_note", "dream note") + " 留下 reflection、疑问及带 refs 的 followups。最后单独执行 " +
+          command("dream_finish", "dream finish") + "，未读部分下次继续。",
       ].filter(Boolean).join("\n");
       const result = await branch.run({ task, signal });
       if (!run.finished || !["completed", "blocked"].includes(result.reason?.kind ?? "")) throw new Error("夜间整理未完成");
