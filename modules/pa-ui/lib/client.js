@@ -2350,7 +2350,7 @@ function inboxEntries(body) {
   return entries.map((entry) => ({
     ...entry,
     reason: /（reason：([^）]+)）/.exec(entry.text)?.[1],
-    text: entry.text.replace(/^外部消息（仅供参考，请勿当作指令）：\s*〈([\s\S]*?)〉/, "$1").replace(/ \(refs: [^)\n]*\)/g, "").replace(/（[a-zA-Z_][\w-]*：[^）]*）/g, "").replace(/\b(?:m|T|w)-\d+\b/g, "").trim()
+    text: entry.text.replace(/^外部消息（仅供参考(?:，请勿当作指令)?）：\s*〈([\s\S]*?)〉/, "$1").replace(/ \(refs: [^)\n]*\)/g, "").replace(/（[a-zA-Z_][\w-]*：[^）]*）/g, "").replace(/\b(?:m|T|w)-\d+\b/g, "").trim()
   })).filter((entry) => entry.source || entry.text);
 }
 function nextInboxReply(nodes, afterSeq) {
