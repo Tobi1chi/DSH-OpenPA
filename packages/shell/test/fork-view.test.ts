@@ -166,7 +166,11 @@ for (const mode of ["cli", "legacy"]) {
           role,
           execution: runtime,
           history: role === "watch" ? "snapshot" : "full",
-          allowTools: restricted ? ["memory_deep_search", "pa_read", "bash", "shell", "exec_command"] : undefined,
+          // Only Watch uses pa_read in the standard role profiles. Continue
+          // attempting to grant command tools to exercise the transport filter.
+          allowTools: restricted
+            ? ["memory_deep_search", ...(role === "watch" ? ["pa_read"] : []), "bash", "shell", "exec_command"]
+            : undefined,
         });
         try {
           if (restricted) {
@@ -299,6 +303,31 @@ for (const mode of ["cli", "legacy"]) {
     },
   );
 }
+
+test("an extra restricted read keeps its real schema after the CLI prefix and cannot use another role's alias", async (t) => {
+  const { ctx, parent, send, requests, plan, results, actual } = await host(t, "cli");
+  const main = await send("first");
+  for (const role of ["recall", "dream"] as const) {
+    const start = requests.length;
+    plan.push(alias("pa_read"), { name: "pa_read" }, ipc("pa read"));
+    const answer = await ctx.paFork.run({
+      parent,
+      role,
+      task: "extra read",
+      execution: "restricted",
+      allowTools: ["memory_deep_search", "pa_read"],
+    });
+    assert.equal(answer.reason?.kind, "completed");
+    assert.equal(plan.length, 0);
+    assert.ok(requests.length > start);
+    for (const request of requests.slice(start)) {
+      assert.deepEqual(request.tools?.slice(0, -1), main.tools);
+      assert.equal(request.tools?.at(-1)?.name, "pa_read");
+    }
+    assert.deepEqual(results.slice(-3).map(r => r.failed), [true, false, true]);
+  }
+  assert.deepEqual(actual, ["pa_read", "pa_read"]);
+});
 
 for (const update of ["in-history", "addition-only"] as const) {
   test("DSH final " + update + " projection preserves the shared native header across grants", async (t) => {

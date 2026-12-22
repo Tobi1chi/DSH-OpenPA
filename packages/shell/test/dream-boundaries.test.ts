@@ -137,8 +137,11 @@ for (const toolMode of ["legacy", "cli"]) {
     assert.doesNotMatch(log, /分支内部|分享一个新发现|等待网络|网络异常|另一个人|车窗上的水珠/);
     t.diagnostic(JSON.stringify({ fixture: "heartbeat", toolMode, mainSteps, calls, entries, journalRefs: journal.entries?.map(e => e.refs) }));
   });
+}
 
-  test("Recall and Dream retain authorized reads without inheriting Main delivery or shell: " + toolMode, { timeout: 15000 }, async t => {
+for (const variant of ["legacy", "cli", "cli-no-sandbox"]) {
+  test("Recall and Dream retain authorized reads without inheriting Main delivery or shell: " + variant, { timeout: 15000 }, async t => {
+    const toolMode = variant === "legacy" ? "legacy" : "cli";
     const tmp = mkdtempDisposableSync(join(tmpdir(), "pa-dream-boundaries-"));
     const dbPath = join(tmp.path, "mem.db");
     const mem = new PaMemory({ dbPath });
@@ -150,9 +153,12 @@ for (const toolMode of ["legacy", "cli"]) {
     assert.ok(ref);
     await installHost(ctx);
     await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-      installCli(scope, { toolMode, shellPath: "/bin/bash" });
+      // An executable that fails the sandbox probe exercises the restricted
+      // fallback even on a development host with working user namespaces.
+      installCli(scope, { toolMode, shellPath: variant === "cli-no-sandbox" ? "/bin/false" : "/bin/bash" });
     } }).await();
-    const cli = toolMode === "cli" && ctx.paCli.restricted;
+    if (variant === "cli-no-sandbox") assert.equal(ctx.paCli.restricted, false);
+    const sandbox = toolMode === "cli" && ctx.paCli.restricted;
     await ctx.plugin(memoryPlugin, {
       dbPath, dayLogDir: join(tmp.path, "daylog"), dayLog: { keepDays: 0, maxMB: 0 },
       autoRecall: true, parallelRecall: false, guide: false, persona: false,
@@ -185,6 +191,7 @@ for (const toolMode of ["legacy", "cli"]) {
         const info = ctx.paFork.info(agent);
         const role = info?.role;
         if (info && (role === "recall" || role === "dream")) {
+          assert.equal(!!ctx.tools.get("shell", agent), sandbox);
           if (!branches.has(role)) branches.set(role, {
             execution: info.execution,
             access: ["im_send", "journal_write", "bash", "memory_deep_search"].filter(name => ctx.tools.get(name, agent)),
@@ -193,11 +200,16 @@ for (const toolMode of ["legacy", "cli"]) {
           const step = steps[role]++;
           const tool = (role === "recall" ? [read] : dreamCalls)[step];
           if (tool) {
-            const bound = !cli && role === "dream" && tool[0].startsWith("dream_");
+            // CLI Main still advertises shell when its child cannot use it.
+            // Exercise the declared branch entry for every hidden operation.
+            const bound = !sandbox && (toolMode === "cli" || tool[0].startsWith("dream_"));
+            const name = sandbox ? "shell" : bound ? "pa_branch" : tool[0];
+            assert.ok(request.tools?.some(t => t.name === name), name);
+            if (bound) assert.ok(!request.tools?.some(t => t.name === tool[0]));
             yield { type: "block-start", index: 0, blockType: "tool-call" };
             yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId(role + step),
-              name: cli ? "shell" : bound ? "pa_branch" : tool[0],
-              arguments: JSON.stringify(cli ? { description: "核对记忆", command: tool[2] }
+              name,
+              arguments: JSON.stringify(sandbox ? { description: "核对记忆", command: tool[2] }
                 : bound ? { tool:tool[0], json:JSON.stringify(tool[1]) } : tool[1]) } };
             yield { type: "finish", reason: { kind: "tool-calls" } };
             return;
@@ -223,11 +235,11 @@ for (const toolMode of ["legacy", "cli"]) {
     assert.deepEqual([...branches.keys()], ["recall", "dream"]);
     for (const branch of branches.values()) {
       assert.deepEqual(branch.access, ["memory_deep_search"]);
-      assert.equal(branch.execution, cli ? "sandbox" : "restricted");
+      assert.equal(branch.execution, sandbox ? "sandbox" : "restricted");
       assert.ok(mainDeclarations.includes("im_send"));
       assert.deepEqual(branch.surface, mainDeclarations);
       assert.ok(branch.surface.includes("pa_branch"));
-      assert.ok(branch.surface.includes(cli ? "shell" : "memory_deep_search"));
+      assert.ok(branch.surface.includes(toolMode === "cli" ? "shell" : "memory_deep_search"));
     }
     assert.equal(result.status, "done", results.join("\n"));
     assert.equal(steps.dream, dreamCalls.length);
