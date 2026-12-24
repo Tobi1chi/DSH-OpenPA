@@ -70,7 +70,7 @@ function* reply(): Generator<StreamChunk> {
 }
 async function installShell(ctx: Context) {
   await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-    installCli(scope, { toolMode: "cli", shellPath: "/bin/bash" });
+    installCli(scope, { shellPath: "/bin/bash" });
   } }).await();
 }
 

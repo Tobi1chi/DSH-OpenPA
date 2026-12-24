@@ -30,6 +30,7 @@ export const name = "pa-shell";
 export const inject = ["tools", "agents", "llm"];
 export interface Config {
   shellPath?: string;
+  /** Retired. Saved user layers may still carry it, so the schema accepts both values for one release. */
   toolMode?: string;
   extensionTools?: string[];
   dreamAt?: string;
@@ -45,7 +46,7 @@ const read = <T>(value: LiveValue<T> | undefined) =>
   typeof value === "object" && value !== null && "get" in value ? value.get() : value;
 
 export const Config = Schema.object({
-  shellPath: Schema.string(), toolMode: Schema.union(["legacy","cli"]).default("legacy"),
+  shellPath: Schema.string(), toolMode: Schema.union(["legacy","cli"]).default("cli"),
   extensionTools: Schema.array(Schema.string()).default([]),
   dreamAt: Schema.string().default("00:10"), digestAt: Schema.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("08:00").volatile(),
   digestEnabled: Schema.boolean().default(true).volatile(),
@@ -78,6 +79,8 @@ export function apply(ctx: Context, config: Config = {}): void {
     return undefined;
   });
 
+  if (config.toolMode === "legacy")
+    ctx.logger.warn("legacy 工具模式已取消，现按 CLI 运行。请从 profile 用户层的 pa-shell 配置中删除 toolMode。");
   installCli(ctx, { ...config, managementPolicy: process.env.PA_MANAGEMENT_POLICY, dataDir: process.env.PA_DATA_DIR });
 
   // 主 PA 和子助理每轮开头知道现在几点

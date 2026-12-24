@@ -132,7 +132,6 @@
 
 - id: pa-shell
   config:
-    toolMode: !!js "process.env.PA_TOOL_MODE || (process.platform === 'win32' ? 'legacy' : 'cli')"
     extensionTools: !!js "(process.env.PA_EXTENSION_TOOLS || '').split(',').map(s => s.trim()).filter(Boolean)"
     shellPath: !!js process.env.PA_SHELL || undefined
     dreamAt: !!js process.env.PA_DREAM_AT || '00:10'

@@ -131,7 +131,7 @@ async function localHost(
 		.plugin({
 			inject: ["tools", "agents", "llm"],
 			apply(scope: Context) {
-				installCli(scope, { toolMode: "legacy" });
+				installCli(scope, { shellPath: "/bin/bash" });
 			},
 		})
 		.await();

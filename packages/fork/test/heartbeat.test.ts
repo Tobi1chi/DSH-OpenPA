@@ -37,7 +37,7 @@ async function host(t: TestContext, cli = false) {
   await ctx.plugin(subagentTool, { provider: "spawn", toolName: "coding" }).await();
   if (cli) {
     await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-      installCli(scope, { toolMode: "cli", shellPath: "/bin/bash" });
+      installCli(scope, { shellPath: "/bin/bash" });
     } }).await();
     await installMemory(ctx, ":memory:");
     await ctx.plugin(sense, { dataDir: tmp.path }).await();

@@ -4,7 +4,7 @@
 
 ## 要求
 
-常驻 Linux 主机，Node.js 24.9 或更新版本，以及 npm 和 Git。发行版通过 npm 安装 DeepSeek Harness `0.2.2-rc.5`。浏览器和开机启动使用用户级 systemd。单用网页对话时可先跳过 Chrome、邮箱和 IM 配置。
+常驻 Linux 主机（Windows 用户请在 WSL 中安装，不支持原生 Windows），Node.js 24.9 或更新版本，以及 npm 和 Git。发行版通过 npm 安装 DeepSeek Harness `0.2.2-rc.5`。浏览器和开机启动使用用户级 systemd。单用网页对话时可先跳过 Chrome、邮箱和 IM 配置。
 
 ## 安装
 

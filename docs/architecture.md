@@ -41,7 +41,7 @@ flowchart TD
 图中箭头展示数据与控制的流向。Web 与 IM 共用同一个主会话以保持语境连续，同时 Web 拥有原生渲染界面；来源连接器支持按需查询（如日程）或事件推送（如新邮件）；`pa-policy` 在接入的读取与动作节点提供内容检查与审批协同；DSH 承载底层工具、审批、会话与模型循环。
 
 - [启动器](../bin/pa.mjs)的 `setup` 先装载 DSH Base 与 Web App，再依据环境、`PA_OFF` 与通道配置装配 Cordis bundle。插件通过 `ctx.provide`、`ctx.get`、`ctx.inject` 与事件钩子协作，按 `core`（领域状态）、`dsh`（会话与工具适配）、`provider`（外部实现）分层解耦。
-- [发行 patch](../profile/cordis.patch.yml) 由 `@pa-app/shell` 加载，定义角色、提示、工具与预设。Linux（含 WSL）与 macOS 默认 `cli`，原生 Windows 默认 `legacy`。Web 保存到 `run/home/profiles/pa/cordis.patch.yml` 的同 id 项会替换整段配置。见[配置层次](config.md)。
+- [发行 patch](../profile/cordis.patch.yml) 由 `@pa-app/shell` 加载，定义角色、提示、工具与预设。Main 统一使用 CLI 入口，支持 Linux（含 WSL）与 macOS。Web 保存到 `run/home/profiles/pa/cordis.patch.yml` 的同 id 项会替换整段配置。见[配置层次](config.md)。
 - 架构视图按感知、注意力、交互、整理、执行与把关、底座六个阶段组织。需要跨模块追踪时，可打开[可展开的交互架构图](../.arch/dashboard.html)与[静态事件目录](../.arch/events.md)。
 
 ## 运行中的角色与消息

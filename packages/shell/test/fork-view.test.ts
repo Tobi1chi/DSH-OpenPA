@@ -23,7 +23,7 @@ const last = (requests: Request[]) => requests.at(-1) ?? assert.fail("missing mo
 const body = (r: Request) => JSON.stringify(r.messages.map((m) => m.content));
 const header = (r: Request) => JSON.stringify(r.tools);
 
-async function host(t: TestContext, mode: string, toolUpdate?: "in-history" | "addition-only") {
+async function host(t: TestContext) {
   const ctx = new Context();
   t.after(async () => {
     await ctx.fiber.dispose();
@@ -36,7 +36,7 @@ async function host(t: TestContext, mode: string, toolUpdate?: "in-history" | "a
     .plugin({
       inject: ["tools", "agents", "llm"],
       apply(scope: Context) {
-        installCli(scope, { toolMode: mode, shellPath: "/bin/bash" });
+        installCli(scope, { shellPath: "/bin/bash" });
       },
     })
     .await();
@@ -82,7 +82,7 @@ async function host(t: TestContext, mode: string, toolUpdate?: "in-history" | "a
   });
   class Adapter extends LlmAdapter {
     override async resolveModel(provider: string, model: string) {
-      return { provider, id: model, name: model, toolUpdate };
+      return { provider, id: model, name: model };
     }
     async *stream(request: Request): AsyncIterable<StreamChunk> {
       requests.push(request);
@@ -137,175 +137,172 @@ async function host(t: TestContext, mode: string, toolUpdate?: "in-history" | "a
   };
 }
 
-for (const mode of ["cli", "legacy"]) {
-  test(
-    mode + " / cold and warm Fork declarations equal Main, restricted calls fail before any business effect",
-    async (t) => {
-      const { ctx, parent, requests, plan, results, send, actual } = await host(t, mode);
-      const passive = mode === "cli" && ctx.paCli.restricted ? "sandbox" : "restricted";
-      const cold = await ctx.paFork.run({
-        parent,
-        role: "recall",
-        task: "cold",
-        execution: passive,
-        allowTools: ["memory_deep_search"],
-      });
-      assert.equal(cold.reason?.kind, "completed");
-      const root = await send("first");
-      const expected = header(root);
-      assert.equal(header(requests[0]), expected);
-      assert.match(expected, /im_send/);
-      assert.ok(!ctx.tools.get("pa_branch", parent));
-      for (const role of ["fork", "voice", "heartbeat", "recall", "watch", "dream"] as const) {
-        const restricted = role === "recall" || role === "watch" || role === "dream";
-        const runtime = role === "watch" ? "restricted" : restricted ? passive : "inherit";
-        const initial = requests.length,
-          start = results.length;
-        const f = await ctx.paFork.create({
-          parent,
-          role,
-          execution: runtime,
-          history: role === "watch" ? "snapshot" : "full",
-          // Only Watch uses pa_read in the standard role profiles. Continue
-          // attempting to grant command tools to exercise the transport filter.
-          allowTools: restricted
-            ? ["memory_deep_search", ...(role === "watch" ? ["pa_read"] : []), "bash", "shell", "exec_command"]
-            : undefined,
-        });
-        try {
-          if (restricted) {
-            assert.equal(ctx.tools.get("im_send", f.agent), undefined);
-            assert.equal(ctx.tools.get("bash", f.agent), undefined);
-            assert.equal(ctx.tools.get("coding", f.agent), undefined);
-            if (runtime === "restricted") assert.equal(ctx.tools.get("shell", f.agent), undefined);
-            plan.push(
-              { name: "im_send", args: { text: "attempt" } },
-              { name: "coding" },
-              { name: "send_message" },
-              { name: "journal_write" },
-              { name: "browser" },
-              { name: "bash" },
-              { name: "exec_command" },
-              alias("im_send"),
-              alias("coding"),
-              alias("pa_branch"),
-              alias("journal_write"),
-            );
-            if (runtime === "restricted") plan.push(ipc("pa im send"));
-          }
-          const answer = await f.run({ task: "role " + role });
-          assert.equal(answer.reason?.kind, "completed", role + " " + JSON.stringify(answer.reason));
-          assert.equal(plan.length, 0);
-          const local = requests.slice(initial);
-          assert.ok(local.length);
-          for (const r of local) {
-            assert.equal(header(r), expected, role);
-            assert.doesNotMatch(body(r), /工具更新|移除 pa calendar/);
-            assert.ok(body(r).includes("Permissions: " + role));
-          }
-          if (restricted) {
-            assert.equal(results.length - start, runtime === "restricted" ? 12 : 11);
-            for (const r of results.slice(start)) assert.ok(r.failed, r.text);
-          }
-        } finally {
-          await f.dispose();
-        }
-      }
-      assert.deepEqual(actual, []);
-      t.diagnostic(
-        JSON.stringify({ mode, roles: 6, requests: requests.length, denied: results.length, sideEffects: actual }),
-      );
-      plan.push({ name: "im_send", args: { text: "ok" } });
-      await send("second");
-      assert.deepEqual(actual, ["im_send"]);
-    },
-  );
-
-  test(mode + " / scoped Watch query, host guards, nested roles and in-step parent revocation", async (t) => {
-    const { ctx, parent, send, plan, requests, actual, results } = await host(t, mode);
-    const root = await send("first");
-    const f = await ctx.paFork.create({
+test(
+  "cold and warm Fork declarations equal Main, restricted calls fail before any business effect",
+  async (t) => {
+    const { ctx, parent, requests, plan, results, send, actual } = await host(t);
+    const passive = ctx.paCli.restricted ? "sandbox" : "restricted";
+    const cold = await ctx.paFork.run({
       parent,
-      role: "watch",
-      execution: "restricted",
-      allowTools: ["pa_read", "web_search", "source_read"],
+      role: "recall",
+      task: "cold",
+      execution: passive,
+      allowTools: ["memory_deep_search"],
     });
-    t.after(() => f.dispose());
-    const read = mode === "cli" ? alias("pa_read") : { name: "pa_read" };
-    const blocked = mode === "cli" ? alias("web_search") : { name: "web_search" };
-    const guard = parent.ctx.tools.guard((e) => (e.name === "web_search" ? "no search" : undefined));
-    let allow: undefined | (() => void);
-    plan.push(read, blocked, {
-      ...read,
-      before() {
-        allow = parent.ctx.tools.restrict({ deny: ["pa_read"] });
-      },
-    });
-    await f.run({ task: "watch" });
-    assert.deepEqual(actual, ["pa_read"]);
-    assert.equal(results.length, 3);
-    assert.match(results[0].text, /ACK pa_read pa-watch-/);
-    assert.ok(results[1].failed && results[2].failed);
-    assert.ok(requests.slice(1).every((r) => header(r) === header(root)));
-    const g = await ctx.paFork.create({
-      parent: f.agent,
-      role: "watch",
-      execution: "inherit",
-      allowTools: ["pa_read", "shell", "im_send", "coding", "web_search"],
-    });
-    try {
-      assert.equal(ctx.paFork.info(g.agent)?.execution, "restricted");
-      assert.ok(!ctx.tools.get("shell", g.agent));
-      plan.push(alias("im_send"), ipc("pa im send"), { name: "coding" }, read, blocked);
-      await g.run({ task: "nested" });
-      assert.deepEqual(actual, ["pa_read"]);
-      assert.equal(results.length, 8);
-      assert.ok(results.slice(3).every((r) => r.failed));
-    } finally {
-      await g.dispose();
+    assert.equal(cold.reason?.kind, "completed");
+    const root = await send("first");
+    const expected = header(root);
+    assert.equal(header(requests[0]), expected);
+    assert.match(expected, /im_send/);
+    assert.ok(!ctx.tools.get("pa_branch", parent));
+    for (const role of ["fork", "voice", "heartbeat", "recall", "watch", "dream"] as const) {
+      const restricted = role === "recall" || role === "watch" || role === "dream";
+      const runtime = role === "watch" ? "restricted" : restricted ? passive : "inherit";
+      const initial = requests.length,
+        start = results.length;
+      const f = await ctx.paFork.create({
+        parent,
+        role,
+        execution: runtime,
+        history: role === "watch" ? "snapshot" : "full",
+        // Only Watch uses pa_read in the standard role profiles. Continue
+        // attempting to grant command tools to exercise the transport filter.
+        allowTools: restricted
+          ? ["memory_deep_search", ...(role === "watch" ? ["pa_read"] : []), "bash", "shell", "exec_command"]
+          : undefined,
+      });
+      try {
+        if (restricted) {
+          assert.equal(ctx.tools.get("im_send", f.agent), undefined);
+          assert.equal(ctx.tools.get("bash", f.agent), undefined);
+          assert.equal(ctx.tools.get("coding", f.agent), undefined);
+          if (runtime === "restricted") assert.equal(ctx.tools.get("shell", f.agent), undefined);
+          plan.push(
+            { name: "im_send", args: { text: "attempt" } },
+            { name: "coding" },
+            { name: "send_message" },
+            { name: "journal_write" },
+            { name: "browser" },
+            { name: "bash" },
+            { name: "exec_command" },
+            alias("im_send"),
+            alias("coding"),
+            alias("pa_branch"),
+            alias("journal_write"),
+          );
+          if (runtime === "restricted") plan.push(ipc("pa im send"));
+        }
+        const answer = await f.run({ task: "role " + role });
+        assert.equal(answer.reason?.kind, "completed", role + " " + JSON.stringify(answer.reason));
+        assert.equal(plan.length, 0);
+        const local = requests.slice(initial);
+        assert.ok(local.length);
+        for (const r of local) {
+          assert.equal(header(r), expected, role);
+          assert.doesNotMatch(body(r), /工具更新|移除 pa calendar/);
+          assert.ok(body(r).includes("Permissions: " + role));
+        }
+        if (restricted) {
+          assert.equal(results.length - start, runtime === "restricted" ? 12 : 11);
+          for (const r of results.slice(start)) assert.ok(r.failed, r.text);
+        }
+      } finally {
+        await f.dispose();
+      }
     }
-    allow?.();
-    guard();
-    plan.push(read);
-    await f.run({ task: "again" });
-    assert.deepEqual(actual, ["pa_read", "pa_read"]);
-    assert.match(body(last(requests)), /新增 .*pa_read/);
+    assert.deepEqual(actual, []);
     t.diagnostic(
-      JSON.stringify({
-        mode,
-        attempts: results.length,
-        executed: actual,
-        denied: results.filter((r) => r.failed).length,
-      }),
+      JSON.stringify({ roles: 6, requests: requests.length, denied: results.length, sideEffects: actual }),
     );
-  });
+    plan.push({ name: "im_send", args: { text: "ok" } });
+    await send("second");
+    assert.deepEqual(actual, ["im_send"]);
+  },
+);
 
-  test(
-    mode + " / same session contract changes survive across turns, no false migration from parent",
-    async (t) => {
-      const { parent, ctx, send, requests, grant } = await host(t, mode);
-      grant(true);
-      await send("main");
-      const f = await ctx.paFork.create({ parent, role: "heartbeat" });
-      t.after(() => f.dispose());
-      await f.run({ task: "one" });
-      const first = body(last(requests));
-      assert.doesNotMatch(first, /工具更新/);
-      grant(false);
-      await f.run({ task: "two" });
-      assert.match(body(last(requests)), /移除 (pa )?calendar/);
-      await f.run({ task: "three" });
-      assert.equal(body(last(requests)).match(/移除 (pa )?calendar/g)?.length, 1);
-      grant(true);
-      await f.run({ task: "four" });
-      assert.match(body(last(requests)), /新增 (pa )?calendar/);
-      assert.doesNotMatch(body(await send("main still active")), /移除 (pa )?calendar/);
+test("scoped Watch query, host guards, nested roles and in-step parent revocation", async (t) => {
+  const { ctx, parent, send, plan, requests, actual, results } = await host(t);
+  const root = await send("first");
+  const f = await ctx.paFork.create({
+    parent,
+    role: "watch",
+    execution: "restricted",
+    allowTools: ["pa_read", "web_search", "source_read"],
+  });
+  t.after(() => f.dispose());
+  const read = alias("pa_read");
+  const blocked = alias("web_search");
+  const guard = parent.ctx.tools.guard((e) => (e.name === "web_search" ? "no search" : undefined));
+  let allow: undefined | (() => void);
+  plan.push(read, blocked, {
+    ...read,
+    before() {
+      allow = parent.ctx.tools.restrict({ deny: ["pa_read"] });
     },
+  });
+  await f.run({ task: "watch" });
+  assert.deepEqual(actual, ["pa_read"]);
+  assert.equal(results.length, 3);
+  assert.match(results[0].text, /ACK pa_read pa-watch-/);
+  assert.ok(results[1].failed && results[2].failed);
+  assert.ok(requests.slice(1).every((r) => header(r) === header(root)));
+  const g = await ctx.paFork.create({
+    parent: f.agent,
+    role: "watch",
+    execution: "inherit",
+    allowTools: ["pa_read", "shell", "im_send", "coding", "web_search"],
+  });
+  try {
+    assert.equal(ctx.paFork.info(g.agent)?.execution, "restricted");
+    assert.ok(!ctx.tools.get("shell", g.agent));
+    plan.push(alias("im_send"), ipc("pa im send"), { name: "coding" }, read, blocked);
+    await g.run({ task: "nested" });
+    assert.deepEqual(actual, ["pa_read"]);
+    assert.equal(results.length, 8);
+    assert.ok(results.slice(3).every((r) => r.failed));
+  } finally {
+    await g.dispose();
+  }
+  allow?.();
+  guard();
+  plan.push(read);
+  await f.run({ task: "again" });
+  assert.deepEqual(actual, ["pa_read", "pa_read"]);
+  assert.match(body(last(requests)), /新增 .*pa_read/);
+  t.diagnostic(
+    JSON.stringify({
+      attempts: results.length,
+      executed: actual,
+      denied: results.filter((r) => r.failed).length,
+    }),
   );
-}
+});
+
+test(
+  "same session contract changes survive across turns, no false migration from parent",
+  async (t) => {
+    const { parent, ctx, send, requests, grant } = await host(t);
+    grant(true);
+    await send("main");
+    const f = await ctx.paFork.create({ parent, role: "heartbeat" });
+    t.after(() => f.dispose());
+    await f.run({ task: "one" });
+    const first = body(last(requests));
+    assert.doesNotMatch(first, /工具更新/);
+    grant(false);
+    await f.run({ task: "two" });
+    assert.match(body(last(requests)), /移除 (pa )?calendar/);
+    await f.run({ task: "three" });
+    assert.equal(body(last(requests)).match(/移除 (pa )?calendar/g)?.length, 1);
+    grant(true);
+    await f.run({ task: "four" });
+    assert.match(body(last(requests)), /新增 (pa )?calendar/);
+    assert.doesNotMatch(body(await send("main still active")), /移除 (pa )?calendar/);
+  },
+);
 
 test("an extra restricted read keeps its real schema after the CLI prefix and cannot use another role's alias", async (t) => {
-  const { ctx, parent, send, requests, plan, results, actual } = await host(t, "cli");
+  const { ctx, parent, send, requests, plan, results, actual } = await host(t);
   const main = await send("first");
   for (const role of ["recall", "dream"] as const) {
     const start = requests.length;
@@ -329,37 +326,8 @@ test("an extra restricted read keeps its real schema after the CLI prefix and ca
   assert.deepEqual(actual, ["pa_read", "pa_read"]);
 });
 
-for (const update of ["in-history", "addition-only"] as const) {
-  test("DSH final " + update + " projection preserves the shared native header across grants", async (t) => {
-    const { parent, ctx, requests, send, grant } = await host(t, "legacy", update);
-    for (const active of [false, true, false]) {
-      grant(active);
-      const main = await send("ordinary owner message");
-      assert.equal(
-        main.tools?.some((tool) => tool.name === "pa_branch"),
-        true,
-      );
-      assert.equal(
-        main.tools?.some((tool) => tool.name === "calendar"),
-        active,
-      );
-      const result = await ctx.paFork.run({
-        parent,
-        role: "watch",
-        task: "check",
-        execution: "restricted",
-        allowTools: ["pa_read"],
-      });
-      assert.equal(result.reason?.kind, "completed");
-      assert.equal(header(last(requests)), header(main));
-    }
-    assert.match(body(last(requests)), /新增 calendar/);
-    assert.match(body(last(requests)), /移除 calendar/);
-  });
-}
-
 test("sandbox IPC, aliases and nested roles use current scope, not Main's advertised names", async (t) => {
-  const { ctx, parent, plan, results, actual, send } = await host(t, "cli");
+  const { ctx, parent, plan, results, actual, send } = await host(t);
   if (!ctx.paCli.restricted) {
     t.skip("bwrap required");
     return;
@@ -370,7 +338,6 @@ test("sandbox IPC, aliases and nested roles use current scope, not Main's advert
       routes: { journal_read: "journal read", journal_write: "journal write", memory_deep_search: "mem deep" },
       help: {},
       changes: {},
-      nativeChanges: {},
       finished: () => false,
     } as never,
   );
@@ -428,7 +395,7 @@ test("sandbox IPC, aliases and nested roles use current scope, not Main's advert
 });
 
 test("local Watch source binding survives the shared header and is revoked before a queued call", async (t) => {
-  const { ctx, parent, plan, send, requests, results, actual } = await host(t, "cli");
+  const { ctx, parent, plan, send, requests, results, actual } = await host(t);
   const m = await send("messages");
   const refs: string[] = [];
   let release: undefined | (() => void);
@@ -479,7 +446,7 @@ test("local Watch source binding survives the shared header and is revoked befor
 });
 
 test("a masked global bash stays masked and a delegated local bash cannot outlive its parent registration", async (t) => {
-  const { ctx, parent, plan, results, actual, send, record } = await host(t, "cli");
+  const { ctx, parent, plan, results, actual, send, record } = await host(t);
   await send("first");
   const denied = await ctx.paFork.create({
     parent,
