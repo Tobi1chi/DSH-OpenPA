@@ -1,0 +1,4 @@
+interface:
+  display_name: "开发 OpenPA 扩展"
+  short_description: "用独立插件接入感知来源和受控命令，验证权限、回读和卸载"
+  default_prompt: "用 $openpa-extend 为 OpenPA 接入一个能查询状态并执行受控操作的新能力，先用本地模拟验证。"

@@ -24,7 +24,11 @@ const pending = new Map<string, Send>();
 
 // Never publish the body, route headers, or provider output on a debug channel.
 export function providerSend(id: string, ...args: Parameters<Send>) {
-	pending.get(id)?.(...args);
+	try {
+		pending.get(id)?.(...args);
+	} catch {
+		// A failed diagnostic sink must never interrupt SSE or trigger a WS retry.
+	}
 }
 
 const ttl = 72 * 3600000;
@@ -49,8 +53,9 @@ function kind(item: Fields) {
 }
 
 function sign(body: Body, headers: Headers, spanId: string, secret: Buffer) {
-	const mac = (v: unknown) =>
-		createHmac("sha256", secret).update(JSON.stringify(v)).digest("hex");
+	const digest = (json: string) =>
+		createHmac("sha256", secret).update(json).digest("hex");
+	const mac = (v: unknown) => digest(JSON.stringify(v));
 	const { input, tools = [], prompt_cache_key, ...params } = body;
 	// Only these fixed field names may appear in the saved diff index.
 	const parts = [
@@ -65,6 +70,17 @@ function sign(body: Body, headers: Headers, spanId: string, secret: Buffer) {
 		"encrypted_content",
 		"phase",
 	];
+	function index(item: Fields) {
+		const fields: Record<string, string> = {};
+		for (const name of parts) {
+			if (!Object.prototype.propertyIsEnumerable.call(item, name)) continue;
+			// Pi-AI can own phase/id with value undefined. JSON omits those
+			// properties, but keeps explicit nulls and null slots in arrays.
+			const json = JSON.stringify(item[name]);
+			if (json !== undefined) fields[name] = digest(json);
+		}
+		return fields;
+	}
 	return {
 		keyId: mac("OpenPA prefix v1"),
 		at: Date.now(),
@@ -72,9 +88,7 @@ function sign(body: Body, headers: Headers, spanId: string, secret: Buffer) {
 		items: input.map((x) => ({
 			kind: kind(x),
 			digest: mac(x),
-			fields: Object.fromEntries(
-				parts.filter((k) => Object.hasOwn(x, k)).map((k) => [k, mac(x[k])]),
-			),
+			fields: index(x),
 		})),
 		tools: tools.map(mac),
 		parameters: mac(params),
@@ -89,6 +103,22 @@ function sign(body: Body, headers: Headers, spanId: string, secret: Buffer) {
 	};
 }
 type Snapshot = ReturnType<typeof sign>;
+
+// Never copy an exception's message, name, stack, or arbitrary code to trace.
+function failureReason(error: unknown) {
+	try {
+		if (error instanceof TypeError) return "type";
+		if (error instanceof RangeError) return "range";
+		if (error instanceof SyntaxError) return "syntax";
+		const code = (error as NodeJS.ErrnoException | null)?.code;
+		if (code === "EACCES" || code === "EPERM" || code === "EROFS") return "permission";
+		if (code === "ENOSPC" || code === "EDQUOT") return "storage";
+		if (code === "ENOENT" || code === "ENOTDIR" || code === "EISDIR" || code === "EEXIST") return "path";
+	} catch {
+		// Errors from a custom serializer may have throwing accessors.
+	}
+	return "other";
+}
 
 function compare(last: Snapshot, now: Snapshot, peer: boolean) {
 	let n = 0;
@@ -226,15 +256,26 @@ export function prefixTracker(
 		// Retry/SSE fallback must still compare with the preceding logical request.
 		const previous = sessions.get(sid);
 		let baseline: Snapshot | undefined,
+			initialized = false,
 			reference = "session",
 			restored = false,
 			attempt = 0;
 		pending.set(id, (body, sent, headers, transport, reused, frame) => {
 			if (Date.now() > until) return;
+			const dispatch = { ...meta, transport, reused, attempt: ++attempt };
+			let prefixStage = "transport";
 			try {
 				if (transport === "ws" && frame) socket?.(spanId, frame);
-				const snapshot = sign(body, headers, spanId, key());
-				if (!attempt++) {
+				const sentItems = sent.input.length;
+				const delta = !!sent.previous_response_id;
+				prefixStage = "key";
+				const secret = key();
+				prefixStage = "sign";
+				const snapshot = sign(body, headers, spanId, secret);
+				const routeMatches = headers.get("session-id") === cacheRoute &&
+					body.prompt_cache_key === cacheRoute;
+				prefixStage = "reference";
+				if (!initialized) {
 					baseline = previous;
 					if (!baseline) {
 						const parent = track === "foreground" ? prior("main") : undefined;
@@ -244,31 +285,30 @@ export function prefixTracker(
 						reference = slot === "main" ? "main" : "peer";
 						restored = !!baseline && !saved.has(slot);
 					}
+					initialized = true;
 				}
+				prefixStage = "compare";
 				const stats = baseline
 					? compare(baseline, snapshot, reference === "peer")
 					: { status: "baseline" };
-				sessions.set(sid, snapshot);
+				prefixStage = "save";
 				// A branch's private tool loop must never replace Main's reference.
 				if (sid === "pa-main") save("main", snapshot);
 				else if (!previous) save(track, snapshot);
+				sessions.set(sid, snapshot);
+				prefixStage = "emit";
 				write({
-					...meta,
+					...dispatch,
 					...stats,
 					reference: baseline ? reference : "none",
 					restored,
-					transport,
-					reused,
-					attempt,
 					count: snapshot.items.length,
-					sentItems: sent.input.length,
-					delta: !!sent.previous_response_id,
-					routeMatches:
-						headers.get("session-id") === cacheRoute &&
-						body.prompt_cache_key === cacheRoute,
+					sentItems,
+					delta,
+					routeMatches,
 				});
-			} catch {
-				write({ ...meta, status: "unavailable" });
+			} catch (error) {
+				write({ ...dispatch, status: "unavailable", prefixStage, prefixReason: failureReason(error) });
 			}
 		});
 	}

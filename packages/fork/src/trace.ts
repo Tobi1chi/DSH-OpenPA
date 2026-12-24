@@ -125,6 +125,8 @@ for (const key of [
 	"wireModel",
 	"wireEffort",
 	"sentTools",
+	"prefixStage",
+	"prefixReason",
 ])
 	keys.add(key);
 function usage(fields: Fields) {

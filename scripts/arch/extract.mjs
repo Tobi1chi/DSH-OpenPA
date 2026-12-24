@@ -127,15 +127,18 @@ export function extract() {
   }
 
   const provides = new Map();
+  // Both ctx.provide(name, value) and a Cordis Service constructor publish a service.
   for (const [id, files] of texts) for (const [, text] of files)
-    for (const m of text.matchAll(/provide\(\s*"(pa[A-Za-z]+)"/g)) provides.set(m[1], id);
+    for (const m of text.matchAll(/(?:provide\(\s*|super\(\s*ctx\s*,\s*)"(pa[A-Za-z]+)"/g)) provides.set(m[1], id);
 
   for (const mod of modules.values()) {
     const files = texts.get(mod.id);
     const all = files.map(([, t]) => t).join("\n");
     mod.provides = [...provides].filter(([, id]) => id === mod.id).map(([s]) => s).sort();
     mod.uses = [...provides.keys()].filter((s) => provides.get(s) !== mod.id && new RegExp(`\\b${s}\\b`).test(all)).sort();
-    mod.tools = [...new Set(files.flatMap(([, t]) => [...toolsIn(t)]))].sort();
+    // pa_ext_* are executor-private definitions, never registered as Agent tools.
+    mod.tools = [...new Set(files.flatMap(([, t]) => [...toolsIn(t)]))]
+      .filter(name => mod.id !== "pa-shell" || !name.startsWith("pa_ext_")).sort();
     mod.publishes = [...new Set(files.flatMap(([, t]) => [...kindsIn(t, mod.id)]))].sort();
   }
 

@@ -111,6 +111,10 @@ async function setup(e = env()) {
     && (b !== "@pa-imgateway/app" || channel("app") || hasRemote)
     && (b !== "@pa-voice/dsh" || voiceProvider));
   if (use.includes("@pa-app/shell")) use.push(await providerBundle(e));
+  if (e.PA_MANAGEMENT_POLICY && use.includes("@pa-app/shell")) {
+    const { managedBundles } = await import("../packages/shell/src/managed-store.ts");
+    use.push(...managedBundles(e.PA_MANAGEMENT_POLICY, data, profile, off));
+  }
   if (process.env.PA_TEST_BUNDLE) use.push(process.env.PA_TEST_BUNDLE);
   writeFileSync(join(profile, "package.json"), JSON.stringify({ name: "pa", private: true, dependencies: {}, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", ...use] } } }, null, 2));
   writeFileSync(join(profile, "cordis.yml"), "[]\n");

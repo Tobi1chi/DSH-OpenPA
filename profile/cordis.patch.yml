@@ -116,6 +116,9 @@
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
+          # 仅读取宿主已挂载的技能，独立 Coding 预设不扫描额外目录。
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
     - id: tool-coding
       name: '@deepseek-ai/dsh-tool-subagent'
       inject: [agentPresets]
@@ -130,6 +133,7 @@
 - id: pa-shell
   config:
     toolMode: !!js "process.env.PA_TOOL_MODE || (process.platform === 'win32' ? 'legacy' : 'cli')"
+    extensionTools: !!js "(process.env.PA_EXTENSION_TOOLS || '').split(',').map(s => s.trim()).filter(Boolean)"
     shellPath: !!js process.env.PA_SHELL || undefined
     dreamAt: !!js process.env.PA_DREAM_AT || '00:10'
     digestAt: !!js process.env.PA_DIGEST_AT || '08:00'

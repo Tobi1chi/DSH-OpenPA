@@ -21,6 +21,7 @@ import { installProviderStatus } from "./provider-status.ts";
 import type {} from "@pa-agentmsg/dsh";
 
 export type { JobName, JobResult, PaJobs } from "./daily.ts";
+export type { PaCli, ShellCommand, ShellNamespace } from "./commands.ts";
 declare module "@deepseek-ai/cordis" {
   interface Context { paJobs: PaJobs }
 }
@@ -30,6 +31,7 @@ export const inject = ["tools", "agents", "llm"];
 export interface Config {
   shellPath?: string;
   toolMode?: string;
+  extensionTools?: string[];
   dreamAt?: string;
   digestAt?: LiveValue<string>;
   digestEnabled?: LiveValue<boolean>;
@@ -44,6 +46,7 @@ const read = <T>(value: LiveValue<T> | undefined) =>
 
 export const Config = Schema.object({
   shellPath: Schema.string(), toolMode: Schema.union(["legacy","cli"]).default("legacy"),
+  extensionTools: Schema.array(Schema.string()).default([]),
   dreamAt: Schema.string().default("00:10"), digestAt: Schema.string().pattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("08:00").volatile(),
   digestEnabled: Schema.boolean().default(true).volatile(),
   dreamModel: Schema.string().volatile(), dreamExtraTools: Schema.array(Schema.string()).default(dreamSourceTools),
@@ -75,7 +78,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     return undefined;
   });
 
-  installCli(ctx, config);
+  installCli(ctx, { ...config, managementPolicy: process.env.PA_MANAGEMENT_POLICY, dataDir: process.env.PA_DATA_DIR });
 
   // 主 PA 和子助理每轮开头知道现在几点
   const clock = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "full", timeStyle: "short" });

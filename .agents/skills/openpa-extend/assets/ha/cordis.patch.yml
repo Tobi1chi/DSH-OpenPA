@@ -1,0 +1,3 @@
+- insert:
+    - id: openpa-ha-mock
+      name: './plugin.mjs'

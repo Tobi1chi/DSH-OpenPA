@@ -5,6 +5,14 @@
   "type": "module",
   "license": "MIT",
   "main": "./src/plugin.ts",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-mcp-manager": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-scope": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-skill": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-skill-filesystem": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  },
   "dsh": {
     "bundle": {
       "patch": ["./cordis.patch.yml", "./assembly.patch.yml"]

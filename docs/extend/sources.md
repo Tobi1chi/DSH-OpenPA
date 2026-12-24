@@ -1,5 +1,7 @@
 # 增加感知来源
 
+需要同时控制设备时，把只读来源和受控动作放进同一插件，按 [Home Assistant 模拟插件](../../.agents/skills/openpa-extend/assets/ha/plugin.mjs)接入。查看[事件与引用](../../.agents/skills/openpa-extend/references/sense.md)、[动作授权和帮助](commands.md)。
+
 在独立 bundle 里实现 `@pa-sense/core` 的 `SourceConnector`（在 `pa-app` 源码工作区内直接引用 `@pa-sense/*` 包即可开发）。来源 ID 用小写字母、数字、`-` 或 `_`，条目引用写成 `来源:编号`。
 
 下面是只支持按引用读一条数据的最小来源，形状仿照内置的日程连接器。日程连接器实现了 `days`、`search` 和 `read`，挂载器在 `paAgenda` 服务出现或退出时重新注册它。

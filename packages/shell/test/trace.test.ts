@@ -573,6 +573,40 @@ test("Codex send hook records only the actual continuation frame", (t) => {
 	assert.equal(prefix?.sentItems, 1);
 });
 
+test("prefix failures reach the private trace and CLI with bounded diagnostics and no exception details", async (t) => {
+	const fixture = setup(t, "metadata");
+	const close = record(fixture.data);
+	fixture.cleanup(() => close?.());
+	const common = {
+		sessionId: "pa-watch-trace", spanId: "prefix-failure", role: "watch",
+		cacheTrack: "background", cacheRoute: "fixture",
+	};
+	timeline.publish({ ...common, action: "request" });
+	const input = [{
+		role: "assistant", phase: undefined, content: "sensitive-prompt",
+		toJSON() {
+			throw Object.assign(new Error("sensitive-error"), { name: "sensitive-name", code: "sensitive-code" });
+		},
+	}];
+	const headers = new Headers({ "session-id": "fixture", "user-agent": "sensitive-header" });
+	assert.doesNotThrow(() => providerSend("fixture:pa-watch-trace", { input }, { input }, headers, "sse"));
+	timeline.publish({ ...common, action: "usage", cacheReadTokens: 11 });
+	timeline.publish({ ...common, action: "finish" });
+	const event = fixture.rows().find(row => row.action === "provider.prefix");
+	const lines = await printed(fixture.data, "prefix", "watch");
+	assert.equal(lines.length, 1);
+	for (const row of [event, lines[0]]) {
+		assert.equal(row?.status, "unavailable");
+		assert.equal(row?.prefixStage, "sign");
+		assert.equal(row?.prefixReason, "other");
+		assert.equal(row?.transport, "sse");
+		assert.equal(row?.attempt, 1);
+		assert.equal(row?.parentSpanId, common.spanId);
+	}
+	assert.equal(lines[0].cacheReadTokens, 11);
+	assert.doesNotMatch(fixture.read() + JSON.stringify(lines), /sensitive-|Error:|\.pa-prefix-key/);
+});
+
 test("Codex SSE captures zstd bytes and limits expanded bodies", async (t) => {
 	const fixture = setup(t);
 	const close = record(fixture.data);

@@ -6,6 +6,12 @@
 
 **升级日记功能**。若用户层覆盖了 `pa-agentmsg`或 `pa-shell`，保留自定义配置，按发行配置合并主 PA 和夜间整理的提示词。确认主 PA 的工具列表及 `pa-shell.dreamExtraTools` 都包含 `journal_read` 和 `journal_write`。没有这些覆盖项时直接沿用发行配置。
 
+## 私有扩展命令
+
+需要由主 PA 给 Coding 或 Main 安装技能、启用 MCP 或管理本地插件时，宿主可设置 `PA_MANAGEMENT_POLICY` 为[受控来源清单](extend/management.md)的绝对路径，重启加载。默认关闭。安装授权按来源、动作和目标给出，独立于下方插件动作授权。
+
+`pa-shell.extensionTools` 列出允许 CLI 主会话执行的扩展工具名，默认空数组。发行配置从 `PA_EXTENSION_TOOLS` 读取逗号分隔的精确名称，重启生效。比如 `pa_ext_ha_light` 只授予[模拟灯命令 `pa ha light`](extend/commands.md)。插件根 `pa_ext_ha` 和通配符均不授权叶子，Fork 不继承。插件仍可通过实时条件收窄权限，执行时继续经过 DSH 的审批和守卫。已覆盖 `pa-shell` 的用户层需要在原有配置中单独合并该字段。
+
 ## 身份与外观
 
 | 网页位置 | 字段或文件 | 生效时机 |

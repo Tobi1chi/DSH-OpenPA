@@ -51,7 +51,9 @@
 | **随身与硬件交互** | 借助[移动边缘接口](docs/design/mobile-edge.md)和[通道扩展](docs/extend/channels.md)连接新设备 | 给眼镜推送下一步提示，给工作台装一颗实体触发按钮，离开桌面后用语音无缝接着讨论。 |
 | **长期学习引擎** | 把错题、笔记与自述思路做成[看板与侧栏](docs/extend/slots.md) | 记录你转变解题思路的关键瞬间。下次遇到相似问题，让 PA 先抛出一个能检验理解深度的反例。 |
 
-一切都可以从手头最真实的素材开始。把想法交给 Coding Agent，先长出第一个属于你的能力，再让它自然汇入整套共生系统。[扩展指南](docs/extend/README.md) · [界面扩展 Skill](modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [模块与源码地图](docs/modules/README.md)
+想接入新设备或服务，可以让主 PA 在 Shell 里读 `pa extend`，或在本仓库让 Codex 使用 `$openpa-extend`。先用[模拟 HA 插件](.agents/skills/openpa-extend/assets/ha)验证 `pa ha` 下的分层帮助、灯控授权、回读和卸载，再接真实平台。
+
+[扩展开发 Skill](.agents/skills/openpa-extend/SKILL.md) · [扩展指南](docs/extend/README.md) · [界面扩展 Skill](modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [模块与源码地图](docs/modules/README.md)
 
 ## 界面预览
 

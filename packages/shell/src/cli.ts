@@ -3,13 +3,16 @@ import { estimateMessage, estimateContent, estimateToolsTokens, ROLE_OVERHEAD } 
 import {inheritComparison, observeStream} from "./observe.ts";
 import { fail as invariantFailure } from "node:assert/strict";
 import { channel as diagnostic } from "node:diagnostics_channel";
-import { changes, contract, delivery, type Contracts } from "./contracts.ts";
+import { changes, commandChanges, contract, delivery, type CommandContracts, type Contracts } from "./contracts.ts";
+import { ShellCommands } from "./commands.ts";
+import { installManagement } from "./management.ts";
+import { extensionGuide } from "./extension-skill.ts";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { SessionId } from "@deepseek-ai/dsh-session";
 import { ToolCallId, projectToolUpdates, isAgentLoopRequest, markAgentLoopRequest, type GenerateOptions } from "@deepseek-ai/dsh-llm";
-import { defineTool, type ToolRunContext } from "@deepseek-ai/dsh-tools";
+import { defineTool, type ToolDefinition, type ToolRunContext } from "@deepseek-ai/dsh-tools";
 import type {} from "@pa-app/fork";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -44,11 +47,6 @@ type MemoryCommands = {
   observe(agent: Agent, action: string, text: string): void;
   finished(agent: Agent): boolean;
 };
-declare module "@deepseek-ai/cordis" {
-  interface Context {
-    paCli: { restricted: boolean; enabled(agent: Agent): boolean; track?(agent: Agent, refs: Set<string>): void };
-  }
-}
 const message = (text: string) => ({ role: "user" as const, content: [{ type: "text" as const, text }] });
 const ok = (data: unknown, meta = {}) => ({ code: 0, data, meta });
 function commands(role: Role, mem?: MemoryCommands) {
@@ -113,6 +111,7 @@ type PromptState = {
   instructions?: string;
   env?: string;
   contracts?: Contracts;
+  commands?: CommandContracts;
   lastToolUpdate?: string;
   cwd?: string;
   unread?: string;
@@ -135,7 +134,8 @@ function promptState(agent: Agent, file?: string) {
         if (!system) missing = true;
         return system;
       }
-      return key === "updates" ? new Map(value) : value;
+      // "updates" may also be an extension command with an object contract.
+      return key === "updates" && Array.isArray(value) ? new Map(value) : value;
     });
     if (!missing && saved.created === created) {
       state = saved.state;
@@ -164,7 +164,8 @@ function promptState(agent: Agent, file?: string) {
   };
 }
 
-export function installCli(ctx: Context, config: { toolMode?: string; shellPath?: string }) {
+export function installCli(ctx: Context, config: { toolMode?: string; shellPath?: string; extensionTools?: string[];
+  managementPolicy?: string; dataDir?: string }) {
   if (process.env.PA_LOG_LEVEL === "debug") {
     ctx.on("llm/stream", (request, next) =>
       request.purpose || !isAgentLoopRequest(request)
@@ -178,7 +179,13 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
   const admitted = new Map<string, Agent>();
   const shellCalls = new WeakSet<object>();
   const memory = () => ctx.get("paMemoryCommands" as never) as MemoryCommands | undefined;
-  ctx.provide("paCli", { restricted: !!sandbox, enabled: agent => enabled.has(agent) });
+  const management = config.toolMode === "cli" ? installManagement(ctx, config.managementPolicy, config.dataDir) : undefined;
+  const extensions = new ShellCommands(ctx, {
+    restricted: !!sandbox, enabled: agent => enabled.has(agent), grants: config.extensionTools,
+    reserved: [...Object.values(routes), ...Object.values(dream), "heartbeat", "mem", "journal", "daylog", "dream"],
+    guide: extensionGuide(ctx),
+    management: management?.groups,
+  });
   installPresentation(ctx);
 
   ctx.on("tools/pre-execute", async (e, next) => {
@@ -220,36 +227,60 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
     const mem = memory();
     if (role === "dream" && mem?.finished(agent)) return failure(3, "整理已结束");
     const visible = Object.entries(commands(role,mem)).filter(([name]) => tools?.has(name));
+    const privateCli = role === "main" && tools?.has("shell");
     const search = tools?.has("memory_deep_search") ? mem : undefined;
-    const help = new Map(visible.map(([name, cmd]) => {
-      const tool = tools?.get(name) ?? invariantFailure("Missing tool definition for " + name);
-      const usage = name === "discussion" ? discussionHelp : "JSON 参数或 stdin，例如 pa " + cmd + " '{}'";
-      return [cmd, tool.description + "\n" + usage + "\n" + JSON.stringify(tool.parameters)];
-    }));
-    for (const [op, text] of Object.entries(search?.help ?? {})) help.set("mem " + op, text);
-    if (tools?.has("watch")) help.set("heartbeat",clockHelp);
     if (!argv.length || argv.includes("--help")) {
-      const prefix = help.has("topic")&&(argv[0]==="topic"||argv[0]==="msg"&&["post","reply","inbox","request","answer"].includes(argv[1]))?"topic":argv.filter(a => a !== "--help").join(" ");
+      // Only render a schema for an explicit, exact help request.
+      const help = new Map<string, () => string>();
+      const describe = (cmd: string, tool: ToolDefinition) => () => {
+        const usage = tool.name === "discussion" ? discussionHelp : "JSON 参数或 stdin，例如 pa " + cmd + " '{}'";
+        return tool.description + "\n" + usage + "\n" + JSON.stringify(tool.parameters);
+      };
+      for (const [name, cmd] of visible) {
+        const tool = tools?.get(name) ?? invariantFailure("Missing tool definition for " + name);
+        help.set(cmd, describe(cmd, tool));
+      }
+      for (const [op, text] of Object.entries(search?.help ?? {})) help.set("mem " + op, () => text);
+      if (tools?.has("watch")) help.set("heartbeat", () => clockHelp);
+      const words = argv.filter(a => a !== "--help");
+      const prefix = help.has("topic")&&(argv[0]==="topic"||argv[0]==="msg"&&["post","reply","inbox","request","answer"].includes(argv[1]))?"topic":words.join(" ");
       const lines = [...help].filter(([cmd]) => !prefix || cmd === prefix || cmd.startsWith(prefix + " "))
-        .map(([cmd, desc]) => "pa " + cmd + (cmd === prefix ? "\n" + desc : ""));
+        .map(([cmd, desc]) => "pa " + cmd + (cmd === prefix ? "\n" + desc() : ""));
+      if (privateCli) for (const { command, summary, tool } of extensions.help(agent, words)) {
+        if (tool && management?.handles(command)) { lines.push(tool.description); continue; }
+        const detail = tool ? "\n" + describe(command, tool)() : prefix ? "  " + summary : "";
+        lines.push("pa " + command + detail);
+      }
       return lines.length ? ok(lines.join("\n")) : failure(3, "命令不可见");
     }
     const memoryQuery = search && argv[0] === "mem" && Object.hasOwn(search.help, argv[1]);
     if (memoryQuery) argv = ["mem", "deep", JSON.stringify({ argv: argv.slice(1) })];
-    const route = visible.find(([, cmd]) => cmd.split(" ").every((word, i) => argv[i] === word));
+    const matches = (cmd: string) => cmd.split(" ").every((word, i) => argv[i] === word);
+    const extension = privateCli ? extensions.match(agent, argv) : undefined;
+    const route = extension ? [extension.tool.name, extension.command] : visible.find(([, cmd]) => matches(cmd));
     if (!route) return failure(3, "操作未获授权");
-    const [name, cmd] = route;
-    if (role === "dream" && name === "dream_finish" && actions.length) return failure(2, "请在新的一次 shell 调用中单独执行 pa dream finish");
+    const [routeName, cmd] = route;
     const rest = argv.slice(cmd.split(" ").length);
-    if (rest.length > 1 || (rest.length && stdin?.trim())) return failure(2, "只接受一个 JSON 对象");
-    const args = JSON.parse(rest[0] ?? (stdin?.trim() || "{}"));
+    const managed = !!extension && management?.handles(cmd);
+    let prepared: ReturnType<NonNullable<typeof management>["prepare"]>;
+    try { prepared = managed ? management?.prepare(cmd, rest, stdin) : undefined; }
+    catch (error) {
+      if (error instanceof SyntaxError) return failure(2, "用法 " + management?.usage(cmd));
+      throw error;
+    }
+    if (managed && !prepared) return failure(3, "来源、目标或操作未获授权，或服务尚未启用");
+    const name = prepared?.target?.tool.name ?? routeName;
+    if (role === "dream" && name === "dream_finish" && actions.length) return failure(2, "请在新的一次 shell 调用中单独执行 pa dream finish");
+    if (!managed && (rest.length > 1 || (rest.length && stdin?.trim()))) return failure(2, "只接受一个 JSON 对象");
+    const args = prepared ? prepared.args : JSON.parse(rest[0] ?? (stdin?.trim() || "{}"));
     if (!args || Array.isArray(args) || typeof args !== "object") return failure(2, "需要 JSON 对象");
     const id = ToolCallId(randomUUID());
     const turn = agent.session.snapshotEvents().findLast(e => e.type === "turn/start")?.data.turn;
     admitted.set(id, agent);
     try {
-      const batch = await ctx.tools.execute({ agent, signal, toolSet: exec.toolSet,
-        calls: [{ type: "tool-call", id, name, arguments: JSON.stringify(args) }] });
+      const batchInput = { agent, signal, toolSet: exec.toolSet,
+        calls: [{ type: "tool-call" as const, id, name, arguments: JSON.stringify(args) }] };
+      const batch = extension ? await extensions.execute(extension, batchInput, prepared?.target) : await ctx.tools.execute(batchInput);
       for (const additional of batch.additionalContexts) exec.deferContext(additional);
       if (batch.concluded) exec.concludeTurn();
       const result = batch.results[0].result;
@@ -265,7 +296,8 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       diagnostic("pa.trace").publish({sessionId:agent.session.id,turn,action:name,callId:id,status:outcome,error:action.approval});
       actions.push(name === "im_send" ? { ...action, text: args.text, receipt: text,
         options: args.options, files: args.files, to: args.to, topic: args.topic } : action);
-      if (result.isError) return failure(/DENI|APPROV/.test(result.error.info?.code ?? "") ? 3 : 1, text);
+      if (result.isError) return failure(/DENI|APPROV/.test(result.error.info?.code ?? "")
+        || (extension && result.error.info?.code === "UNKNOWN_TOOL") ? 3 : 1, text);
       if (memoryQuery) return { code: 0, ...JSON.parse(text) };
       if (role === "dream" && mem) mem.observe(agent, name, text);
       return ok(text, { resultRef: id });
@@ -504,6 +536,10 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const prior = base && [...base.presentation.updates.keys()].every(key => !key || anchors?.has(key))
         ? base : undefined;
       const rewind = !!base && !prior;
+      const extra = role === "main" && cli
+        ? local?.some(t => t.name === "shell") ? extensions.snapshot(agent) : {}
+        : undefined;
+      const commandNotice = extra && commandChanges(prior?.commands, extra);
       if (live?.cards) intro.push("【未结事项】\n" + live.cards);
       const tail: string[] = [];
       const cards = live?.cards ?? "";
@@ -516,6 +552,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       if (rewind) tail.push("上下文已回退。当前可用工具以此清单为准：" +
         Object.values(current).map(tool => tool.entry).join("、") + (cli ? "。参数请查 pa --help。" : ""));
       if (notice) tail.push(notice);
+      if (commandNotice) tail.push(commandNotice);
       if (permissions !== prior?.permissions) tail.push(permissions);
       if (role === "recall" && branch?.maxSteps &&
         agent.session.snapshotEvents().findLast(e=>e.type==="step/start")?.data.step === branch.maxSteps)
@@ -536,7 +573,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
         if (input + schema + (view.maxTokens ?? 2048) + 1024 > branch.windowSize)
           throw Error("Fork context exceeds configured window");
       }
-      prompts.save({ cycle, presentation, env, instructions, cwd: currentCwd, unread, cards, permissions, contracts: current });
+      prompts.save({ cycle, presentation, env, instructions, cwd: currentCwd, unread, cards, permissions, contracts: current, commands: extra });
       const started = performance.now();
       let first: number | undefined;
       const stream = dispatchView(view,{role,history:branch?.history,cycleId:snapshot?.batch??snapshot?.boundary,

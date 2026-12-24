@@ -1,0 +1,29 @@
+{
+  "name": "openpa-ha",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenPA Home Assistant integration: Sense state observation and restricted light control",
+  "type": "module",
+  "main": "./plugin.mjs",
+  "exports": {
+    ".": "./plugin.mjs",
+    "./config": "./src/config.mjs",
+    "./client": "./src/ha-client.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "pa-ha": "./bin/pa-ha.mjs"
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.5",
+    "node": ">=24.9.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -17,6 +17,8 @@ pa-app 把模块检出、DSH 运行时、默认角色和配置装成可启动的
 | `profile/cordis.patch.yml` | 发行配置：主 PA 的模型引用、人设、订阅和工具清单，Coding 与 Browser 预设，shell 的调度参数。`packages/shell/assembly.patch.yml` 是指向它的软链，作为 shell 的 bundle 层加载，排在用户层之前。 |
 | [`packages/fork/src/plugin.ts`](../../packages/fork/src/plugin.ts)、[`project.ts`](../../packages/fork/src/project.ts) | `paFork` 注册、模型路由、历史投影、分支生命周期。 |
 | [`packages/shell/src/cli.ts`](../../packages/shell/src/cli.ts)、`contracts.ts` | 请求装配、CLI 桥接、角色工具视图、工具契约变化提示和 `paActions`。 |
+| [`commands.ts`](../../packages/shell/src/commands.ts)、[`extension-skill.ts`](../../packages/shell/src/extension-skill.ts) | [私有命令](../extend/commands.md)按插件树注册和释放，主 PA 用 `pa extend` 读开发技能。 |
+| [`management.ts`](../../packages/shell/src/management.ts)、[`managed-store.ts`](../../packages/shell/src/managed-store.ts)、[`managed-roles.ts`](../../packages/shell/src/managed-roles.ts) | [管理获准的本地扩展](../extend/management.md)。从清单解析来源与动作，在目标作用域挂载技能与 MCP，插件启停留到下次启动。 |
 | [`fork-view.ts`](../../packages/shell/src/fork-view.ts)、[`branch-tool.ts`](../../packages/shell/src/branch-tool.ts) | 主会话与 Fork 共用的声明、分支实际可用操作和受限入口。详见[调用授权](../context.md#工具声明与调用授权)。 |
 | `packages/shell/src/plugin.ts` | 注入当前时间，限制其他会话的 PA 专用工具，注册每日任务和登录代理。 |
 | shell 的 `provider-status.ts`、`client.js` | `/pa-shell/providers` 列出已登录或已配密钥的模型服务商；设置页的夜间整理模型与晨报行。 |

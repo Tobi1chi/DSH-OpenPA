@@ -1,5 +1,11 @@
 # 增加技能
 
+要将一个独立目录的技能装给某个角色，请看[按目标管理本地扩展](management.md)。主 PA 用 `pa skill` 管理获准来源，新开的 Coding 任务通过已有的原生 `skill` 读取正文。
+
+要让 OpenPA 和 Codex 共用一份扩展开发说明，参照仓库的 [openpa-extend](../../.agents/skills/openpa-extend/SKILL.md)。[Shell 的技能挂载器](../../packages/shell/src/extension-skill.ts)复用 DSH 文件系统 provider，只提供该技能的目录和资源。默认 CLI Main 通过 `pa extend` 按需加载，`pa extend --help` 列出可读资源，主工具表保持不变。
+
+[Coding 预设](../../profile/cordis.patch.yml)单独挂载 DSH 的通用 `tool-skill`。即使从项目外启动，Coding 也能看到宿主挂载的技能简介，用 `skill` 传入 `{"name":"openpa-extend"}` 读取正文，按返回的目录找参考和示例。此预设不额外扫描用户目录。注册私有命令不会向 Coding 增加设备工具、参数或操作权限。
+
 技能是一个目录：`SKILL.md` 的 frontmatter 写 `name`（小写字母、数字和连字符）和 `description`，正文写工作步骤，资源放同一目录。DSH 的 `dsh-skill` 汇总各来源的技能，`dsh-skill-filesystem` 扫描本地技能目录（如 `<DSH_HOME>/skills`），模型通过 `dsh-tool-skill` 调用。随 bundle 发布时，可以像 pa-ui 一样注册 provider，让技能指向包内资源，用到时再读正文。
 
 下面是 pa-ui 的 [`src/node/skill.ts`](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/skill.ts)，在插件 `apply` 中调用。`package.json` 要把 `@deepseek-ai/dsh-skill` 列为 peerDependency，并让 `files` 包含技能目录。

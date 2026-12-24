@@ -43,7 +43,7 @@ test("夜间助理核对日程与来源，跟进只给 info，周报只给主 PA
   try {
     await installHost(ctx);
     // Scripted native handler exercise only. No Shell process or isolation assertion.
-    ctx.provide("paCli", { restricted:true, enabled:()=>false, track(){} });
+    ctx.provide("paCli", { restricted:true, enabled:()=>false, namespace:()=>assert.fail("native only"), track(){} });
     await ctx.agents.create({sessionId: SessionId("pa-main"),agentOptions:{provider:"fake",model:"scripted"}});
     ctx.provide("paAgentmsg", {
       attentionRules: core.attentionRules,

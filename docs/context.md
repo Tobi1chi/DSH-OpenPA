@@ -41,6 +41,10 @@
 
 Codex 另有 `provider.prefix` 指纹比较。
 
+跨模型回放时，Pi-AI 可能给助手消息和工具调用留下值为 `undefined` 的 `phase` 或 `id`。指纹按 JSON 发送规则省略这些对象字段，保留显式的 `null`，继续使用原有的 v1 基线。
+
+如果 `pa trace prefix` 显示 `unavailable`，这次无法判断前缀是否一致。用 `prefixStage` 定位传输、读取本地密钥、计算指纹、读取基线、比较、保存或写入轨迹的环节，用 `prefixReason` 查看受控的错误类别。诊断不保存异常原文、请求头或消息正文。失败后的重试继续与上一条逻辑请求比较，`attempt` 包含失败的尝试。
+
 1. 先看 `reference` 和 `restored`。主会话与前台 Fork 首步优先对比最近一次 Main 请求，后续步骤对比本会话上一步。后台轨及尚无 Main 基线的前台分支以同轨上一分支首步为参照（`peer`）。分支独有的任务提示往往从这里开始分叉，`peer-difference` 是定位线索。首次采集显示 `baseline`，从磁盘恢复参照时标记 `restored=true`。
 2. `commonItems` 与 `previousItems` 相等表示完整保留旧输入。若不等，查看从零开始的 `firstChangedItem`、`firstChangedField` 和前后类型，再对照适配前 `request` 的 `commonMessages`。结合换日、压缩或 Fork 取快照的时机判断变化是否符合预期。
 3. 工具、请求参数、路由和部分请求头分别比较。用 `firstChangedTool` 定位工具下标。WebSocket 增量续传时，`count` 记录逻辑输入项数，`sentItems` 记录实际发送项数。缓存命中量看 `cacheReadTokens`，缓外输入看 `inputTokens`。缺少用量事件时不估算。
@@ -50,6 +54,10 @@ Codex 另有 `provider.prefix` 指纹比较。
 **两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维。模型侧 Linux 和 macOS 默认 `cli`，原生 Windows 默认 `legacy`。CLI 工具表保留 `shell` 与获准的 `coding`、`browser`、`send_message`、纯文字 `im_send`。运行 `pa --help` 可以发现可用命令，运行 `pa im send --help` 查看指定通道、附件、语音等参数。Shell 内 [`pa`](../packages/shell/cli/pa) 经 `PA_CHANNEL` 回到当前角色的 `dispatch`。原生命令和 CLI 使用同一审批及结果通道，实际授权由宿主执行。工具契约变更在后续请求中提示。见[配置](config.md#会话分支与命令入口)。
 
 ### 工具声明与调用授权
+
+独立插件通过 [PA Shell 私有命令](extend/commands.md)提供操作。Shell 按插件树分层注册，在 Main 下一次自然请求末尾按插件根合并提示可见变化。同一版本在同一周期内只提示一次。`pa ha --help` 列出下一层，`pa ha light --help` 才列详细参数。注册和卸载本身不会调用模型，也不生成分支的工具迁移消息。
+
+[受控管理入口](extend/management.md)同样遵循这个约定。Main 按需用 `pa skill read`、`pa mcp inspect` 或 `pa mcp call`。服务说明和原生工具留在私有作用域。给 Coding 的绑定在新的独立任务里加载，沿用 DSH 的技能目录和 MCP 注册。Fork 不继承管理权。
 
 主会话、通用 Fork、Heartbeat、Voice、Recall、Watch、Dream 共用主会话的模型侧声明。独立派出的 Coding、Browser 保留自己的工具表。系统从主会话实际发送的工具表取名称、参数、顺序和说明。在主会话首次推理前，由 DSH 按当前模型和授权组装一次。分支任务和当次权限放在消息末尾。切换模型、缩短历史或切换周期时，仍须分别检查消息前缀。
 

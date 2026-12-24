@@ -18,6 +18,7 @@
 - [Module index](docs/modules/README.md) links each role, activation condition, source entry and nearby test. Four repositories are Git submodules.
 - [Server guide](SERVER.en.md), [installation](docs/install.md) and [configuration](docs/config.md) cover deployment and settings. The user patch overrides a same-id plugin's whole config.
 - [Contributing](docs/contributing.md) lists build, lint, type, regression and integration checks.
+- [Extension skill](.agents/skills/openpa-extend/SKILL.md) walks through a Sense source and a plugin-owned command tree (`pa ha light`). Start with `pa extend` in Main or `$openpa-extend` in Codex.
 - [Extensions](docs/extend/README.md) covers sources, channels, UI slots, settings and skills. [UI gallery](docs/design/README.md) uses synthetic examples.
 - [Assembly](profile/cordis.patch.yml), [launcher](bin/pa.mjs), [generated events](.arch/events.md) and [interactive graph](.arch/dashboard.html) show what is wired. Runtime subscriptions can differ.
 - [Decision history](.arch/ground_truth.md), [retired ideas](.arch/graveyard.md) and [open items](.arch/open_items.md) preserve historical context. Verify dates and superseding changes.

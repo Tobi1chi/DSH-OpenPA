@@ -3,6 +3,25 @@ import type { ToolSchema } from "@deepseek-ai/dsh-llm";
 
 type Contract = { entry: string; params: string; output: string; behavior: string };
 export type Contracts = Record<string, Contract>;
+export type CommandContracts = Record<string, { summary: string; signature: string }>;
+
+// One label and opaque revision per visible plugin root, even if many
+// subcommands changed. A new day re-advertises the available roots.
+export function commandChanges(last: CommandContracts | undefined, current: CommandContracts) {
+  const lines: string[] = [];
+  for (const [command, entry] of Object.entries(current)) {
+    const prior = last && Object.hasOwn(last, command) ? last[command] : undefined;
+    if (prior?.signature === entry.signature) continue;
+    const verb = prior ? "更新" : last ? "新增" : "可用";
+    lines.push(verb + " pa " + command + " --help（" + entry.summary + "）");
+  }
+  for (const command of Object.keys(last ?? {})) {
+    if (!Object.hasOwn(current, command)) lines.push("移除 pa " + command);
+  }
+  if (!lines.length) return "";
+  const rest = lines.length > 3 ? "，另有 " + (lines.length - 3) + " 项，见 pa --help" : "";
+  return "【扩展命令】" + lines.slice(0, 3).join("、") + rest;
+}
 export function contract(t: ToolSchema, entry: string, output: unknown, version = ""): Contract {
   return { entry, params: JSON.stringify(t.parameters), output: JSON.stringify(output ?? null), behavior: version };
 }

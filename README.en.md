@@ -51,7 +51,9 @@ You spend two weeks chasing noise in a microphone you built. Six months later, y
 | **Wearables & hardware** | Extend the [mobile edge](docs/design/mobile-edge.md) or [add a channel](docs/extend/channels.md) | Push next-step prompts to smart glasses, put a physical trigger button on your bench and continue the thread by voice after leaving your desk. |
 | **Long-term learning engine** | Build a [board or chat rail](docs/extend/slots.md) from mistakes and self-explanations | Capture the exact moment your mental model shifted. Next time a similar problem appears, have your PA open with a counterexample that tests true understanding. |
 
-Start with the materials that matter most to you. Hand an idea to your coding agent, grow your first custom capability and let it join the rest of the symbiosis loop. [Extension guide](docs/extend/README.md) · [UI extension skill](modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [Module map](docs/modules/README.md)
+For a new device or service, ask Main to run `pa extend` in its shell, or use `$openpa-extend` in Codex in this checkout. The [mock Home Assistant plugin](.agents/skills/openpa-extend/assets/ha) lets you test `pa ha light`, permissions, Sense readback and removal offline.
+
+[Extension skill](.agents/skills/openpa-extend/SKILL.md) · [Extension guide](docs/extend/README.md) · [UI extension skill](modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [Module map](docs/modules/README.md)
 
 ## UI Preview
 
