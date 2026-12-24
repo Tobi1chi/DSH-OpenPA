@@ -234,10 +234,13 @@ test("grants do not install an Agent tool or grant a command to an inherited or 
     const passive = role === "recall" || role === "dream";
     const execution = role === "watch" ? "restricted" : passive
       ? ctx.paCli.restricted ? "sandbox" : "restricted" : "inherit";
+    // Match the shipping Recall grant. Additional native reads intentionally
+    // extend the common prefix when sandbox execution is unavailable.
+    const readTool = role === "recall" ? "memory_deep_search" : "source_read";
     plan.push(...childSteps);
     const answer = await ctx.paFork.run({
       parent: agent, role, task: "inspect", execution,
-      allowTools: execution === "inherit" ? undefined : [lamp, "source_read", "shell"],
+      allowTools: execution === "inherit" ? undefined : [lamp, readTool, "shell"],
     });
     assert.equal(answer.reason?.kind, "completed");
     assert.equal(plan.length, 0);
@@ -256,6 +259,26 @@ test("grants do not install an Agent tool or grant a command to an inherited or 
   assert.match(outputs[0], /resultRef/);
   assert.match(outputs[0], /status=0/);
   assert.equal(events.length, 1);
+});
+
+test("an extra native Recall read extends only the suffix and grants no private command", async t => {
+  const { ctx, agent, events, send, requests, plan, results } = await fixture(t, [lamp], true);
+  const { request } = await send("first");
+  const start = requests.length;
+  plan.push({ name: "source_read", args: { ref: "ha:light" } }, direct,
+    { name: "pa_branch", args: { tool: lamp, json: '{"on":true}' } });
+  const answer = await ctx.paFork.run({
+    parent: agent, role: "recall", execution: "restricted", task: "extra read",
+    allowTools: [lamp, "source_read", "shell"],
+  });
+  assert.equal(answer.reason?.kind, "completed");
+  assert.equal(plan.length, 0);
+  assert.match(results[0], /模拟灯已关/);
+  for (const r of requests.slice(start)) {
+    assert.deepEqual(r.tools?.slice(0, -1), request.tools);
+    assert.equal(r.tools?.at(-1)?.name, "source_read");
+  }
+  assert.equal(events.length, 0);
 });
 
 test("native mode never publishes or executes private commands", async t => {
