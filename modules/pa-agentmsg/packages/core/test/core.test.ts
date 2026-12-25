@@ -2747,6 +2747,21 @@ test("notification settings apply to new notifications without replacing the cor
   notify("新的通知");
 });
 
+test("a one-off quiet period works without the daily window and ends by itself", async t => {
+  const quietHours = { enabled: false, start: "23:30", end: "07:30", until: new Date(baseTime + 3_600_000).toISOString() };
+  const { core, advance } = setup(t, { notificationSettings: () => ({ dailyNotifyCap: 5, quietHours }) });
+  const { topic } = core.openTopic("b", { goal: "转告一件事" });
+  const notify = (body: string, urgent = false) => core.send("b", { topic, to: "a", type: "notify", body, urgent });
+  assert.throws(() => notify("普通通知"), code("quiet_hours"));
+  notify("紧急通知", true);
+  await advance(3_600_001);
+  notify("安静结束后的通知");
+  quietHours.until = new Date(baseTime + 7_200_000).toISOString();
+  assert.throws(() => notify("又一条普通通知"), code("quiet_hours"));
+  quietHours.until = "";
+  notify("提前结束后的通知");
+});
+
 test("surfacing metadata is indexed for every successful tool call in one cause", t => {
   const { core } = setup(t);
   const common = { id: "s-1", at: baseTime, text: "请看回执", reason: "主办方回复", cause: "notify" as const,

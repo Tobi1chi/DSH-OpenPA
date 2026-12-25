@@ -29,9 +29,11 @@ window.__ModuleLoader__.load({
       function Attention() {
         const { value, disabled, error, write } = useOwnerForm(form)
         const quiet = value?.quietHours ?? { enabled: false, start: '23:30', end: '07:30' }
+        const until = Date.parse(quiet.until ?? '')
+        const pause = until > Date.now() && new Date(until).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
         const cap = value?.limits?.dailyNotifyCap ?? 5
         const times = [['start', '免打扰开始'], ['end', '免打扰结束']]
-        return h('div', null, h(SettingRow, { title: '免打扰' },
+        return h('div', null, h(SettingRow, { title: '免打扰', detail: pause ? '临时安静到 ' + pause : undefined },
           h('input', { type: 'time', className: 'pa-field', 'aria-label': times[0][1], value: quiet.start,
             disabled, onChange: event => { if (event.target.value) void write(['quietHours', 'start'], event.target.value) } }),
           h('span', { className: 'pa-meta' }, '到'),
@@ -39,6 +41,7 @@ window.__ModuleLoader__.load({
             disabled, onChange: event => { if (event.target.value) void write(['quietHours', 'end'], event.target.value) } }),
           h('label', null, h('input', { type: 'checkbox', role: 'switch', checked: quiet.enabled, disabled,
             onChange: event => write(['quietHours', 'enabled'], event.target.checked) }), quiet.enabled ? '已开启' : '已关闭'),
+          pause && h('button', { type: 'button', className: 'pa-btn', disabled, onClick: () => write(['quietHours', 'until'], '') }, '结束临时安静'),
         ), h(SettingRow, { title: '主动找你', detail: cap ? '每天最多 ' + cap + ' 次' : '每天不限次数' },
           h('div', { className: 'pa-segment', role: 'group', 'aria-label': '主动找你的频率' },
             levels.map(([limit, label]) => h('button', {

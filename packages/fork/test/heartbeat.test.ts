@@ -390,3 +390,71 @@ test("DSH model-switch compaction failure defers an uncommitted owner input befo
     e.data.source.kind === "user" && JSON.stringify(e.data.content).includes("retry-this-input"));
   assert.equal(logged.length, 1);
 });
+
+test("the owner's stop ends the turn and its worker, stays quiet, and the next message carries the report", { timeout: 15000 }, async t => {
+  const { ctx, parent, dataDir } = await host(t);
+  const seen: string[] = [], deliveries: string[] = [], ended: string[] = [];
+  let workerRunning = false, blockMain = false, mainBlocked = false;
+  class Model extends LlmAdapter {
+    async *stream(request: Parameters<LlmAdapter["stream"]>[0]): AsyncIterable<StreamChunk> {
+      if (request.sessionId !== parent.id) {
+        workerRunning = true;
+        await delay(10000, undefined, { signal: request.signal });
+        return yield* reply("worker finished");
+      }
+      seen.push(JSON.stringify(request.messages));
+      if (seen.length === 1) return yield* delegate(1);
+      if (blockMain) {
+        mainBlocked = true;
+        await delay(10000, undefined, { signal: request.signal });
+      }
+      yield* reply(`response-${seen.length}`);
+    }
+  }
+  ctx.llm.registerAdapter(["fake"], new Model());
+  await ctx.plugin(DefaultModel, { provider: "fake", model: "scripted" }).await();
+  await ctx.plugin(agentmsg, { dataDir, heartbeatMinutes: 0 }).await();
+  await nextTick();
+  ctx.paAgentmsg.setUserRecipient({ async deliver(d) { deliveries.push(d.text); return { delivered: true }; } });
+  ctx.on("subagent/end", info => { ended.push(info.stopReason); });
+  const send = (text: string) => ctx.paAgentmsg.userMessage({ channel: "sim", conversation: "owner",
+    id: text, text, at: new Date().toISOString(), attachments: [] });
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 250; i++) { if (ok()) return; await delay(20); }
+    assert.fail(JSON.stringify({ calls: seen.length, deliveries, ended, workerRunning, mainBlocked }));
+  };
+  assert.deepEqual(await ctx.paMobileControl.stop(), { stopped: false, workers: 0, background: 0, settled: true });
+
+  // She is idle, only the worker she sent out is still busy. Its background command is reported, not killed.
+  await send("start");
+  await until(() => workerRunning && seen.length === 2 && parent.status === "idle");
+  const worker = ctx.agents.list().find(a => a.session.header.origin === "subagent")?.id;
+  ctx.provide("jobs" as never, { list: (caller: string) => [
+    { kind: "bash", status: "running", owner: worker }, { kind: "bash", status: "running" }, { kind: "bash", status: "completed", owner: worker },
+  ].filter(job => !job.owner || job.owner === caller) } as never);
+  assert.deepEqual(await ctx.paMobileControl.stop(), { stopped: true, workers: 1, background: 1, settled: true });
+  await until(() => ended.length === 1);
+  await delay(300);
+  assert.deepEqual(ended, ["aborted"]);
+  assert.equal(seen.length, 2, "the worker's report must not wake her");
+  assert.equal(parent.status, "idle");
+
+  // The next message brings the report along. Stopping her mid-turn keeps what she had not read.
+  blockMain = true;
+  await send("what happened");
+  await until(() => mainBlocked);
+  assert.match(seen[2], /was stopped before it finished/);
+  assert.match(seen[2], /what happened/);
+  await send("unread addition");
+  const stopped = await ctx.paMobileControl.stop();
+  assert.deepEqual([stopped.stopped, stopped.workers, stopped.settled], [true, 0, true]);
+  await delay(300);
+  assert.equal(seen.length, 3, "an unread message waits instead of restarting her");
+  blockMain = false;
+  await send("go on");
+  await until(() => seen.length === 4 && parent.status === "idle");
+  assert.match(seen[3], /unread addition/);
+  assert.match(seen[3], /go on/);
+  const reports = (view: string) => view.match(/"kind":"subagent-settled"/g)?.length;
+  assert.deepEqual([reports(seen[2]), reports(seen[3])], [1, 1]);
+});

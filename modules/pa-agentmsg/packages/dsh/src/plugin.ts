@@ -19,6 +19,8 @@ import { mountBrief, mountDreamCards } from "./review.ts";
 import { heartbeat } from "./host.ts";
 import { allowHistory, observationFrame, reflect, visibleObservation, type HistoryAccess } from "./autonomy.ts";
 import { openVoiceBranch, voiceHandoff } from "./voice.ts";
+import { installStop, type MobileControl } from "./stop.ts";
+import { mobileSettings, type MobileSettings, type SettingsWriter } from "./mobile-settings.ts";
 
 export const name = "pa-agentmsg";
 export const inject = ["tools", "agents", "systemPrompt", "agentDefaultModel", "sessions", "llm"];
@@ -53,6 +55,7 @@ export const Config = Schema.object({
   roleModels: Schema.dict(Schema.string()).default({}).volatile(),
   quietHours: Schema.object({
     enabled: Schema.boolean().default(false), start: time().default("23:30"), end: time().default("07:30"),
+    until: Schema.string(),
   }).default({ enabled: false, start: "23:30", end: "07:30" }).volatile(),
   quietKinds: Schema.array(Schema.string()).default(["voice.ended"]),
   kinds: Schema.dict(Schema.union([Schema.object({
@@ -116,7 +119,7 @@ export type PaAgentmsg = Pick<Core, "publish" | "userMessage" | "userAction" | "
   isVoiceBranch(agent: Agent): boolean;
 };
 declare module "@deepseek-ai/cordis" {
-  interface Context { paAgentmsg: PaAgentmsg }
+  interface Context { paAgentmsg: PaAgentmsg; paMobileSettings: MobileSettings; paMobileControl: MobileControl }
 }
 
 export function watchSourceRefs(refs: readonly string[]) {
@@ -588,6 +591,23 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     },
     onChange: core.onChange,
   } satisfies PaAgentmsg);
+  ctx.provide("paMobileSettings", mobileSettings({
+    entry: "pa-agentmsg",
+    main,
+    settings: () => ctx.get("settings" as never) as SettingsWriter | undefined,
+    providers: () => ctx.llm.listProviders(),
+    models: provider => ctx.llm.listModels(provider),
+    current: () => {
+      const c = configs.find(agent => agent.id === main);
+      return live(main)?.agent.model.current() ?? (c && selected(c));
+    },
+    quiet: () => value(config.quietHours),
+    dailyCap: () => normalizeDailyNotifyCap(value(dailyNotifyCap)) ?? 5,
+    applyModel: () => {
+      const c = configs.find(agent => agent.id === main);
+      if (c) live(main)?.agent.model.select(selected(c));
+    },
+  }));
   let roleModels = { ...value(config.roleModels) };
   ctx.on("loader/volatile-update" as never, () => {
     const next = value(config.roleModels) ?? {};
@@ -685,6 +705,14 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     cancelled: (_agent, id) => ownerState.get(id)?.state === "cancelled",
     empty: markEmpty,
     warn: () => logger.warn("这一步没能带上收件箱。"),
+  }));
+  ctx.provide("paMobileControl", installStop(ctx, {
+    agent: () => live(main)?.agent,
+    interruptExploration: () => {
+      const running = !!exploring;
+      if (running) interrupt();
+      return running;
+    },
   }));
   ctx.on("agent/inbox/discarded", ({ agent, message }) => {
     const id = identify(agent);

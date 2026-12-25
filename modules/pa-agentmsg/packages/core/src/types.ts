@@ -185,7 +185,8 @@ export type ReviewCard = Omit<Card, "participants" | "closed" | "closedAt" | "ve
 };
 export interface ActivityItem { id: string; at: number; title: string; source: string; cardId?: string }
 export interface DigestItem { id: string; title: string; source: string; refs: string[]; observedAt?: number }
-export interface QuietHours { enabled: boolean; start: string; end: string }
+/** `until` is an ISO instant for a one-off quiet period, independent of the daily window. */
+export interface QuietHours { enabled: boolean; start: string; end: string; until?: string }
 export interface Reminder { id: string; at: string; note: string }
 export interface UpdateCardArgs { refs?:string[];topic: string; version: number; goal?: string; status?: string; owner?: string; known?: string; next?: string; waiting?: string; deadline?: string | null; reviewAt?: string; commitment?: boolean; close?: boolean; cause?: string }
 export interface WatchArgs {

@@ -135,7 +135,7 @@ The first three write methods return `{ accepted, duplicate }`. Keep the origina
 | `onChange(cb)` | Subscribes to open-topic and reminder changes (debouncing bursts into one callback); returns unsubscribe function. |
 
 - **Delivery & Deduplication**: Recipients deduplicate by `message.key`. Messages may carry `topic`, `preferChannel`, `inReplyTo`, `buttons` (`id`, `label`, optional `style`), and `attachments` (`kind`, `path`, `mime`, optional `name`, `transcript`). Returns `{ delivered: true }`, or `{ delivered: false, reason: "queued" }` when queued by the recipient (recipient owns subsequent delivery); other failures switch channels or retry.
-- **Preferences**: `roleModels` stores `provider/model` per role ID; `quietHours` stores `enabled`, `start`, `end` (plugin timezone). `limits.dailyNotifyCap` maps in the Web UI to low / medium / high (`2`, `5`, `10` per day). Quiet hours pause general proactive notifications while urgent alerts and user-requested reminders still deliver.
+- **Preferences**: `roleModels` stores `provider/model` per role ID; `quietHours` stores `enabled`, `start`, `end` (plugin timezone) and `until`, the ISO end of a one-off quiet period. `limits.dailyNotifyCap` maps in the Web UI to low / medium / high (`2`, `5`, `10` per day). Quiet hours pause general proactive notifications while urgent alerts and user-requested reminders still deliver.
 
 ## Bus Modes
 
