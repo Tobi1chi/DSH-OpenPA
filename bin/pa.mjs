@@ -2,11 +2,13 @@
 // pa recycle | memory-init | memory-import | start | stop | restart | status | url | logs | doctor | browser | autostart | pair <码> | login [服务商] | logout <服务商> | mail … | sense status | dream | digest
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { requestJob } from "../packages/shell/src/job-requests.ts";
 import { consoleTerminal, requestLogin } from "../packages/shell/src/login.ts";
+import { currentRoute, describe } from "../packages/shell/src/proxy.ts";
 const root = resolve(import.meta.dirname, ".."), run = resolve(process.env.PA_RUN ?? join(root, "run"));
 const home = join(run, "home"), data = join(run, "data"), profile = join(home, "profiles/pa"), pidFile = join(run, "pa.pid"), log = join(run, "pa.log");
 const [cmd = "status", ...rest] = process.argv.slice(2);
@@ -21,18 +23,46 @@ const cli = (name, args, opts) => {
 // 主 PA 的口吻：运行目录下的 persona.md（或 PA_PERSONA_FILE 指的文件），没有就用默认口吻。
 const readPersona = file => existsSync(file) ? readFileSync(file, "utf8").trim() : "";
 
+const proxyKeys = ["http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"];
+// 系统环境原来的代理。PA 自己的 Shell 里再运行 pa 时，环境变量已经指向转发口，所以沿用第一次记下的。
+function systemProxy({ env: e } = process) {
+  const all = e.all_proxy || e.ALL_PROXY;
+  return e.PA_PROXY_SYSTEM ?? JSON.stringify({
+    http: e.http_proxy || e.HTTP_PROXY || all, https: e.https_proxy || e.HTTPS_PROXY || all, skip: e.no_proxy || e.NO_PROXY,
+  });
+}
+const listens = port => new Promise(done => {
+  const probe = createServer().once("error", () => done(0));
+  probe.listen(port, "127.0.0.1", () => { const { port: got } = probe.address(); probe.close(() => done(got)); });
+});
+// 让 PA 和它的子进程都走转发口。返回启动 DSH 要加的参数。
+async function followProxy(e) {
+  delete e.PA_PROXY_OWNER;
+  if (e.PA_PROXY_PINNED) { delete e.PA_PROXY_PORT; return []; }
+  const port = await listens(Number(e.PA_PROXY_PORT) || 8768) || await listens(0);
+  for (const key of proxyKeys) e[key] = `http://127.0.0.1:${port}`;
+  e.no_proxy = e.NO_PROXY = [...new Set([...e.no_proxy.split(","), "127.0.0.1", "localhost", "::1"])].join(",");
+  e.PA_PROXY_PORT = String(port); e.NODE_USE_ENV_PROXY = "1";
+  return ["--import", pathToFileURL(join(root, "packages/shell/src/proxy-hook.ts")).href];
+}
+
 function env({ readOnly = false } = {}) {
-  const out = { ...process.env }, file = process.env.PA_ENV ?? join(root, ".env");
+  const out = { ...process.env }, own = {}, file = process.env.PA_ENV ?? join(root, ".env");
   if (existsSync(file)) {
     if (!readOnly) chmodSync(file, 0o600);
     for (const line of readFileSync(file, "utf8").split("\n")) {
       const m = /^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/.exec(line);
-      if (m?.[2]) out[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
+      if (m?.[2]) out[m[1]] = own[m[1]] = m[2].replace(/^(["'])(.*)\1$/, "$2");
     }
   }
+  // .env 手写的代理最优先，direct 表示一律直连。没写就由 start 开转发口，跟随本机 Clash 或系统默认。
+  const pinned = own.https_proxy || own.HTTPS_PROXY || "";
+  if (pinned === "direct") for (const key of proxyKeys) delete out[key];
+  else if (pinned) out.https_proxy = out.HTTPS_PROXY = pinned;
   const flash = "deepseek-official/deepseek-flash", terra = "openai/gpt-6.1-terra";
   const proxy = out.https_proxy || out.HTTPS_PROXY;
   const local = [out.PA_EMBED_URL, out.PA_RERANK_URL].filter(Boolean).map(u => new URL(u).hostname); // 本地模型不走代理
+  const no_proxy = [...new Set([...(out.no_proxy || "127.0.0.1,localhost,api.deepseek.com").split(","), ...local])].join(",");
   const fallback = out.DEEPSEEK_API_KEY ? flash : terra;
   const models = {
     PA_MAIN_MODEL: out.PA_MAIN_MODEL || fallback, PA_BROWSER_MODEL: out.PA_BROWSER_MODEL || (out.OPENAI_API_KEY ? terra : flash),
@@ -46,7 +76,8 @@ function env({ readOnly = false } = {}) {
     .map(id => id.trim()).filter(id => id && id !== "deepseek-official" && !(id === "openai" && out.OPENAI_API_KEY));
   return {
     ...out, TZ: "Asia/Shanghai", DSH_HOME: home, DSH_TELEMETRY_DISABLED: "1",
-    ...(proxy ? { https_proxy: proxy, NODE_USE_ENV_PROXY: "1", no_proxy: [...new Set([out.no_proxy || "127.0.0.1,localhost,api.deepseek.com", ...local])].join(",") } : {}),
+    ...(proxy ? { https_proxy: proxy, NODE_USE_ENV_PROXY: "1" } : {}), no_proxy,
+    PA_PROXY_PINNED: pinned, PA_PROXY_SYSTEM: systemProxy(),
     PA_DATA_DIR: data, PA_WORKSPACE: join(data, "workspace"), PA_PAIR_COMMAND: `${join(root, "bin/pa")} pair`, PA_MAIL_DIR: join(data, "pa-mail"),
     PA_REMOTE_DSH_UPSTREAM: out.PA_REMOTE_DSH_UPSTREAM || `http://127.0.0.1:${out.PA_PORT || "8765"}`,
     PA_MEMORY_DB: join(data, "pa-mem/mem.db"), PA_DAYLOG_DIR: join(data, "pa-mem/daylog"),
@@ -161,8 +192,8 @@ async function start() {
   const fd = openSync(log, "a", 0o600);
   writeFileSync(fd, `=== start ${new Date().toISOString()}\n`);
   const debug = e.PA_LOG_LEVEL === "debug" && e.PA_PI_ROUTES.split(",").includes("openai-codex");
-  const preload = debug ? ["--import", pathToFileURL(join(root,"packages/fork/src/provider-hook.mjs")).href,bin("dsh")] : [];
-  const child = spawn(debug ? process.execPath : bin("dsh"), [...preload, "--profile", "pa", "--no-open", "--port", e.PA_PORT || "8765", ...rest], { cwd: join(data, "workspace"), env: e, detached: true, stdio: ["ignore", fd, fd] });
+  const preload = [...await followProxy(e), ...(debug ? ["--import", pathToFileURL(join(root,"packages/fork/src/provider-hook.mjs")).href] : [])];
+  const child = spawn(process.execPath, [...preload, bin("dsh"), "--profile", "pa", "--no-open", "--port", e.PA_PORT || "8765", ...rest], { cwd: join(data, "workspace"), env: e, detached: true, stdio: ["ignore", fd, fd] });
   closeSync(fd);
   child.once("error", error => { console.error(`DSH 启动失败：${error.message}`); process.exit(1); });
   if (child.pid === undefined) return;
@@ -181,9 +212,21 @@ async function stop() {
   rmSync(pidFile, { force: true }); console.log("已停");
 }
 async function doctor() {
-  if (!process.env.PA_DOCTOR) process.exit(spawnSync(process.execPath, [process.argv[1], "doctor"], { env: { ...env(), PA_DOCTOR: "1", PA_RUN: run }, stdio: "inherit" }).status ?? 1); // 让代理设置生效
+  if (!process.env.PA_DOCTOR) { // 换个进程，让代理设置生效
+    const e = env();
+    if (e.PA_PROXY_PINNED) e.PA_DOCTOR = e.PA_PROXY_PINNED === "direct" ? "直连（.env）" : `${URL.parse(e.https_proxy)?.host || "已手动指定"}（.env）`;
+    else {
+      const now = await currentRoute(JSON.parse(e.PA_PROXY_SYSTEM));
+      for (const key of proxyKeys) delete e[key];
+      if (now.http) e.http_proxy = e.HTTP_PROXY = now.http.href;
+      if (now.https) e.https_proxy = e.HTTPS_PROXY = now.https.href;
+      e.NODE_USE_ENV_PROXY = "1"; e.PA_DOCTOR = describe(now);
+    }
+    process.exit(spawnSync(process.execPath, [process.argv[1], "doctor"], { env: { ...e, PA_RUN: run }, stdio: "inherit" }).status ?? 1);
+  }
   const e = env(), say = (ok, what, hint = "") => console.log(`${ok ? "好" : "缺"}  ${what}${ok || !hint ? "" : `。${hint}`}`);
   const post = async (url, body, headers = {}) => { try { return (await fetch(url, { method: "POST", signal: AbortSignal.timeout(20000), headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })).status; } catch (x) { return String(x.cause?.code ?? x.name); } };
+  say(true, `代理 ${process.env.PA_DOCTOR}`);
   say(e.DEEPSEEK_API_KEY, "DeepSeek key", `填到 ${join(root, ".env")}`);
   if (e.DEEPSEEK_API_KEY) { const r = await post(e.PA_CHAT_URL, { model: e.PA_CHAT_MODEL, max_tokens: 1, messages: [{ role: "user", content: "hi" }] }, { authorization: `Bearer ${e.PA_CHAT_API_KEY}` }); say(r === 200, `DeepSeek 能连上`, `返回 ${r}`); }
   say(e.OPENAI_API_KEY, "OpenAI key（选填）", "没填就全部用 DeepSeek");
