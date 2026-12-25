@@ -78,6 +78,7 @@ Flutter 提供节点与同步状态、实体详情与历史、自动化启停和
 node({action:"list"})
 node({action:"capabilities", node:"p1"})
 observe({node:"p1", action:"read", entity:"phone.battery"})
+observe({node:"p1", action:"read", entity:"phone.live_activities"})
 service({node:"p1", name:"phone.vibrate", params:{pattern:[0,100]}})
 script({node:"p1", action:"deploy", id:"probe", code:"export async function main(){return 42}"})
 watch({node:"p1", action:"deploy", id:"power", permissions:["phone.battery","wake"],
@@ -89,6 +90,8 @@ node({node:"p1", action:"result", commandId:"替换为下发时得到的编号"}
 主机命令有效期 60 秒。最近 90 秒内有同步的手机，工具最多等待 24 秒。其余情况立即返回排队状态。只有收到手机回执才返回 completed 或 failed。pending 时继续查询原编号，expired_or_unknown 时先核实设备状态，避免重复触发。重连沿用原命令 ID。配对撤销或令牌轮换时清理原设备的命令、回执和本地感知记录。
 
 通过 `mobile-edge` 来源查询上报明细。主机每小时有同步时清理超过七天的观测和到期超过一天的命令。心跳附最近 12 个实体的时间与引用，超过 30 分钟的状态标为过期。手机每约 20 分钟续报相同状态时，`data.freshnessOnly` 只推进对应实体的最后观测时间，保留原始变化时间和内容，不触发订阅。普通上报只在命中订阅时唤醒；显式 wake 的补发窗口为十分钟。授权撤销前已执行成功的命令可返回 `ok: true, redacted: true`，表示已完成且不含返回值。
+
+`phone.live_activities` 是手机当前的行程与实时卡片，包括打车、车票、航班和导航。未过期时，心跳附带其可见文字，完整字段按引用读取。手机没有及时应答时，读取结果附带 `last`，内含最近一次上报的引用、时间、是否过期和内容，状态仍为 pending 或 failed。它是独立实体，不会命中只订阅 `phone.notifications` 的 Watch。
 
 ## 主机排障
 

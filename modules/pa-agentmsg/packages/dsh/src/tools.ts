@@ -120,7 +120,7 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
     register("node", "列出已同步的手机。用 capabilities 查能力，用 result 和 commandId 查回执。pending 仅已排队，不重复下发。", {
       ...device, action: string("list、capabilities 或 result"), commandId: string("同步命令编号"),
     }, (agent,args) => edge(agent,"node",args)),
-    register("observe", "通过手机查询实时状态、历史或限时采样。参数见 node 的 capabilities。", {
+    register("observe", "通过手机查询实时状态、历史或限时采样。参数见 node 的 capabilities。当前打车、车票、航班、导航等行程读 phone.live_activities，手机暂时连不上时附带 last，即最近一次上报及其时间。", {
       ...device, action: required("read、history 或 sample"), entity: required("如 phone.battery"),
       options: object("采样 hz、duration 毫秒或历史 limit"),
     }, (agent,args) => edge(agent,"observe",args)),
