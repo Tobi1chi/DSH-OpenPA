@@ -1,0 +1,86 @@
+name: OpenPA release
+# A v* tag runs the checks, packs the host and leaves a draft release. A person publishes it.
+# Manual runs and pull requests that touch these files only build and try the package.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/release.yml', 'scripts/release.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+jobs:
+  check:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/check.yml
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag must be on main
+        if: env.TAG != ''
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm run build:sidecar --prefix modules/pa-remote
+        env:
+          PA_IROH_RELEASE: '1'
+      - run: node scripts/release.mjs $TAG
+      - name: Install the package elsewhere and start it
+        run: |
+          dir=$(mktemp -d)
+          (cd .tmp/release && sha256sum -c ./*.sha256)
+          tar -xzf .tmp/release/*.tar.gz -C "$dir" --strip-components=1
+          cd "$dir"
+          npm ci --ignore-scripts --no-audit --no-fund
+          export PA_RUN="$dir/run" DEEPSEEK_API_KEY=not-a-real-key
+          trap 'bin/pa stop' EXIT
+          bin/pa start > /dev/null || { sed -E 's/token=[^ &]+/token=***/g' run/pa.log; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/pa-app/mobile/settings)
+          echo "phone route without a token: $code"
+          test "$code" = 401
+          for _ in $(seq 20); do pgrep -f "$dir/modules/pa-remote/bin/pa-remote-sidecar" && exit 0; sleep 1; done
+          echo 'pa-remote-sidecar did not start'; exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openpa-release
+          path: .tmp/release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  draft:
+    if: github.event_name == 'push'
+    needs: [check, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: openpa-release
+      - run: |
+          state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case $state in
+            none)
+              case $TAG in *-*) kind=--prerelease ;; *) kind= ;; esac
+              gh release create "$TAG" --draft --verify-tag --title "OpenPA $TAG" --notes-file notes.md --generate-notes $kind \
+                ./*.tar.gz ./*.sha256 ;;
+            true) gh release upload "$TAG" --clobber ./*.tar.gz ./*.sha256 ;;
+            *) echo "$TAG is already published"; exit 1 ;;
+          esac
