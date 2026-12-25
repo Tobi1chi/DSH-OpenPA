@@ -18,6 +18,15 @@ push、PR 和本地使用相同入口。Biome 错误和警告都会阻断检查�
 
 `npm run test:integration` 先构建，再运行使用假服务的 DSH、邮件和 IM 联调。邮件验收还需要 OpenSSL 与可离线使用的 uv Python。真机、外部账号和独立模型评测分开运行。详见[测试清单与实测记录](design/test-ci-rollout.md)。
 
+## 发版
+
+1. 需要升版本时，先改根目录 `package.json` 和 `package-lock.json` 的 `version`，经 PR 合入 `main`，等检查通过。
+2. 在 `main` 上打标签并推送。标签为 `v<version>`，预发布版加后缀，例如 `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`。
+3. [发版流程](../.github/workflows/release.yml)重跑完整检查，打出含子模块、构建结果和 Linux x64 远程连接程序的完整包，安装试启动后生成 release 草稿。带后缀的标签会标为预发布。
+4. 由人核对草稿，补上不兼容变更和已知问题，再点发布。流程不会自动发布，也不会部署到任何主机。
+
+流程中断时可直接重跑。草稿已存在时只更新附件，已发布的版本不会被覆盖。在 Actions 页面手动运行只打包和试启动，不生成草稿。
+
 ## 维护上下文与文档
 
 - 产品定位与示例放中英文 README。新增入口时更新 [AGENTS.md](../AGENTS.md) 和 [llms.txt](../llms.txt) 的导航，避免复制参数表。配置由[设置](config.md)维护，源码与测试入口放[模块索引](modules/README.md)。
