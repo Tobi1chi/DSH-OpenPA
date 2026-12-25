@@ -1,5 +1,5 @@
 {
-  "step": 175,
+  "step": 176,
   "topology": "pipeline",
   "nodes": [
     {
@@ -563,7 +563,7 @@
           "status": "solid",
           "type": "plugin",
           "stage": "交互",
-          "spec": "独立 Rust sidecar 与 Android 和 iOS 共用 DeviceSession、Noise IK、分帧、重放、文件续传和 Iroh 选路，承载消息、边缘命令、扩展和媒体。Worker 负责跨网引导与恢复，语音使用 Iroh Opus 数据报，浏览器画面经同一端点的独立 MoQ 连接传输。按配对隔离回执、感知与设备吊销，浏览器控制另需租约。\n提供服务：paHubExtensions、paMobileEdge、paRemote\n使用服务：paAgentmsg、paBrowser、paImGateway、paMobileMemory、paSense\n发布事件：mobile.sample\n代码：modules/pa-remote",
+          "spec": "独立 Rust sidecar 与 Android 和 iOS 共用 DeviceSession、Noise IK、分帧、重放、文件续传和 Iroh 选路，承载消息、边缘命令、扩展和媒体。Worker 负责跨网引导与恢复，语音使用 Iroh Opus 数据报，浏览器画面经同一端点的独立 MoQ 连接传输。按配对隔离回执、感知与设备吊销，浏览器控制另需租约。\n提供服务：paHubExtensions、paMobileEdge、paRemote\n使用服务：paAgentmsg、paBrowser、paImGateway、paMobileControl、paMobileMemory、paMobileSettings、paSense\n发布事件：mobile.sample\n代码：modules/pa-remote",
           "file_path": "modules/pa-remote",
           "last_tag": "",
           "impl": "built",
@@ -1322,7 +1322,7 @@
           "status": "super_node",
           "type": "super_node",
           "stage": "底座",
-          "spec": "按来源和编号投递静默上下文，保存主人来信、工作批次和现状卡。watch 支持定时、话题和事件。discussion 按会话 ID 绑定主 PA 直接派出的 Worker，供它们共享 Topic。发帖不自动派工。\n提供服务：paAgentmsg\n使用服务：paCli、paCognition、paExperience、paFork、paImGateway、paMobileEdge、paPolicy、paSense\n源码工具定义（含兼容接口）：card_close、card_retitle、cards_review、discussion、dream_brief、dream_topic、morning_brief、node、observe、open_topic、raise、read_topic、script、send、service、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
+          "spec": "按来源和编号投递静默上下文，保存主人来信、工作批次和现状卡。watch 支持定时、话题和事件。discussion 按会话 ID 绑定主 PA 直接派出的 Worker，供它们共享 Topic。发帖不自动派工。\n提供服务：paAgentmsg、paMobileControl、paMobileSettings\n使用服务：paCli、paCognition、paExperience、paFork、paImGateway、paMobileEdge、paPolicy、paSense\n源码工具定义（含兼容接口）：card_close、card_retitle、cards_review、discussion、dream_brief、dream_topic、morning_brief、node、observe、open_topic、raise、read_topic、script、send、service、surfacing_mark、surfacing_recent、surfacing_yesterday、update_card、watch\n代码：modules/pa-agentmsg",
           "file_path": "",
           "last_tag": "",
           "topology": "pipeline",
@@ -1530,7 +1530,7 @@
       "from": "stage_interaction",
       "to": "stage_base",
       "dep": true,
-      "contract": "pa-imgateway · IM 网关 → pa-fork · 会话分支：调用 paFork；pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-voice · 语音 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-shell · 组装与定时：调用 paJobs；主 PA → pa-agentmsg · 消息总线：工具 discussion、morning_brief、send、raise、open_topic、read_topic、update_card、watch、node、observe、service、script；主 PA → DeepSeek Harness：工具 send_message、web_search"
+      "contract": "pa-imgateway · IM 网关 → pa-fork · 会话分支：调用 paFork；pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paMobileControl；pa-remote · 远程边缘 → pa-agentmsg · 消息总线：调用 paMobileSettings；pa-voice · 语音 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-agentmsg · 消息总线：调用 paAgentmsg；pa-ui · 网页界面 → pa-shell · 组装与定时：调用 paJobs；主 PA → pa-agentmsg · 消息总线：工具 discussion、morning_brief、send、raise、open_topic、read_topic、update_card、watch、node、observe、service、script；主 PA → DeepSeek Harness：工具 send_message、web_search"
     },
     {
       "from": "stage_interaction",

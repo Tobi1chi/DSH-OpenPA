@@ -91,11 +91,12 @@
 
 ## 会话分支与命令入口
 
-Linux（含 WSL）与 macOS 默认使用 `cli`，原生 Windows 默认 `legacy`。显式 `PA_TOOL_MODE` 优先。Web 保存过整个插件配置时，以用户层为准。普通 Fork 继承父会话的执行环境，受限分支按自己的工具授权运行。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。
+主 PA 统一使用 CLI 入口：从 `pa --help` 查业务命令，另有文字 `im_send` 快捷入口。支持 Linux（含 WSL）与 macOS，原生 Windows 请改用 WSL。Web 保存过整个插件配置时，以用户层为准。普通 Fork 继承父会话的执行环境，受限分支按自己的工具授权运行。详见[上下文与工具视图](context.md#一次请求怎样装配)。改动后重启隔离 profile 验证。
+
+`legacy` 工具模式已取消。环境里仍有 `PA_TOOL_MODE=legacy` 时，`bin/pa start` 会拒绝启动，删除这一行即可。用户层里保存的 `pa-shell.toolMode: legacy` 不再生效，启动时只记警告，可用 `bin/pa doctor` 检查。`toolMode` 字段仅为兼容旧配置保留一个版本。
 
 | 环境变量 | 插件字段 | 可选值和作用 |
 | --- | --- | --- |
-| PA_TOOL_MODE | pa-shell.toolMode | `cli` 从 `pa --help` 查业务命令，另有文字 `im_send` 快捷入口。`legacy` 使用完整原生工具 |
 | PA_SHELL | pa-shell.shellPath | CLI 非交互解释器的绝对路径，默认 /bin/bash，参数由宿主单独传递 |
 | PA_L2_USER_TOKENS | pa-memory.userTokens | 对用户的理解，默认 8192 |
 | PA_L2_SELF_TOKENS | pa-memory.selfTokens | 忆灵的自我理解，默认 8192 |

@@ -664,7 +664,9 @@ export function createCore(o: CoreOptions): Core {
   function notificationLimit(urgent = false) {
     const prefs = o.notificationSettings?.();
     const quiet = prefs?.quietHours;
-    if (!urgent && quiet?.enabled && isQuietHour(localClock.format(now()), quiet.start, quiet.end))
+    const silent = quiet && (Date.parse(quiet.until ?? "") > now() ||
+      quiet.enabled && isQuietHour(localClock.format(now()), quiet.start, quiet.end));
+    if (!urgent && silent)
       return new AgentmsgError("quiet_hours", "现在是免打扰时段，可留到晨报。");
     const cap = normalizeDailyNotifyCap(prefs?.dailyNotifyCap ?? l.dailyNotifyCap);
     if (cap && !run(`INSERT INTO notify_quota(day,used) VALUES(?,1)

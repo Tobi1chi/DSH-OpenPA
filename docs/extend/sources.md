@@ -29,7 +29,7 @@ export function apply(ctx: Context) {
 `import type {} from "@pa-sense/dsh"` 只用来引入 `ctx.paSense` 的类型。`ctx.paSense.register` 和内置挂载器用的是同一个注册函数，返回的清理函数会注销来源并调用它的 `stop`。缺配置时改注册 `ctx.paSense.unavailable(id, detail, label?)`，状态显示为需要配置。来源自己的配置约定放在 `PA_DATA_DIR/pa-sense/<id>/config.json`。
 
 - 只声明实际实现的读取能力。时间范围是 ISO 时刻，含起点、不含终点。按引用读时，请求的条目放在结果第一位。
-- 推送来源在 `start(sink)` 之后调用 `sink.event(event)`，返回的 Promise 完成即表示事件已持久入队。重连和重启后同一事件沿用原 ID。来源原文一律按外部资料进入上下文，只有来源自己生成的状态事件才能标 `trust: "system"`。
+- 推送来源在 `start(sink)` 之后调用 `sink.event(event)`，返回的 Promise 完成即表示事件已持久入队。重连和重启后同一事件沿用原 ID。如果授权可能在投递前撤销，实现同步方法 `retained(id)`，参数是 `sink.event` 用的事件 ID，返回 `false` 时网关清除未投递的正文。来源原文一律按外部资料进入上下文，只有来源自己生成的状态事件才能标 `trust: "system"`。
 - 用 `@pa-sense/conformance` 的 `defineConformance` 验证契约。挂载后用 `source_list`、`source_read` 工具核对状态和原文。推送事件的类型是 `sense.<来源>.<kind>`，要进入注意力筛选，检查目标角色订阅了对应的 `sense.*`。写操作交给单独的工具，走它自己的审批。
 
 ## 让主 PA 能主动关注来源

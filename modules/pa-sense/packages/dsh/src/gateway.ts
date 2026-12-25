@@ -95,12 +95,16 @@ export function createGateway({ dataDir, bus, observe: remember, retryMs = 5_000
   const columns = new Set(db.prepare("PRAGMA table_info(outgoing)").all().map(row => row.name));
   if (!columns.has("rejected")) db.exec("ALTER TABLE outgoing ADD COLUMN rejected INTEGER NOT NULL DEFAULT 0");
   if (!columns.has("delivered_at")) db.exec("ALTER TABLE outgoing ADD COLUMN delivered_at TEXT");
+  // Events of a source that can withdraw them wait for that source, including across a restart.
+  if (!columns.has("guarded")) db.exec("ALTER TABLE outgoing ADD COLUMN guarded INTEGER NOT NULL DEFAULT 0");
   db.exec(`
     UPDATE outgoing SET delivered_at=at WHERE payload IS NULL AND delivered_at IS NULL;
     DROP INDEX IF EXISTS outgoing_pending;
     CREATE INDEX IF NOT EXISTS outgoing_ready ON outgoing(seq) WHERE payload IS NOT NULL AND rejected=0;
     CREATE INDEX IF NOT EXISTS outgoing_delivered ON outgoing(delivered_at) WHERE delivered_at IS NOT NULL;
   `);
+  // Retain only the id and clock so retries of finished events cannot wake the bus again.
+  const clear = db.prepare("UPDATE outgoing SET payload=NULL, delivered_at=? WHERE id=?");
   const entries = new Map<string, Entry>();
   let closed = false;
   let active: Promise<void> | undefined;
@@ -128,20 +132,45 @@ export function createGateway({ dataDir, bus, observe: remember, retryMs = 5_000
     await entry.connector?.stop();
   }
 
+  /** undefined means the source cannot answer yet, so the event has to wait. */
+  function retained(row: Record<string, unknown>) {
+    const source = String(row.source), connector = entries.get(source)?.connector;
+    if (!connector?.retained) return row.guarded ? undefined : true;
+    try { return connector.retained(String(row.id).slice(`pa-sense:${source}:`.length)); }
+    catch { return undefined; }
+  }
+
+  // Runs without a bus too, so withdrawn text does not stay on disk until the next delivery.
+  function withdraw() {
+    const waiting = db.prepare("SELECT id, source, guarded FROM outgoing WHERE source=? AND payload IS NOT NULL");
+    for (const [id, { connector }] of entries) {
+      if (!connector?.retained) continue;
+      for (const row of waiting.all(id)) if (retained(row) === false) clear.run(timestamp(), row.id);
+    }
+  }
+
   async function drain() {
     if (closed) return;
+    withdraw();
     if (now() >= pruneAt) {
       db.prepare("DELETE FROM outgoing WHERE delivered_at < ?").run(new Date(now() - deliveredRetentionMs).toISOString());
       pruneAt = now() + dayMs;
     }
     const publisher = bus();
     if (!publisher) return;
-    const pending = db.prepare("SELECT id, payload FROM outgoing WHERE payload IS NOT NULL AND rejected=0 ORDER BY seq LIMIT 1");
-    const complete = db.prepare("UPDATE outgoing SET payload=NULL, delivered_at=? WHERE id=?");
+    const pending = db.prepare(`SELECT seq, id, source, guarded, payload FROM outgoing
+      WHERE payload IS NOT NULL AND rejected=0 AND seq>? ORDER BY seq LIMIT 1`);
+    let after = -1;
     const reject = db.prepare("UPDATE outgoing SET rejected=1 WHERE id=?");
     while (!closed) {
-      const row = pending.get();
+      const row = pending.get(after);
       if (!row) break;
+      after = Number(row.seq);
+      const keep = retained(row);
+      if (!keep) {
+        if (keep === false) clear.run(timestamp(), row.id);
+        continue;
+      }
       let event: ExternalEvent;
       try { event = JSON.parse(String(row.payload)); }
       catch {
@@ -157,8 +186,7 @@ export function createGateway({ dataDir, bus, observe: remember, retryMs = 5_000
         }
         remember?.({ source: event.source, event: event.id, at: event.occurredAt, author: event.source,
           trust: event.trust, text: event.summary.slice(0, 300), origin: event.refs[0] });
-        // Retain only the id and clock so retries of accepted events cannot wake the bus again.
-        complete.run(timestamp(), row.id);
+        clear.run(timestamp(), row.id);
       } catch {
         if (!closed) warn?.("感知事件暂时无法投递，稍后重试。");
         return;
@@ -190,14 +218,15 @@ export function createGateway({ dataDir, bus, observe: remember, retryMs = 5_000
           let payload: string;
           try { payload = JSON.stringify(record); }
           catch { throw new InvalidSourceEvent("感知事件的数据无法保存为 JSON。"); }
-          db.prepare("INSERT OR IGNORE INTO outgoing(id, source, at, payload) VALUES (?, ?, ?, ?)")
-            .run(record.id, id, record.occurredAt, payload);
+          db.prepare("INSERT OR IGNORE INTO outgoing(id, source, at, payload, guarded) VALUES (?, ?, ?, ?, ?)")
+            .run(record.id, id, record.occurredAt, payload, connector.retained ? 1 : 0);
           void flush();
         },
         state(state) {
           if (current() && (entry.status.status !== state.status || entry.status.detail !== state.detail)) save(entry, state);
         },
       });
+      if (connector.retained) void flush();
     }).catch(() => {
       if (current()) save(entry, { status: "failed", detail: "来源启动失败。" });
     });

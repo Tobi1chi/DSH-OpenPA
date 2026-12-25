@@ -13,10 +13,7 @@ window.__ModuleLoader__.load({
         return h('div', null, h(ModelRow, {
           title: '夜间整理', value: value?.dreamModel, fallback: '未配置', groups,
           disabled: disabled || loading, onChange: model => write(['dreamModel'], model),
-        }), h('p', null, '记忆更正和遗忘要求白天记入日记，夜间整理成功后更新。'), ...[['toolMode', '工具入口', 'cli']].map(([key, title, mode]) =>
-          h(SettingRow, { title, key }, h('select', { className: 'pa-field', value: value?.[key] || 'legacy', disabled,
-            onChange: event => write([key], event.target.value) },
-            h('option', { value: 'legacy' }, '原有方式'), h('option', { value: mode }, mode + '（实验）')))),
+        }), h('p', null, '记忆更正和遗忘要求白天记入日记，夜间整理成功后更新。'),
           h(SettingRow, { title: 'Shell 解释器' }, h('input', { className: 'pa-field', disabled, placeholder: '/bin/bash',
             defaultValue: value?.shellPath, key: value?.shellPath, onBlur: event => {
               const path = event.target.value.trim()

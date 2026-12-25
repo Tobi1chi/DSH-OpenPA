@@ -145,7 +145,7 @@ node bin/pa.mjs setup   # 按需重新装配；并在同一环境启动/重启�
 
 `PA_EXTENSION_TOOLS` 是宿主启动时读取的环境变量：在已经运行的服务里临时 export，或只在模型会话的 `pa` shell 里 export，不会改变正在运行宿主的授权；改完需要重启/重载服务。若通过 `$REPO/.env`（或 `$PA_ENV` 指向的环境文件）配置，请保留原有项并合并逗号列表。
 
-如果维护 profile 用户层 `${PA_RUN:-$REPO/run}/home/profiles/pa/cordis.patch.yml` 的 `pa-shell` 配置（这是配置文件，不是 `.env` 环境变量文件），用户层会整体替换同 id 的 config；必须把 `extensionTools` 合并进完整的既有 `pa-shell.config`（保留 `toolMode`、`shellPath` 等字段及所有需要的授权项），不要只写一个只有 `extensionTools` 的片段，详见 `docs/config.md`：
+如果维护 profile 用户层 `${PA_RUN:-$REPO/run}/home/profiles/pa/cordis.patch.yml` 的 `pa-shell` 配置（这是配置文件，不是 `.env` 环境变量文件），用户层会整体替换同 id 的 config；必须把 `extensionTools` 合并进完整的既有 `pa-shell.config`（保留 `shellPath` 等字段及所有需要的授权项），不要只写一个只有 `extensionTools` 的片段，详见 `docs/config.md`：
 
 ```yaml
 - id: pa-shell

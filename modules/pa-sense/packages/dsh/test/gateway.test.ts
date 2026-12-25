@@ -97,6 +97,44 @@ test("来源事件落 SQLite、重启补投且同一 id 只投递一次", async 
   assert.equal(received.length, 1);
 });
 
+test("a source can withdraw queued events, which wait for it across a restart without blocking others", async t => {
+  const dir = dataDir(t);
+  const seen: string[] = [];
+  let online = false;
+  const open = () => createGateway({ dataDir: dir, retryMs: 60_000, bus: () => online ? { async publish(e) { seen.push(e.id); return accepted; } } : undefined });
+  const kept = new Set(["1", "2"]);
+  const guarded = () => {
+    const fake = fakeConnector([], "guarded");
+    fake.connector.retained = id => {
+      if (id === "broken") throw new Error("来源数据库不可用");
+      return kept.has(id);
+    };
+    return fake;
+  };
+  let gateway = open();
+  t.after(() => gateway.close());
+  const first = guarded(), plain = fakeConnector([], "plain");
+  gateway.register(first.connector);
+  gateway.register(plain.connector);
+  await gateway.flush();
+  for (const id of ["1", "2", "broken"]) await first.emit({ ...event, id });
+  await plain.emit(event);
+  await gateway.close();
+
+  gateway = open();
+  online = true;
+  await gateway.flush();
+  assert.deepEqual(seen, ["pa-sense:plain:1"], "guarded events wait until their source is back");
+  kept.delete("1");
+  gateway.register(guarded().connector);
+  await until(() => seen.length === 2);
+  await gateway.flush();
+  assert.deepEqual(seen, ["pa-sense:plain:1", "pa-sense:guarded:2"]);
+  const db = new DatabaseSync(dbPath(dir), { readOnly: true });
+  t.after(() => db.close());
+  assert.deepEqual(db.prepare("SELECT id FROM outgoing WHERE payload IS NOT NULL").all().map(r => r.id), ["pa-sense:guarded:broken"]);
+});
+
 test("三个工具共用连接器、支持范围和引用并保留外部内容边界", async t => {
   const { ctx, tools, call } = toolsContext();
   const gateway = createGateway({ dataDir: dataDir(t), bus: () => undefined });

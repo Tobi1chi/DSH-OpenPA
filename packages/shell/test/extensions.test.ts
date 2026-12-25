@@ -26,7 +26,7 @@ const notices = (r: Request) => r.messages.flatMap(m =>
   m.content.flatMap(b => b.type === "text" && b.text.startsWith("【扩展命令】") ? [b.text] : []));
 const header = (r: Request) => JSON.stringify({ tools: r.tools, system: r.messages.filter(m => m.role === "system") });
 
-async function fixture(t: TestContext, grants: string[] = [], early = false, mode = "cli",
+async function fixture(t: TestContext, grants: string[] = [], early = false,
   saved?: { path: string; resume?: boolean }) {
   const home = mkdtempDisposableSync(join(tmpdir(), "pa-extensions-"));
   const dir = saved?.path ?? home.path;
@@ -46,7 +46,7 @@ async function fixture(t: TestContext, grants: string[] = [], early = false, mod
     async publish(e: typeof events[number]) { events.push(e); return { accepted: true, duplicate: false }; },
   } as never);
   await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-    installCli(scope, { toolMode: mode, extensionTools: grants, shellPath: "/bin/bash" });
+    installCli(scope, { extensionTools: grants, shellPath: "/bin/bash" });
   } }).await();
   if (first) await first.await();
   let cycle = "one";
@@ -281,13 +281,6 @@ test("an extra native Recall read extends only the suffix and grants no private 
   assert.equal(events.length, 0);
 });
 
-test("native mode never publishes or executes private commands", async t => {
-  const { send, events } = await fixture(t, [lamp], true, "legacy");
-  const { request } = await send("test", [direct]);
-  assert.doesNotMatch(JSON.stringify(request.tools) + text(request), /pa_ext_ha_light|pa ha\b|pa extend/);
-  assert.equal(events.length, 0);
-});
-
 test("Shell private commands obey live guards and DSH approval decisions", async t => {
   const { ctx, events, send } = await fixture(t, [lamp], true);
   let attempts = 0;
@@ -449,7 +442,7 @@ test("multiple plugin roots get a short notice and keep their original anchors a
   const roots = ["updates", "desk", "study", "office", "garden"];
   const grants = [...roots.map(name => "pa_ext_" + name + "_check"), "pa_ext_desk_fan"];
   async function start(resume = false) {
-    const host = await fixture(t, grants, false, "cli",
+    const host = await fixture(t, grants, false,
       { path: tmp.path, resume });
     for (const root of roots) {
       const plugin = await consumer(host.ctx);

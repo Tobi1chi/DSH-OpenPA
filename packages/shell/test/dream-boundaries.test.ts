@@ -22,7 +22,7 @@ test("pa heartbeat help limits the fork to status and next suggestions while Mai
     await ctx.plugin(mod.default ?? mod).await();
   }
   await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-    installCli(scope, { toolMode: "cli", shellPath: "/bin/bash" });
+    installCli(scope, { shellPath: "/bin/bash" });
   } }).await();
   const actions: object[] = [];
   ctx.tools.register(defineTool({
@@ -63,85 +63,79 @@ test("pa heartbeat help limits the fork to status and next suggestions while Mai
   assert.deepEqual(actions,[{edit:"idle-main"},{edit:"idle-main",at:"+4h"},{edit:"idle-main"}]);
 });
 
-for (const toolMode of ["legacy", "cli"]) {
-  test("only new confirmed owner deliveries from an inherited heartbeat join dialogue: " + toolMode, { timeout: 15000 }, async t => {
-    const tmp = mkdtempDisposableSync(join(tmpdir(), "pa-heartbeat-words-"));
-    const dbPath = join(tmp.path, "mem.db"), dir = join(tmp.path, "daylog");
-    const mem = new PaMemory({ dbPath });
-    const ctx = new Context();
-    t.after(async () => { await ctx.fiber.dispose(); mem.close(); tmp.remove(); });
-    t.mock.method(globalThis, "fetch", async () => { throw Error("offline fixture"); });
-    await installHost(ctx);
-    if (toolMode === "cli") {
-      for (const name of ["fs-local", "subprocess-local", "bash-local", "shell-env", "working-directory", "tool-bash"]) {
-        const mod = await import("@deepseek-ai/dsh-" + name);
-        await ctx.plugin(mod.default ?? mod).await();
+test("only new confirmed owner deliveries from an inherited heartbeat join dialogue", { timeout: 15000 }, async t => {
+  const tmp = mkdtempDisposableSync(join(tmpdir(), "pa-heartbeat-words-"));
+  const dbPath = join(tmp.path, "mem.db"), dir = join(tmp.path, "daylog");
+  const mem = new PaMemory({ dbPath });
+  const ctx = new Context();
+  t.after(async () => { await ctx.fiber.dispose(); mem.close(); tmp.remove(); });
+  t.mock.method(globalThis, "fetch", async () => { throw Error("offline fixture"); });
+  await installHost(ctx);
+  for (const name of ["fs-local", "subprocess-local", "bash-local", "shell-env", "working-directory", "tool-bash"]) {
+    const mod = await import("@deepseek-ai/dsh-" + name);
+    await ctx.plugin(mod.default ?? mod).await();
+  }
+  await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
+    installCli(scope, { shellPath: "/bin/bash" });
+  } }).await();
+  await installMemory(ctx, dbPath, dir);
+  const sends = [
+    { text: "发给另一个人", to: "other" }, { text: "等待网络" }, { text: "网络异常" }, { text: "分享一个新发现。" },
+  ];
+  const receipts = ["已送达", "排队中", "发送结果不明", "已显示在网页"];
+  let mainSteps = 0, calls = 0, journaled = false;
+  ctx.tools.register(defineTool({
+    name: "im_send", description: "返回模拟回执", parameters: { text: { type: "string", required: true }, to: { type: "string" } },
+    output: { schema: { type: "string" }, render: (_, value: string) => [{type:"text", text:value}] },
+    execute: async () => receipts[calls++],
+  }));
+  class Script extends LlmAdapter {
+    async *stream(request: Parameters<LlmAdapter["stream"]>[0]): AsyncIterable<StreamChunk> {
+      if (request.sessionId === "pa-main") mainSteps++;
+      else if (!journaled) {
+        journaled = true;
+        const note = { content: "想继续观察车窗上的水珠。", refs: ["scene:window"] };
+        yield { type: "block-start", index: 0, blockType: "tool-call" };
+        yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId("journal"),
+          name: "shell", arguments: JSON.stringify(
+            { description: "写日记", command: "pa journal write '" + JSON.stringify(note) + "'" }) } };
+        yield { type: "finish", reason: { kind: "tool-calls" } };
+        return;
+      } else if (calls < sends.length) {
+        const send = sends[calls];
+        yield { type: "block-start", index: 0, blockType: "tool-call" };
+        yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId("send" + calls),
+          name: "shell", arguments: JSON.stringify(
+            { description: "模拟", command: "pa im send '" + JSON.stringify(send) + "'" }) } };
+        yield { type: "finish", reason: { kind: "tool-calls" } };
+        return;
       }
+      yield { type: "block-start", index: 0, blockType: "text" };
+      yield { type: "block-end", index: 0, block: { type: "text", text: request.sessionId === "pa-main" ? "主会话" : "分支内部草稿" } };
+      yield { type: "finish", reason: { kind: "stop" } };
     }
-    await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-      installCli(scope, { toolMode, shellPath: "/bin/bash" });
-    } }).await();
-    await installMemory(ctx, dbPath, dir);
-    const sends = [
-      { text: "发给另一个人", to: "other" }, { text: "等待网络" }, { text: "网络异常" }, { text: "分享一个新发现。" },
-    ];
-    const receipts = ["已送达", "排队中", "发送结果不明", "已显示在网页"];
-    let mainSteps = 0, calls = 0, journaled = false;
-    ctx.tools.register(defineTool({
-      name: "im_send", description: "返回模拟回执", parameters: { text: { type: "string", required: true }, to: { type: "string" } },
-      output: { schema: { type: "string" }, render: (_, value: string) => [{type:"text", text:value}] },
-      execute: async () => receipts[calls++],
-    }));
-    class Script extends LlmAdapter {
-      async *stream(request: Parameters<LlmAdapter["stream"]>[0]): AsyncIterable<StreamChunk> {
-        if (request.sessionId === "pa-main") mainSteps++;
-        else if (!journaled) {
-          journaled = true;
-          const note = { content: "想继续观察车窗上的水珠。", refs: ["scene:window"] };
-          const cli = toolMode === "cli";
-          yield { type: "block-start", index: 0, blockType: "tool-call" };
-          yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId("journal"),
-            name: cli ? "shell" : "journal_write", arguments: JSON.stringify(cli ?
-              { description: "写日记", command: "pa journal write '" + JSON.stringify(note) + "'" } : note) } };
-          yield { type: "finish", reason: { kind: "tool-calls" } };
-          return;
-        } else if (calls < sends.length) {
-          const send = sends[calls], cli = toolMode === "cli";
-          yield { type: "block-start", index: 0, blockType: "tool-call" };
-          yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId("send" + calls),
-            name: cli ? "shell" : "im_send", arguments: JSON.stringify(cli ?
-              { description: "模拟", command: "pa im send '" + JSON.stringify(send) + "'" } : send) } };
-          yield { type: "finish", reason: { kind: "tool-calls" } };
-          return;
-        }
-        yield { type: "block-start", index: 0, blockType: "text" };
-        yield { type: "block-end", index: 0, block: { type: "text", text: request.sessionId === "pa-main" ? "主会话" : "分支内部草稿" } };
-        yield { type: "finish", reason: { kind: "stop" } };
-      }
-    }
-    ctx.llm.registerAdapter(["fake"], new Script());
-    const { agent } = await ctx.agents.create({ sessionId: SessionId("pa-main"), agentOptions: { provider: "fake", model: "scripted" } });
-    agent.steer(createUserMessage({ source: {kind:"user"}, content:[{type:"text", text:"主会话里的一句普通话"}] }));
-    await agent.whenIdle();
-    const result = await ctx.paFork.run({ parent: agent, role: "heartbeat", runId: "fixture-run", task: "分支内部线索", maxSteps: 8 });
-    assert.equal(result.reason?.kind, "completed");
-    assert.equal(calls, sends.length);
-    assert.equal(mainSteps, 1);
-    const journal = await mem.journalRead(process.env.TZ || "Asia/Shanghai", undefined, true);
-    assert.deepEqual(journal.entries?.map(e => e.refs), [["scene:window", "heartbeat:fixture-run"]]);
-    const records = await mem.query(["ls", "L0"], new AbortController().signal);
-    const entries = (records.data as { items: { source: string; excerpt: string }[] }).items.map(x => [x.source, x.excerpt]);
-    assert.deepEqual(entries,
-      [["delivered", "分享一个新发现。"], ["pa-main", "主会话里的一句普通话"]]);
-    const log = readdirSync(dir).filter(f => f.endsWith(".jsonl")).map(f => readFileSync(join(dir, f), "utf8")).join("\n");
-    assert.doesNotMatch(log, /分支内部|分享一个新发现|等待网络|网络异常|另一个人|车窗上的水珠/);
-    t.diagnostic(JSON.stringify({ fixture: "heartbeat", toolMode, mainSteps, calls, entries, journalRefs: journal.entries?.map(e => e.refs) }));
-  });
-}
+  }
+  ctx.llm.registerAdapter(["fake"], new Script());
+  const { agent } = await ctx.agents.create({ sessionId: SessionId("pa-main"), agentOptions: { provider: "fake", model: "scripted" } });
+  agent.steer(createUserMessage({ source: {kind:"user"}, content:[{type:"text", text:"主会话里的一句普通话"}] }));
+  await agent.whenIdle();
+  const result = await ctx.paFork.run({ parent: agent, role: "heartbeat", runId: "fixture-run", task: "分支内部线索", maxSteps: 8 });
+  assert.equal(result.reason?.kind, "completed");
+  assert.equal(calls, sends.length);
+  assert.equal(mainSteps, 1);
+  const journal = await mem.journalRead(process.env.TZ || "Asia/Shanghai", undefined, true);
+  assert.deepEqual(journal.entries?.map(e => e.refs), [["scene:window", "heartbeat:fixture-run"]]);
+  const records = await mem.query(["ls", "L0"], new AbortController().signal);
+  const entries = (records.data as { items: { source: string; excerpt: string }[] }).items.map(x => [x.source, x.excerpt]);
+  assert.deepEqual(entries,
+    [["delivered", "分享一个新发现。"], ["pa-main", "主会话里的一句普通话"]]);
+  const log = readdirSync(dir).filter(f => f.endsWith(".jsonl")).map(f => readFileSync(join(dir, f), "utf8")).join("\n");
+  assert.doesNotMatch(log, /分支内部|分享一个新发现|等待网络|网络异常|另一个人|车窗上的水珠/);
+  t.diagnostic(JSON.stringify({ fixture: "heartbeat", mainSteps, calls, entries, journalRefs: journal.entries?.map(e => e.refs) }));
+});
 
-for (const variant of ["legacy", "cli", "cli-no-sandbox"]) {
+for (const variant of ["cli", "cli-no-sandbox"]) {
   test("Recall and Dream retain authorized reads without inheriting Main delivery or shell: " + variant, { timeout: 15000 }, async t => {
-    const toolMode = variant === "legacy" ? "legacy" : "cli";
     const tmp = mkdtempDisposableSync(join(tmpdir(), "pa-dream-boundaries-"));
     const dbPath = join(tmp.path, "mem.db");
     const mem = new PaMemory({ dbPath });
@@ -155,10 +149,10 @@ for (const variant of ["legacy", "cli", "cli-no-sandbox"]) {
     await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
       // An executable that fails the sandbox probe exercises the restricted
       // fallback even on a development host with working user namespaces.
-      installCli(scope, { toolMode, shellPath: variant === "cli-no-sandbox" ? "/bin/false" : "/bin/bash" });
+      installCli(scope, { shellPath: variant === "cli-no-sandbox" ? "/bin/false" : "/bin/bash" });
     } }).await();
     if (variant === "cli-no-sandbox") assert.equal(ctx.paCli.restricted, false);
-    const sandbox = toolMode === "cli" && ctx.paCli.restricted;
+    const sandbox = ctx.paCli.restricted;
     await ctx.plugin(memoryPlugin, {
       dbPath, dayLogDir: join(tmp.path, "daylog"), dayLog: { keepDays: 0, maxMB: 0 },
       autoRecall: true, parallelRecall: false, guide: false, persona: false,
@@ -202,15 +196,15 @@ for (const variant of ["legacy", "cli", "cli-no-sandbox"]) {
           if (tool) {
             // CLI Main still advertises shell when its child cannot use it.
             // Exercise the declared branch entry for every hidden operation.
-            const bound = !sandbox && (toolMode === "cli" || tool[0].startsWith("dream_"));
-            const name = sandbox ? "shell" : bound ? "pa_branch" : tool[0];
+            const bound = !sandbox;
+            const name = sandbox ? "shell" : "pa_branch";
             assert.ok(request.tools?.some(t => t.name === name), name);
             if (bound) assert.ok(!request.tools?.some(t => t.name === tool[0]));
             yield { type: "block-start", index: 0, blockType: "tool-call" };
             yield { type: "block-end", index: 0, block: { type: "tool-call", id: ToolCallId(role + step),
               name,
               arguments: JSON.stringify(sandbox ? { description: "核对记忆", command: tool[2] }
-                : bound ? { tool:tool[0], json:JSON.stringify(tool[1]) } : tool[1]) } };
+                : { tool:tool[0], json:JSON.stringify(tool[1]) }) } };
             yield { type: "finish", reason: { kind: "tool-calls" } };
             return;
           }
@@ -239,7 +233,7 @@ for (const variant of ["legacy", "cli", "cli-no-sandbox"]) {
       assert.ok(mainDeclarations.includes("im_send"));
       assert.deepEqual(branch.surface, mainDeclarations);
       assert.ok(branch.surface.includes("pa_branch"));
-      assert.ok(branch.surface.includes(toolMode === "cli" ? "shell" : "memory_deep_search"));
+      assert.ok(branch.surface.includes("shell"));
     }
     assert.equal(result.status, "done", results.join("\n"));
     assert.equal(steps.dream, dreamCalls.length);

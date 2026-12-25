@@ -134,7 +134,7 @@ Watch 选择 `context` 后，宿主核验来源并通过 `paAgentmsg.appendConte
 
 宿主按运行 ID 通过[静默投递入口](../context.md#让结果进入上下文)追加交接。没有进展时只留简短状态。工具写入失败、输出无法解析、分支取消都有独立记录。可沿 `heartbeat.start`、`heartbeat.sense`、`heartbeat.topic`、`heartbeat.finish` 或 `heartbeat.incomplete` 查实际发生的步骤。
 
-`agents` 定义角色 ID、会话、工具列表、订阅和人设。`kinds`、`statuses`、`fields`、`prompt` 调整消息约定。`limits` 管合并、重试、有效期和话题容量，`context` 管上下文切换时机。`roleModels`、`quietHours` 和 `limits.dailyNotifyCap` 即时生效。免打扰默认关闭，启用后默认时段为 23:30–07:30。期间普通主动提醒可留到晨报。每日主动通知上限默认 5，设 0 不限。心跳调用发信或来电工具前预占额度，送达仍以通道回执为准。主会话正常回复、已交办的提醒和心跳静默交接不占额度。
+`agents` 定义角色 ID、会话、工具列表、订阅和人设。`kinds`、`statuses`、`fields`、`prompt` 调整消息约定。`limits` 管合并、重试、有效期和话题容量，`context` 管上下文切换时机。`roleModels`、`quietHours` 和 `limits.dailyNotifyCap` 即时生效，手机可用 `/model`、`/quiet`、`/proactive` 修改。`quietHours.until` 是一次临时安静的结束时间，到时自动失效，不影响每天的时段。手机的 `/stop` 由[停止入口](../../modules/pa-agentmsg/packages/dsh/src/stop.ts)处理，被停下的子任务的结束通知留到主人下次说话时再交给主 PA，避免刚停下又被叫醒。免打扰默认关闭，启用后默认时段为 23:30–07:30。期间普通主动提醒可留到晨报。每日主动通知上限默认 5，设 0 不限。心跳调用发信或来电工具前预占额度，送达仍以通道回执为准。主会话正常回复、已交办的提醒和心跳静默交接不占额度。
 
 ## 数据与持久化
 

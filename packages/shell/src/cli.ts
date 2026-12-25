@@ -41,7 +41,7 @@ interface Action {
 }
 type Role = "fork" | "watch" | "main" | "voice" | "recall" | "dream" | "heartbeat";
 type MemoryCommands = {
-  nativeChanges: Record<string,string>; routes: Record<string,string>; dreamRoutes: Record<string,string>; changes: Record<string,string>;
+  routes: Record<string,string>; dreamRoutes: Record<string,string>; changes: Record<string,string>;
   guide?: string;
   help: Record<string, string>;
   observe(agent: Agent, action: string, text: string): void;
@@ -164,7 +164,7 @@ function promptState(agent: Agent, file?: string) {
   };
 }
 
-export function installCli(ctx: Context, config: { toolMode?: string; shellPath?: string; extensionTools?: string[];
+export function installCli(ctx: Context, config: { shellPath?: string; extensionTools?: string[];
   managementPolicy?: string; dataDir?: string }) {
   if (process.env.PA_LOG_LEVEL === "debug") {
     ctx.on("llm/stream", (request, next) =>
@@ -179,7 +179,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
   const admitted = new Map<string, Agent>();
   const shellCalls = new WeakSet<object>();
   const memory = () => ctx.get("paMemoryCommands" as never) as MemoryCommands | undefined;
-  const management = config.toolMode === "cli" ? installManagement(ctx, config.managementPolicy, config.dataDir) : undefined;
+  const management = installManagement(ctx, config.managementPolicy, config.dataDir);
   const extensions = new ShellCommands(ctx, {
     restricted: !!sandbox, enabled: agent => enabled.has(agent), grants: config.extensionTools,
     reserved: [...Object.values(routes), ...Object.values(dream), "heartbeat", "mem", "journal", "daylog", "dream"],
@@ -368,7 +368,9 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
     if (isolated && !sandbox) throw new Error("受限 Shell 不可用");
     const parent = branch && ctx.agents.get(branch.parentId);
     const scope = agent.ctx;
-    const cli = isolated || (execution === "inherit" && (parent ? enabled.has(parent) : config.toolMode === "cli") &&
+    // Main always has the CLI. Branches without a shell call their few granted
+    // operations natively, which is a limit on access rather than a mode.
+    const cli = isolated || (execution === "inherit" && (!parent || enabled.has(parent)) &&
       (!branch?.allowTools || branch.allowTools.includes("shell")));
     // Register standing instructions once, above history. A cold or post-Dream
     // fork also sees these via the parent prompt, before Main's first turn.
@@ -377,7 +379,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       text: () => {
         // Translate only built-in tool hints. Deployments may use words
         // such as "watch" or "send" in their persona and custom prompt.
-        const format = (text: string) => cli ? cliPrompt(text, role, memory()) : text;
+        const format = (text: string) => cliPrompt(text, role, memory());
         const task = ctx.get("paAgentmsg")?.roleTask?.(agent, format) || "主 PA";
         const guide = ctx.tools.get("memory_deep_search", agent) ? memory()?.guide : undefined;
         return [task, guide && format(guide)].filter(Boolean).join("\n");
@@ -495,7 +497,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const currentCwd = execution === "inherit" ? ctx.get("workingDirectory")?.get(agent.session) ?? cwd : cwd;
       const instructions = cli ? cliPrompt(task, role, memory()) : task;
       const live = role === "main" ? bus?.roleState?.(agent) : undefined;
-      const unread = (live?.unread && cli ? cliPrompt(live.unread, role, memory()) : live?.unread) ?? "";
+      const unread = live?.unread ? cliPrompt(live.unread, role, memory()) : "";
       const limited = branch && (branch.allowTools || execution !== "inherit" ||
         header?.some(t=>!surface?.some(a=>a.name===t.name)));
       const allowed = surface?.map(t=>t.name) ?? [];
@@ -526,9 +528,9 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       // The parent's completed presentation is a replay prefix, never this
       // agent's contract history. Only compare deliveries in this session.
       const notice = changes(base?.contracts, current, role === "main" ? {
-        ...cli ? memory()?.changes : memory()?.nativeChanges,
-        discussion:cli?"原跨助理进展转发可改用 pa topic 和 pa msg post/reply。详见 pa topic --help。":"用 discussion 直接发布和回复共享进展，详见当前工具定义。",
-        morning_brief:cli?"晨报不再向 info 索取，用 pa brief 查备稿和待看。详见 pa brief --help。":"原向 info 索取晨报改用 morning_brief，详见当前工具定义。",
+        ...memory()?.changes,
+        discussion:"原跨助理进展转发可改用 pa topic 和 pa msg post/reply。详见 pa topic --help。",
+        morning_brief:"晨报不再向 info 索取，用 pa brief 查备稿和待看。详见 pa brief --help。",
       } : undefined);
       // A session rewind may discard a suffix that contained the last notice.
       // Keep notices on surviving anchors and re-admit current state at the cut.
@@ -536,7 +538,7 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const prior = base && [...base.presentation.updates.keys()].every(key => !key || anchors?.has(key))
         ? base : undefined;
       const rewind = !!base && !prior;
-      const extra = role === "main" && cli
+      const extra = role === "main"
         ? local?.some(t => t.name === "shell") ? extensions.snapshot(agent) : {}
         : undefined;
       const commandNotice = extra && commandChanges(prior?.commands, extra);
@@ -560,12 +562,8 @@ export function installCli(ctx: Context, config: { toolMode?: string; shellPath?
       const { projected, presentation } = present(messages, intro, tail, base?.presentation ?? shared?.presentation, rewind);
       const shown = (branch ? forkReminders(projected) : projected).map(labelSpeaker);
       // DSH's addition-only/in-history adapters rebuild tools from the session
-      // header. That header describes execution, not the shared declaration
-      // list. Keep activation events only for explicitly deferred native tools.
-      const nativeHistory = !cli && !branch && request.toolHistory;
-      const toolHistory = nativeHistory && request.tools?.some(tool => tool.deferLoading)
-        ? { ...nativeHistory, tools: withBranchSchema(nativeHistory.tools) ?? [] } : undefined;
-      const view = markAgentLoopRequest({ ...request, toolHistory, tools, messages: shown });
+      // header. That header describes execution, not the shared declaration list.
+      const view = markAgentLoopRequest({ ...request, toolHistory: undefined, tools, messages: shown });
       if (branch?.windowSize) {
         const input = shown.reduce((n, item) => n + (item.id !== undefined
           ? estimateMessage(item) : estimateContent(item.content) + ROLE_OVERHEAD), 0);

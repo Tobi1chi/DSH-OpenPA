@@ -35,7 +35,7 @@ test("Main reuses only the latest visible evidence across turns, restart, rollba
     await ctx.plugin(persistence, { root: join(tmp.path, "sessions") }).await();
     await installHost(ctx);
     await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-      installCli(scope, { toolMode: "legacy" });
+      installCli(scope, { shellPath: "/bin/bash" });
     } }).await();
     await ctx.plugin(memory, { dbPath, autoRecall: true, parallelRecall: true, persona: false, guide: false,
       mainSessionId: sessionId, limit: 5, recallKinds: ["user"], maxStaticEntities: 400,

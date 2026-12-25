@@ -78,7 +78,7 @@ async function host(t: TestContext, f: ReturnType<typeof files>, enabled = true)
   const scopes = new WeakSet<Context>();
   ctx.provide("agentPresets", { composedPreset: (scope: Context) => scopes.has(scope) ? "coding" : undefined } as never);
   await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-    installCli(scope, { toolMode: "cli", managementPolicy: enabled ? f.policy : undefined, dataDir: f.data });
+    installCli(scope, { managementPolicy: enabled ? f.policy : undefined, dataDir: f.data });
   } }).await();
   const reqs: Req[] = [], plan: Step[] = [], receipts: string[] = [];
   ctx.on("session/event", (_, e) => {

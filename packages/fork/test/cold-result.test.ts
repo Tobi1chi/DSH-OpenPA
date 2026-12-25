@@ -39,7 +39,7 @@ async function fixture(t: TestContext) {
     await host.plugin(persistence, { root: join(tmp.path, "sessions") }).await();
     await installHost(host);
     await host.plugin({ inject: ["tools", "agents", "llm"], apply(scope: Context) {
-      installCli(scope, { toolMode: "legacy" });
+      installCli(scope, { shellPath: "/bin/bash" });
     } }).await();
     await installMemory(host, db);
     host.llm.registerAdapter(["fake"], new Model());

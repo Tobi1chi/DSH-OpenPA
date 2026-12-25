@@ -141,7 +141,16 @@ const alive = () => { try { const pid = Number(readFileSync(pidFile, "utf8")); r
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 打印的网址带一次性口令，只从日志最后一次启动里取
 const url = () => existsSync(log) ? /dsh web: (\S+)/.exec(readFileSync(log, "utf8").split("=== start").at(-1))?.[1] : undefined;
+// Main 只有 CLI 一种工具入口。在停旧进程和写运行目录之前检查。
+function checkHost() {
+  const problem = process.platform === "win32" ? "原生 Windows 不受支持。请在 WSL 中安装并运行 OpenPA。"
+    : env({ readOnly: true }).PA_TOOL_MODE === "legacy" ? "legacy 工具模式已取消。请从 .env 或启动环境中删除 PA_TOOL_MODE，再重试。" : "";
+  if (!problem) return;
+  console.error(problem);
+  process.exit(1);
+}
 async function start() {
+  checkHost();
   if (alive()) return console.log("已经在运行", url() ?? "");
   if (!existsSync(bin("dsh"))) {
     console.error(`找不到 ${bin("dsh")}。请在 ${root} 运行 npm install --ignore-scripts && npm run build，再重试。`);
@@ -181,6 +190,9 @@ async function doctor() {
   if (e.OPENAI_API_KEY) { const r = await post(`${e.PA_OPENAI_BASE || "https://api.openai.com/v1"}/responses`, { model: "gpt-6.1-terra", input: "hi", max_output_tokens: 16 }, { authorization: `Bearer ${e.OPENAI_API_KEY}` }); say(r === 200, "OpenAI 能连上", `返回 ${r}`); }
   if (e.PA_EMBED_URL) { const r = await post(e.PA_EMBED_URL, { model: e.PA_EMBED_MODEL, input: ["hi"] }); say(r === 200, "向量模型", `返回 ${r}`); } else say(false, "向量模型（选填）", "没填就只做关键词检索");
   if (e.PA_RERANK_URL) { const r = await post(e.PA_RERANK_URL, { model: e.PA_RERANK_MODEL, query: "a", documents: ["b"] }); say(r === 200, "重排模型", `返回 ${r}`); }
+  const saved = join(profile, "cordis.patch.yml");
+  say(e.PA_TOOL_MODE !== "legacy" && !(existsSync(saved) && /^\s*["']?toolMode["']?\s*:(?!.*win32).*legacy/m.test(readFileSync(saved, "utf8"))),
+    "工具入口 CLI", `legacy 已取消。删除 .env 里的 PA_TOOL_MODE，以及 ${saved} 中 pa-shell 的 toolMode`);
   let chrome = false; try { const c = JSON.parse(readFileSync(join(data, "pa-browser/config.json"), "utf8")); chrome = (await fetch(`http://127.0.0.1:${c.cdpPort ?? 47831}/json/version`)).ok; } catch { try { chrome = (await fetch("http://127.0.0.1:47831/json/version")).ok; } catch {} }
   say(chrome, "浏览器", process.platform === "linux" ? "装好 Chrome、TigerVNC、noVNC 后运行 pa browser" : "仅支持 Linux");
   say(existsSync(join(data, "pa-imgateway/feishu/config.json")), "飞书（选填）", "见 README");
@@ -267,7 +279,7 @@ const commands = {
     memory.close();
   },
   doctor, browser, autostart,
-  setup: async () => console.log("模块", (await setup()).join(" ")), start, stop, restart: async () => { await stop(); await start(); },
+  setup: async () => console.log("模块", (await setup()).join(" ")), start, stop, restart: async () => { checkHost(); await stop(); await start(); },
   status: () => console.log(alive() ? `运行中 ${url() ?? ""}` : "没在运行"), url: () => console.log(url() ?? "没在运行"),
   logs: () => spawnSync("tail", ["-n", "100", "-f", log], { stdio: "inherit" }),
   dream: () => job("dream"), digest: () => job("digest"),

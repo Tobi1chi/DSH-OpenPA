@@ -66,6 +66,8 @@ export interface SourceConnector {
   search?(query: string, range: SourceRange, limit: number): Result<SourceItem[]>;
   /** The requested item comes first, followed by nearby items when available. */
   read?(ref: string, around?: number): Result<SourceItem[]>;
+  /** Whether an event passed to the sink may still be delivered. Checked while it waits in the queue, by its source event id. */
+  retained?(id: string): boolean;
 }
 
 export function connectorConfigPath(dataDir: string, id: string) {

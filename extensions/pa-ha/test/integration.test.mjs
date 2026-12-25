@@ -73,7 +73,7 @@ async function fixture(t, { server, grants = [], configure = true }) {
   });
   const { installCli } = await import(pathToFileURL(join(repo, "packages/shell/src/cli.ts")).href);
   await ctx.plugin({ inject: ["tools", "agents", "llm"], apply(scope) {
-    installCli(scope, { toolMode: "cli", extensionTools: grants, shellPath: "/bin/bash" });
+    installCli(scope, { extensionTools: grants, shellPath: "/bin/bash" });
   } }).await();
   ctx.provide("paCognition", { prepare: () => ({ batch: "one" }), inherit: () => () => {} });
 
