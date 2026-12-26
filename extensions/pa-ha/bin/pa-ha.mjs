@@ -5,7 +5,7 @@ import {
 } from "../src/config.mjs";
 
 const usage = `用法：
-  pa-ha configure --url <地址> --entities <实体,...> [--control <灯,...>] (--token-stdin | --token-env <变量名>)
+  pa-ha configure --url <地址> --entities <实体,...> [--control <灯,...>|all] (--token-stdin | --token-env <变量名>)
                   [--data-dir <PA_DATA_DIR>] [--request-timeout-ms N] [--confirm-timeout-ms N]
                   [--confirm-poll-ms N] [--reconnect-min-ms N] [--reconnect-max-ms N]
   pa-ha show [--data-dir <PA_DATA_DIR>]
@@ -62,7 +62,7 @@ function configure(options, flags, base) {
   const raw = {
     url: options.url,
     entities: listOption(options.entities),
-    control: listOption(options.control),
+    control: options.control === "all" ? "all" : listOption(options.control),
   };
   if (options["token-env"]) raw.tokenEnv = options["token-env"];
   const requestTimeoutMs = numberOption(options, "request-timeout-ms");

@@ -58,10 +58,10 @@ function delayWithSignal(ms, signal) {
   });
 }
 
-export function createHaBridge({ config, client, token, wsImpl = globalThis.WebSocket, now = () => Date.now(), warn = () => {} }) {
+export function createHaBridge({ config, client, token, wsImpl = globalThis.WebSocket, now = () => Date.now(), warn = () => {}, onServices }) {
   if (typeof wsImpl !== "function") throw new HaError("config", "当前环境缺少 WebSocket。");
   const observed = new Set(config.entities);
-  const controllable = new Set(config.control);
+  const controllable = new Set(config.control === "all" ? [] : config.control);
   const states = new Map();
   const history = new Map();
   const eventLog = [];
@@ -404,6 +404,50 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
     subscribed.catch(() => {});
     let subscriptionId;
     let closing = false;
+    let nextId = 2;
+    let catalogTimer;
+    let reading = false;
+    let again = false;
+    let gone = false;
+    const replies = new Map();
+    // The first id belongs to the state subscription below.
+    const ask = message => withTimeout(new Promise((resolve, reject) => {
+      const id = nextId++;
+      replies.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, ...message }));
+    }), "读取 Home Assistant 服务列表超时。");
+    const live = () => !gone && !closing && !stopped && !life.signal.aborted;
+    const dropCatalog = () => {
+      gone = true;
+      clearTimeout(catalogTimer);
+      for (const { reject } of replies.values()) reject(new HaError("network", "Home Assistant 连接已关闭。"));
+      replies.clear();
+    };
+
+    // Services come and go in bursts while integrations load. One pending
+    // refresh covers them all, and a failed one keeps the current commands.
+    // Reads never overlap, or a slow older list could replace a newer one.
+    function refreshServices(delay) {
+      if (reading) again = true;
+      if (catalogTimer || reading || !live()) return;
+      catalogTimer = setTimeout(async () => {
+        catalogTimer = undefined;
+        reading = true;
+        again = false;
+        try {
+          const [services, texts] = await Promise.all([
+            ask({ type: "get_services" }),
+            ask({ type: "frontend/get_translations", language: "zh-Hans", category: "services" }).catch(() => undefined),
+          ]);
+          if (live()) await onServices(services, texts?.resources);
+        } catch (error) {
+          if (live()) warn(`Home Assistant 服务列表未更新：${error instanceof HaError ? error.message : "处理失败。"}`);
+        }
+        reading = false;
+        if (again) refreshServices(1_000);
+      }, delay);
+      catalogTimer.unref?.();
+    }
 
     const failPending = error => {
       if (!authSettled) { authSettled = true; authReject(error); }
@@ -431,6 +475,13 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
           if (msg.success) subResolve();
           else subReject(new HaError("protocol", "Home Assistant 拒绝订阅状态变化。"));
         }
+      } else if (msg.type === "result" && replies.has(msg.id)) {
+        const { resolve, reject } = replies.get(msg.id);
+        replies.delete(msg.id);
+        if (msg.success) resolve(msg.result);
+        else reject(new HaError("protocol", "Home Assistant 拒绝了服务列表请求。"));
+      } else if (msg.type === "event" && ["service_registered", "service_removed"].includes(msg.event?.event_type)) {
+        refreshServices(1_000);
       } else if (msg.type === "event" && msg.event?.event_type === "state_changed") {
         const data = msg.event.data;
         if (data && typeof data.entity_id === "string") {
@@ -440,6 +491,7 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
       }
     });
     ws.addEventListener("close", () => {
+      dropCatalog();
       closedResolve();
       if (!closing) failPending(new HaError("network", "Home Assistant 连接已关闭。"));
     });
@@ -479,15 +531,21 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
       catch { throw new HaError("network", "无法向 Home Assistant 发送订阅请求。"); }
       await withTimeout(subscribed, "订阅 Home Assistant 状态变化超时。");
       await syncStates();
+      if (onServices) {
+        for (const event_type of ["service_registered", "service_removed"])
+          ask({ type: "subscribe_events", event_type }).catch(error => { if (live()) warn(`Home Assistant 服务增减不会自动更新：${error.message}`); });
+        refreshServices(0);
+      }
     } catch (error) {
       closing = true;
+      dropCatalog();
       try { ws.close(); } catch { /* ignore */ }
       throw error;
     }
     return {
       ws,
       closed,
-      close() { closing = true; try { ws.close(); } catch { /* ignore */ } },
+      close() { closing = true; dropCatalog(); try { ws.close(); } catch { /* ignore */ } },
     };
   }
 

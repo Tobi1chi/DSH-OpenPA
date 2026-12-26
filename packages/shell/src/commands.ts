@@ -42,7 +42,9 @@ declare module "@deepseek-ai/cordis" {
 type Binding = Readonly<ShellCommand> & { readonly signature: string };
 type Branch = { command: string; summary: string; owner: Context["fiber"]; children: Tree };
 type Tree = Map<string, Branch | Binding>;
-const word = /^[a-z][a-z0-9-]{0,23}$/;
+const word = /^[a-z][a-z0-9-]{0,63}$/;
+// Path words have no underscore, so this prefix cannot reach another plugin.
+const subtree = /^pa_ext_[a-z][a-z0-9-]*(?:_[a-z][a-z0-9-]*)*_\*$/;
 const digest = (fields: unknown[]) => createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 
 function ancestors(fiber: Context["fiber"]) {
@@ -68,6 +70,8 @@ export class ShellCommands extends Service implements PaCli {
   private readonly owners = new Map<Context["fiber"], Branch>();
   private readonly reserved: Set<string>;
   private readonly grants: Set<string>;
+  /** Prefixes from entries such as pa_ext_ha_*, covering commands added later. */
+  private readonly subtrees: string[];
 
   constructor(ctx: Context, options: {
     enabled: (agent: Agent) => boolean; restricted: boolean; grants?: readonly string[];
@@ -77,6 +81,7 @@ export class ShellCommands extends Service implements PaCli {
     this.restricted = options.restricted;
     this.enabled = options.enabled;
     this.grants = new Set([...(options.grants ?? []), ...options.guides.map(guide => guide.tool.name)]);
+    this.subtrees = (options.grants ?? []).filter(grant => subtree.test(grant)).map(grant => grant.slice(0, -1));
     this.reserved = new Set([...options.reserved.map(path => path.split(" ")[0]), ...options.guides.map(guide => guide.command),
       "skill", "mcp", "plugin"]);
     for (const guide of options.guides) this.bind(this.roots, "", guide);
@@ -160,9 +165,13 @@ export class ShellCommands extends Service implements PaCli {
     return node;
   }
 
+  private granted(name: string) {
+    return this.grants.has(name) || this.subtrees.some(prefix => name.startsWith(prefix));
+  }
+
   private allows(b: Binding, agent: Agent) {
     if (!this.enabled(agent) || agent.session.id !== "pa-main" || this.ctx.get("paFork")?.info(agent)
-      || !this.grants.has(b.tool.name) || this.ctx.tools.get(b.tool.name, agent)) return false;
+      || !this.granted(b.tool.name) || this.ctx.tools.get(b.tool.name, agent)) return false;
     try { return (!b.when || b.when(agent) === true) && this.lookup(b.command.split(" ")) === b; }
     catch { return false; }
   }

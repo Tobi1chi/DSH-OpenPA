@@ -27,14 +27,14 @@ async function waitFor(predicate, timeout = 5000) {
   }
 }
 
-async function fixture(t, { server, grants = [], configure = true }) {
+async function fixture(t, { server, grants = [], configure = true, control = ["light.study"] }) {
   const home = mkdtempDisposableSync(join(tmpdir(), "pa-ha-integration-"));
   const dir = home.path;
   if (configure) {
     writeHaConfig(dataDirectory(dir), {
       url: server.url,
       entities: ["light.study", "sensor.temp"],
-      control: ["light.study"],
+      control,
       confirmTimeoutMs: 200,
       confirmPollMs: 10,
       requestTimeoutMs: 1000,
@@ -371,4 +371,97 @@ test("removed entities are unavailable through Sense read, observe and old event
   assert.match(again.outputs[0], /已关/);
   assert.match(again.outputs[0], /"removed":false/);
   assert.match(again.outputs[0], /"available":true/);
+});
+
+const catalog = {
+  light: { turn_on: { target: {}, fields: { more: { fields: { brightness_pct: { selector: { number: { min: 0, max: 100, unit_of_measurement: "%" } } } } } }, sets: "on" } },
+  climate: { set_temperature: { target: {}, fields: { temperature: { required: true, selector: { number: {} } } }, sets: "heat" } },
+  weather: { get_forecasts: { name: "Get forecasts", fields: {}, response: { optional: false }, reply: { "weather.home": { forecast: ["晴"] } } } },
+};
+const notices = request => request.messages.flatMap(message => message.content)
+  .filter(block => block.type === "text" && block.text.startsWith("【扩展命令】")).map(block => block.text);
+const header = request => JSON.stringify({ tools: request.tools, system: request.messages.filter(message => message.role === "system") });
+
+test("commands follow Home Assistant services in a running session under one subtree grant", async t => {
+  const server = await startFakeHa({ services: catalog, translations: {
+    "component.light.services.turn_on.name": "打开灯光", "component.light.services.turn_on.description": "打开一个或多个灯。",
+    "component.light.services.turn_on.fields.brightness_pct.description": "亮度百分比。",
+  }, entities: {
+    "light.study": { state: "off", attributes: { friendly_name: "书房灯" } },
+    "climate.study": { state: "off", attributes: { friendly_name: "书房空调" } },
+    "sensor.temp": { state: "21.5", attributes: { friendly_name: "温度", unit_of_measurement: "°C" } },
+  } });
+  t.after(() => server.close());
+  const app = await fixture(t, { server, grants: ["pa_ext_ha_*"], control: "all" });
+  const fiber = await app.loadPlugin();
+  assert.ok(await app.connected());
+  const help = async words => (await app.send("帮助", [shell(`pa ${words} --help; echo status=$?`)])).outputs[0];
+  const shows = (words, pattern, wanted = true) => waitFor(async () => pattern.test(await help(words)) === wanted);
+  assert.ok(await shows("ha", /pa ha weather/));
+
+  const first = await app.send("开灯", [
+    shell("pa ha light --help"), shell("pa ha light turn-on --help"), shell("pa ha devices '{\"query\":\"书房\"}'"),
+    shell("pa ha light turn-on '{\"entity_id\":\"light.study\",\"brightness_pct\":40}'"),
+    shell("pa ha climate set-temperature '{\"entity_id\":\"climate.study\"}'; echo status=$?"),
+    shell("pa ha climate set-temperature '{\"entity_id\":\"climate.study\",\"temperature\":90}'; echo status=$?"),
+    shell("pa ha weather get-forecasts '{}'"),
+  ]);
+  const [group, usage, devices, on, missing, refused, forecast] = first.outputs;
+  assert.match(group, /pa ha light turn-on {2}打开灯光/);
+  assert.match(usage, /打开一个或多个灯。[\s\S]*亮度百分比。范围 0 到 100 %/);
+  assert.match(devices, /climate\.study {2}书房空调 {2}off\nlight\.study {2}书房灯 {2}off/);
+  assert.doesNotMatch(devices, /温度/);
+  assert.match(on, /"service":"light\.turn_on","changed":\[\{"entity_id":"light\.study","name":"书房灯","state":"on"\}\]/);
+  assert.match(missing, /status=1[\s\S]*missing required property "temperature"/);
+  assert.match(refused, /status=1[\s\S]*HTTP 400）：Provided temperature is out of range。/);
+  assert.match(forecast, /"response":\{"weather\.home":\{"forecast":\["晴"\]\}\}/);
+  assert.deepEqual(server.serviceCalls.map(call => call.service), ["turn_on", "set_temperature", "get_forecasts"]);
+  assert.deepEqual(server.serviceCalls[0].data, { entity_id: "light.study", brightness_pct: 40 });
+
+  // A new domain and a new service in an existing one, with no reload.
+  const seen = notices(app.requests.at(-1)).length;
+  server.addService("vacuum", "start", { name: "Start", target: {}, fields: {} });
+  server.addService("light", "blink", { name: "闪烁", fields: {} });
+  assert.ok(await shows("ha", /pa ha vacuum/));
+  assert.ok(await shows("ha light", /pa ha light blink {2}闪烁/));
+  assert.match((await app.send("扫地", [shell("pa ha vacuum start '{}'; echo status=$?")])).outputs[0], /vacuum\.start[\s\S]*status=0/);
+  assert.ok(notices(app.requests.at(-1)).length > seen, "Main was not told about the change");
+
+  // Removed services stop at once. Neighbours keep working.
+  server.removeService("vacuum", "start");
+  server.removeService("light", "blink");
+  assert.ok(await shows("ha", /pa ha vacuum/, false));
+  assert.match((await app.send("再试", [shell("pa ha vacuum start '{}'; echo status=$?"), shell("pa ha light blink '{}'; echo status=$?")])).outputs.join(), /status=3[\s\S]*status=3/);
+
+  // A dropped connection keeps the commands and catches up afterwards.
+  server.dropConnections();
+  server.addService("fan", "toggle", { fields: {} });
+  assert.ok(await shows("ha", /pa ha fan/));
+  assert.ok(await shows("ha light", /turn-on/));
+  assert.equal(new Set(app.requests.map(header)).size, 1, "system prompt or tools changed");
+
+  await fiber.dispose();
+  assert.match(await help("ha light"), /status=3/);
+  assert.ok(!JSON.stringify(app.results).includes("test-token"));
+});
+
+test("dynamic commands stay hidden without the subtree grant, and an unanswered call warns against a blind retry", async t => {
+  const server = await startFakeHa({ services: catalog });
+  t.after(() => server.close());
+  const denied = await fixture(t, { server, grants: ["pa_ext_ha_light", "pa_ext_*", "pa_ext_h*"], control: "all" });
+  await denied.loadPlugin();
+  assert.ok(await denied.connected());
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const { outputs } = await denied.send("无授权", [shell("pa --help"), shell("pa ha light turn-on '{}'; echo status=$?")]);
+  assert.doesNotMatch(outputs[0], /pa ha\b/);
+  assert.match(outputs[1], /status=3/);
+  assert.equal(server.serviceCalls.length, 0);
+
+  const app = await fixture(t, { server, grants: ["pa_ext_ha_light_*"], control: "all" });
+  await app.loadPlugin();
+  assert.ok(await waitFor(async () => /turn-on/.test((await app.send("帮助", [shell("pa ha light --help")])).outputs[0])));
+  assert.doesNotMatch((await app.send("帮助", [shell("pa ha --help")])).outputs[0], /climate|devices/);
+  server.hangServices();
+  const hung = await app.send("没有答复", [shell("pa ha light turn-on '{}'; echo status=$?")]);
+  assert.match(hung.outputs[0], /status=1[\s\S]*请求超时。动作可能已经执行/);
 });

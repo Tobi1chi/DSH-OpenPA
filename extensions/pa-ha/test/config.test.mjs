@@ -38,6 +38,8 @@ test("parseHaConfig validates URL, entities, control scope and rejects embedded 
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["light.study"], accessToken: "x" }), /凭据/);
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["light.study"], control: ["light.other"] }), /在 entities/);
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["sensor.temp"], control: ["sensor.temp"] }), /只允许 light/);
+  assert.equal(parseHaConfig({ url: "http://host:8123", entities: ["sensor.temp"], control: "all" }).control, "all");
+  assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["sensor.temp"], control: "some" }), /control/);
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: [] }), /至少需要/);
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["light.study"], surprise: true }), /未知配置项/);
   assert.throws(() => parseHaConfig({ url: "http://host:8123", entities: ["light.study"], reconnect: { minDelayMs: 100, maxDelayMs: 50 } }), /不能小于/);
