@@ -27,7 +27,7 @@ const off = ha.register({ command: "light", summary: "设置模拟灯并回读�
 
 只展示有授权叶子的分支。未授权操作和空树在帮助及提示中都不可见。
 
-`pa_ext_ha_light` 是给宿主授权、策略匹配和回执使用的内部名称。通过 [extensionTools](../config.md#私有扩展命令) 逐项授权。当前实现将这类私有命令限定在 CLI 模式的主会话。安装样例后，Sense 的读取权限和写命令的权限分别生效。内置 `pa extend` 只提供固定的随附开发文件，`pa guide` 只读[已装插件附带的技能](skills.md)。
+`pa_ext_ha_light` 是给宿主授权、策略匹配和回执使用的内部名称。通过 [extensionTools](../config.md#私有扩展命令) 逐项授权，或用 `pa_ext_ha_*` 授权整个子树，包括以后新注册的命令。当前实现将这类私有命令限定在 CLI 模式的主会话。安装样例后，Sense 的读取权限和写命令的权限分别生效。内置 `pa extend` 只提供固定的随附开发文件，`pa guide` 只读[已装插件附带的技能](skills.md)。
 
 ## 一次调用怎样落地
 

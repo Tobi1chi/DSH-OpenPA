@@ -4,6 +4,7 @@
 
 - **感知**：通过 `paSense` 注册来源 `ha`，用 REST 读取允许实体的当前状态，用 WebSocket 订阅 `state_changed`；断线后指数退避重连、重新订阅并按 REST 当前最终状态对账（不补回断线期间所有中间事件），按实体、状态和 `last_changed` 生成稳定事件 ID，避免重连或重投导致重复事件。实体被移除或 REST 返回 404 时标记为不可用/已移除，不继续把旧状态当作当前值。
 - **控制**：统一从 `pa ha` 进入，目前实现 `pa ha light`，通过 Home Assistant REST 服务开关灯，并轮询 REST 回读确认目标状态；只允许本地配置中明确列出的灯。每次控制绑定插件生命周期与调用方取消信号（`exec.signal`），每个异步步骤前后都检查停止/取消；卸载或取消会中止在途查询、服务调用和回读，卸载完成时尚未发出的服务请求不会再发出，旧命令不会报告成功。
+- **全部服务**：配置 `"control": "all"` 后，Home Assistant 的每个服务对应一条命令，随服务增减，不用重启。见[控制全部设备](#5-控制全部设备)。
 - **安全**：地址与实体在 `config.json`，访问令牌只在权限 `0600` 的 `secrets.json` 或指定环境变量中；拒绝过宽权限、拒绝把令牌写进 `config.json`；输出、错误与状态不包含令牌。
 - **清理**：插件卸载时停止 WebSocket、重连/回读定时器和 Sense 来源，命令树由 Cordis/Shell 自动释放；另提供显式清理 CLI，只删除 `pa-ha` 目录内由本插件管理的 `config.json` 和 `secrets.json` 普通文件，保留其他文件和包含它们的目录并明确反馈，不跟随符号链接。
 
@@ -16,6 +17,7 @@ extensions/pa-ha/
   plugin.mjs            插件入口：绑定 pa ha 命名空间、注册 paSense 来源与 pa_ext_ha_light
   src/config.mjs        配置校验、私有文件读写、令牌读取、清理
   src/ha-client.mjs     Home Assistant REST/WebSocket 客户端
+  src/services.mjs      把 Home Assistant 的服务列表转成命令
   src/source.mjs        状态缓存、Sense 连接器、重连去重、实体移除处理、灯控回读
   bin/pa-ha.mjs         本地配置/查看/清理 CLI
   test/                 离线合成测试（本地 HTTP + WebSocket 假 HA，不使用真实设备或密钥）
@@ -114,7 +116,7 @@ node bin/pa.mjs start
 
 写入结果：
 
-- `$PA_DATA_DIR/pa-ha/config.json`（`0600`）：地址、观察实体 `entities`、可控制灯 `control`（必须是 `light.*` 且包含在 `entities` 中）。不包含令牌。
+- `$PA_DATA_DIR/pa-ha/config.json`（`0600`）：地址、观察实体 `entities`、可控制灯 `control`（必须是 `light.*` 且包含在 `entities` 中，或写 `"all"`）。不包含令牌。
 - `$PA_DATA_DIR/pa-ha/secrets.json`（`0600`，目录 `0700`）：使用 `--token-stdin` 时为 `{"accessToken":"..."}`；改用 `--token-env` 时会移除旧 `secrets.json`。若权限被改成组或其他用户可读，插件会拒绝使用并在 `pa sense list` 中提示 `secrets.json 权限过宽，请执行 chmod 600 secrets.json。`
 - 也可以手动编辑 `config.json`，支持字段：`url`、`entities`、`control`、`tokenEnv`、`enabled`、`requestTimeoutMs`、`confirmTimeoutMs`、`confirmPollMs`、`reconnect.minDelayMs`、`reconnect.maxDelayMs`。配置在插件加载/重载时读取，改完需重载插件或重启服务。
 
@@ -154,7 +156,7 @@ node bin/pa.mjs setup   # 按需重新装配；并在同一环境启动/重启�
     extensionTools: [pa_ext_ha_light]
 ```
 
-- 授权父路径 `pa_ext_ha`、通配符均无效；Fork 与其他角色不继承；执行仍经过 DSH 守卫与审批。
+- 授权父路径 `pa_ext_ha` 无效；`pa_ext_ha_*` 授权 `pa ha` 下的全部命令；Fork 与其他角色不继承；执行仍经过 DSH 守卫与审批。
 - 没有 `control` 配置时是只读模式，不注册 `pa ha light`。
 - 配置缺失、令牌缺失/权限过宽或已停用时，插件在 `pa sense list` 显示 `needs-config` 及原因，且不暴露控制命令。
 - 若同时装配了随附 ha 模拟插件，请先按第 1 节移除，二者不能同时占用 `pa ha`。
@@ -190,6 +192,27 @@ export PA_EXTENSION_TOOLS
 ```
 
 若授权写在环境变量（含 `$REPO/.env` / `$PA_ENV`），同步从对应环境变量中删除 `pa_ext_ha_light`；若写在 profile 用户层 `cordis.patch.yml` 的 `pa-shell.config.extensionTools`，同步从该数组删除并保留其他授权项。撤销后验证 `pa --help` 不再出现 `pa ha`，执行 `pa ha light` 退出码非 0（通常 3），`pa sense list` 仍可只读查看来源。
+
+### 5. 控制全部设备
+
+把 `config.json` 的 `control` 写成 `"all"`（或 `configure --control all`），宿主授权写成 `pa_ext_ha_*`，然后重启一次。之后 Home Assistant 增减服务都不用再重启。
+
+```bash
+export PA_EXTENSION_TOOLS="${PA_EXTENSION_TOOLS:+$PA_EXTENSION_TOOLS,}pa_ext_ha_*"
+```
+
+```bash
+pa ha devices '{"query":"书房"}'
+pa ha light turn-on '{"entity_id":"light.study","brightness_pct":40}'
+pa ha climate set-temperature '{"entity_id":"climate.study","temperature":26}'
+```
+
+- **范围**：主 PA 能调用这个令牌在 Home Assistant 里能调用的全部服务，包括开锁、撤防和重启 Home Assistant。要收窄，把授权改成 `pa_ext_ha_light_*` 这样的单类子树，或换用低权限的 Home Assistant 用户。
+- **命令名**：服务名的下划线换成连字符，`light.turn_on` 对应 `pa ha light turn-on`。说明取自 Home Assistant 的中文翻译，没有时用服务自带的文字。以数字开头的脚本没有单独命令，用 `pa ha script turn-on` 运行。
+- **更新**：连接、重连和收到 `service_registered`、`service_removed` 事件后重新读取服务列表，约 1 秒内生效。读取失败时保留现有命令。没变的命令不会重新注册，正在执行的调用不受影响。
+- **参数**：由 Home Assistant 校验，被拒绝时返回它给出的原因。
+- **结果**：`changed` 列出这次调用改变的实体和新状态。它不做轮询回读，`changed` 为空时用 `pa ha devices` 核对。请求超时时动作可能已经执行，不要直接重试。
+- 这种方式下没有 `pa ha light '{"on":true}'`，灯和其他设备用同一种写法。`entities` 仍决定 Sense 观察哪些实体。
 
 ## 感知与事件
 
@@ -251,11 +274,12 @@ node_modules/.bin/biome lint extensions/pa-ha --error-on-warnings
 - `test/config.test.mjs`：配置校验、控制范围、凭据不落 config、文件权限 `0700/0600`、拒绝过宽权限、`tokenEnv`、清理确认；覆盖只删除受管 `config.json`/`secrets.json`、保留无关备份/子目录/符号链接及目录并反馈、拒绝符号链接 `pa-ha`、不跟随配置符号链接删除外部目标。
 - `test/bridge.test.mjs`：基线不刷事件、真实变化稳定 ID、重复投递去重、断线重连按最终状态对账（离线期间最终状态变化可恢复，不承诺补回所有中间事件）、服务失败/回读超时、认证失败反馈且不泄露令牌、停止后清理连接和重连定时器；覆盖开灯前状态查询挂起时卸载、调用方取消、回读期间卸载不发送后续请求且不报告成功、WebSocket 断线期间控制只产生一次事件；覆盖实体在线移除、离线移除后重连、重新出现、重复移除通知、原有历史引用保持可读，以及 read/observe 不把旧状态当作当前值。
 - `test/integration.test.mjs`：真实 Shell/Cordis/DSH/Sense 与假 HA 的授权隐藏/放行、回读确认、事件引用回查、重连按最终状态对账与恢复、失败反馈、重载与卸载清理、未配置/认证失败反馈；覆盖开灯前查询挂起时卸载、移除实体后经 Sense read/list 读到不可用及重新出现恢复。
+- `test/services.test.mjs`：服务列表到命令、参数和说明的转换，实体列表的筛选与截断。
 - `test/bundle.test.mjs`：通过 `bin/pa.mjs setup/dump` 验证独立 bundle 装配与移除。
 
 ## 未验证边界
 
 - 本环境测试使用离线合成 HA 服务，未直接连接真实 Home Assistant Core 或真实灯具；协议按 Home Assistant 长期访问令牌的 REST `/api/states`、`/api/services/light/turn_on|turn_off` 与 WebSocket `/api/websocket` 认证、`subscribe_events(state_changed)` 约定实现，并在本地合成服务覆盖移除、重连、取消和卸载。
-- 仅实现灯的开关与回读确认，不包含亮度、色温、场景或其他域控制；当前状态缓存与事件历史在进程内（事件引用保留 64 条，去重集合 512 条），不跨重启持久化。
+- 指定灯模式只有开关与回读确认，亮度、色温、场景和其他设备需要 `"control": "all"`；当前状态缓存与事件历史在进程内（事件引用保留 64 条，去重集合 512 条），不跨重启持久化。
 - 未实现自定义 TLS CA/代理配置（沿用 Node 默认网络环境）；未添加网页设置表单；`http` 地址仅建议用于受控内网，HTTPS 推荐用于非本机环境。
 - 未提交、推送、部署或修改本扩展目录之外的项目文件。

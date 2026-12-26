@@ -109,13 +109,14 @@ export function parseHaConfig(raw) {
   const config = {
     url: normalizeUrl(raw.url),
     entities: entityList(raw.entities, "entities", { required: true }),
-    control: entityList(raw.control, "control", { lightsOnly: true }),
+    // "all" exposes every Home Assistant service as a command.
+    control: raw.control === "all" ? "all" : entityList(raw.control, "control", { lightsOnly: true }),
     enabled: raw.enabled !== false,
     requestTimeoutMs: positiveInt(raw.requestTimeoutMs, 10_000, "requestTimeoutMs", 500, 120_000),
     confirmTimeoutMs: positiveInt(raw.confirmTimeoutMs, 5_000, "confirmTimeoutMs", 100, 60_000),
     confirmPollMs: positiveInt(raw.confirmPollMs, 150, "confirmPollMs", 10, 5_000),
   };
-  for (const id of config.control) {
+  for (const id of config.control === "all" ? [] : config.control) {
     if (!config.entities.includes(id))
       throw new ConfigProblem(`config.json 的 control 必须包含在 entities 中：${id}。`);
   }
@@ -192,7 +193,8 @@ export function configSummary(loaded) {
     `目录：${dir}`,
     `地址：${config.url}`,
     `观察实体（${config.entities.length}）：${config.entities.join("、")}`,
-    `可控制灯（${config.control.length}）：${config.control.join("、") || "无（只读）"}`,
+    config.control === "all" ? "控制范围：全部，命令跟随 Home Assistant 的服务增减"
+      : `可控制灯（${config.control.length}）：${config.control.join("、") || "无（只读）"}`,
     `凭据来源：${credential}`,
     `确认超时：${config.confirmTimeoutMs}ms，请求超时：${config.requestTimeoutMs}ms`,
   ].join("\n");

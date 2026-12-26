@@ -559,6 +559,24 @@ test("reserved roots, unbound paths and unsafe plugin metadata never reach help"
   assert.match(outputs[0], /private-help-only/);
 });
 
+test("a subtree grant covers commands registered later and nothing outside that path", async t => {
+  const { ctx, send } = await fixture(t, ["pa_ext_desk_*", "pa_ext_*", "pa_ext_des*", "*"]);
+  const spaces: Record<string, ShellNamespace> = {};
+  for (const path of ["desk", "desk-lamp", "other"]) await ctx.plugin({ inject: ["paCli"], apply(child: Context) {
+    spaces[path] = child.paCli.namespace(path, "测试");
+  } }).await();
+  await send("先开始");
+  for (const space of Object.values(spaces)) space.register(sensor(space, "check"));
+  const off = spaces.desk.register(sensor(spaces.desk, "later"));
+  const run = (path: string) => shell("pa " + path + " '{}'; echo exit=$?");
+  const { request, outputs } = await send("新增后", [shell("pa --help"), run("desk check"), run("desk later"), run("desk-lamp check"), run("other check")]);
+  assert.match(notices(request).join(""), /pa desk --help/);
+  assert.doesNotMatch(outputs[0], /pa desk-lamp|pa other/);
+  assert.deepEqual(outputs.slice(1).map(output => /exit=(\d)/.exec(output)?.[1]), ["0", "0", "3", "3"]);
+  off();
+  assert.match((await send("撤掉", [run("desk later")])).outputs[0], /exit=3/);
+});
+
 test("an opaque behavior version signals one update, and a failed live check denies access", async t => {
   const { ctx, send } = await fixture(t, ["pa_ext_desk_check"]);
   let calls = 0, online = true;

@@ -9,6 +9,8 @@ export async function startFakeHa({
   serviceFailureStatus = 0,
   failNextServiceStatus = 0,
   ignoreNextService = false,
+  services = {},
+  translations = {},
   entities = {
     "light.study": { state: "off", attributes: { friendly_name: "书房灯" } },
     "sensor.temp": { state: "21.5", attributes: { friendly_name: "温度" } },
@@ -36,6 +38,15 @@ export async function startFakeHa({
   }
 
   const sockets = new Set();
+  const catalog = clone(services);
+  let holdService;
+  function serviceEvent(event_type, domain, service) {
+    for (const conn of sockets) {
+      const id = conn.events.get(event_type);
+      if (id !== undefined && conn.ws.readyState === 1)
+        conn.ws.send(JSON.stringify({ id, type: "event", event: { event_type, data: { domain, service } } }));
+    }
+  }
   const restRequests = [];
   const serviceCalls = [];
   const wsMessages = [];
@@ -192,7 +203,7 @@ export async function startFakeHa({
       res.end(JSON.stringify(clone(value)));
       return;
     }
-    if (req.method === "POST" && url.pathname.startsWith("/api/services/light/")) {
+    if (req.method === "POST" && !catalog.light && url.pathname.startsWith("/api/services/light/")) {
       const action = url.pathname.slice("/api/services/light/".length);
       if (action !== "turn_on" && action !== "turn_off") {
         res.writeHead(404, { "content-type": "application/json" });
@@ -233,6 +244,20 @@ export async function startFakeHa({
       res.end(JSON.stringify(updated));
       return;
     }
+    const called = /^\/api\/services\/(\w+)\/(\w+)$/.exec(url.pathname);
+    if (req.method === "POST" && called) {
+      const [, domain, service] = called, spec = catalog[domain]?.[service];
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const data = JSON.parse(body || "{}"), reply = url.searchParams.has("return_response");
+      const answer = (status, value) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
+      if (!spec || !!spec.response !== reply) return answer(400, { message: "Bad request" });
+      serviceCalls.push({ domain, service, data });
+      if (holdService) { await holdService; return; }
+      if (data.temperature > 35) return answer(400, { message: "Provided temperature is out of range." });
+      const changed = spec.sets && states.has(data.entity_id) ? [setState(data.entity_id, spec.sets)] : [];
+      return answer(200, reply ? { changed_states: changed, service_response: spec.reply } : changed);
+    }
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ message: "Not found" }));
   });
@@ -246,7 +271,7 @@ export async function startFakeHa({
 
   wss.on("connection", ws => {
     wsTotalConnections++;
-    const conn = { ws, authed: false, subscriptionId: undefined };
+    const conn = { ws, authed: false, subscriptionId: undefined, events: new Map() };
     sockets.add(conn);
     ws.send(JSON.stringify({ type: "auth_required", ha_version: "2024.1" }));
     ws.on("message", raw => {
@@ -267,12 +292,22 @@ export async function startFakeHa({
       }
       if (!conn.authed) { ws.close(1008, "not authenticated"); return; }
       if (msg.type === "subscribe_events") {
+        if (["service_registered", "service_removed"].includes(msg.event_type)) {
+          conn.events.set(msg.event_type, msg.id);
+          ws.send(JSON.stringify({ id: msg.id, type: "result", success: true, result: null }));
+          return;
+        }
         if (msg.event_type !== "state_changed" || typeof msg.id !== "number") {
           ws.send(JSON.stringify({ id: msg.id, type: "result", success: false, error: { code: "invalid_format", message: "bad subscription" } }));
           return;
         }
         conn.subscriptionId = msg.id;
         ws.send(JSON.stringify({ id: msg.id, type: "result", success: true, result: null }));
+        return;
+      }
+      if (msg.type === "get_services" || msg.type === "frontend/get_translations") {
+        const result = msg.type === "get_services" ? catalog : { resources: translations };
+        ws.send(JSON.stringify({ id: msg.id, type: "result", success: true, result }));
         return;
       }
       if (msg.type === "ping") {
@@ -304,6 +339,17 @@ export async function startFakeHa({
     removeState,
     notifyRemoval,
     broadcastCurrent,
+    addService(domain, service, spec) {
+      catalog[domain] ??= {};
+      catalog[domain][service] = clone(spec);
+      serviceEvent("service_registered", domain, service);
+    },
+    removeService(domain, service) {
+      delete catalog[domain][service];
+      if (!Object.keys(catalog[domain]).length) delete catalog[domain];
+      serviceEvent("service_removed", domain, service);
+    },
+    hangServices() { holdService = new Promise(() => {}); },
     restRequests,
     serviceCalls,
     wsMessages,
