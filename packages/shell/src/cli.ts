@@ -7,6 +7,7 @@ import { changes, commandChanges, contract, delivery, type CommandContracts, typ
 import { ShellCommands } from "./commands.ts";
 import { installManagement } from "./management.ts";
 import { extensionGuide } from "./extension-skill.ts";
+import { packagedGuide } from "./packaged-skills.ts";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
@@ -183,7 +184,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
   const extensions = new ShellCommands(ctx, {
     restricted: !!sandbox, enabled: agent => enabled.has(agent), grants: config.extensionTools,
     reserved: [...Object.values(routes), ...Object.values(dream), "heartbeat", "mem", "journal", "daylog", "dream"],
-    guide: extensionGuide(ctx),
+    guides: [extensionGuide(ctx), packagedGuide(ctx)],
     management: management?.groups,
   });
   installPresentation(ctx);

@@ -45,6 +45,8 @@ export function installExtensionSkill(ctx: Context): void {
 
 `provider` 名称在注册表内唯一，`runtime` 为保留名。不需要随包资源时，也可以用 `ctx.skills.register({ name, description, source, content })` 直接注册内存中的技能。
 
+主会话没有原生 `skill` 工具，用 `pa guide` 列出随插件附带的技能，用 `pa guide '{"name":"phone-rules"}'` 读取正文，不需要单独授权。只提供 `source` 为 `bundled` 且允许模型调用的技能，本机、项目和按目标安装的技能不会出现在这里。例如 pa-remote 附带 `phone-rules`，教 PA 在手机上过滤和去重通知，随插件一起安装和卸载。[实现](../../packages/shell/src/packaged-skills.ts)
+
 安装 bundle 后确认技能出现在技能列表，资源文件已打进包里。技能说明可以指引模型使用已有工具，工具的权限和审批仍由 profile 和工具实现决定。
 
 [pa-ui-extend 技能正文](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/assets/pa-ui-extend/SKILL.md) · [provider 实现](https://github.com/Tobi1chi/DSH-OpenPA/blob/main/modules/pa-ui/src/node/skill.ts)

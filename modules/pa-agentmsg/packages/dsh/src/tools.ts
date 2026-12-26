@@ -130,7 +130,7 @@ export function registerTools(ctx: Context, core: Core, identify: (agent: Agent)
     register("script", "管理手机本地 JS 程序。deploy 提供 code 或 files，导出 async function main(args)，按需声明 permissions。", {
       ...program, entry: string("入口文件名，默认 main.js"), code: string("单文件 ES 模块源码"), files: object("多文件源码表"),
     }, (agent,args) => edge(agent,"script",args)),
-    register("watch", "空参数先查已有订阅。主机感知按来源声明的事件短名匹配。打扰条件写在 attention-rules 现状卡，所有 Watch 共用。手机自动化单独传 action、id、automation 与 permissions。", {
+    register("watch", "空参数先查已有订阅。主机感知按来源声明的事件短名匹配。打扰条件写在 attention-rules 现状卡，所有 Watch 共用。手机自动化单独传 action、id、automation 与 permissions，过滤或去重手机通知前先读 pa guide '{\"name\":\"phone-rules\"}'。", {
       ...program, automation: object("手机本地规则 {trigger,condition?,actions,mode?,once?,expires?}，例如事件触发 agent.wake"),
       source: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "单个来源 ID 或来源 ID 列表，配合具体事件名，例如 desktop" },
       filter: { type: "object", additionalProperties: true, description: "要求 data 的一级字段全部满足，某个字段可列出多个备选值，如 {\"entity\":\"phone.notifications\",\"event\":[\"notification.posted\",\"notification.updated\"]}" },
