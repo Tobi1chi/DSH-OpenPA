@@ -55,7 +55,7 @@ function rulesOf(path: string): Rule[] {
   if (!Array.isArray(entries)) throw Error("缺少授权清单");
   for (const r of entries as Rule[]) {
     if (!r || typeof r.kind !== "string" || !Object.hasOwn(verbs, r.kind) || typeof r.name !== "string" || !validName.test(r.name)
-      || r.kind === "skill" && ["openpa-extend", "pa-ui-extend"].includes(r.name)
+      || r.kind === "skill" && ["openpa-extend", "pa-ui-extend", "phone-rules"].includes(r.name)
       || !(r.kind === "plugin" ? r.target === "host" : ["main", "coding"].includes(r.target))
       || typeof r.source !== "string" || !validSource.test(r.source)
       || !Array.isArray(r.actions) || r.actions.some(a => !verbs[r.kind].includes(a))

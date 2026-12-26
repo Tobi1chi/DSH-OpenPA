@@ -7,6 +7,7 @@ import { changes, commandChanges, contract, delivery, type CommandContracts, typ
 import { ShellCommands } from "./commands.ts";
 import { installManagement } from "./management.ts";
 import { extensionGuide } from "./extension-skill.ts";
+import { packagedGuide } from "./packaged-skills.ts";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
@@ -18,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { channel, client, environment, failure, isolation, quote, type Request } from "./channel.ts";
 import { installPresentation, labelSpeaker } from "./presentation.ts";
-import { cliEntries, declarationViews, entrypoints, forkDeclarations, forkReminders } from "./fork-view.ts";
+import { cliEntries, declarationViews, entrypoints, foldForkTask, forkDeclarations, forkReminders } from "./fork-view.ts";
 import { mountBranchTool, withBranchSchema } from "./branch-tool.ts";
 import { discussionCommand, discussionHelp } from "./topic.ts";
 
@@ -37,7 +38,7 @@ const dream: Record<string, string> = {
   source_list: "sense list", source_search: "sense search", source_read: "sense read", calendar: "calendar", todo: "todo",
 };
 interface Action {
-  name: string; requestId: string; resultRef: string; outcome?:string; approval: string; success: boolean; text?: string; receipt?: string; options?: string[]; files?: string[]; to?: string; topic?: string;
+  name: string; requestId: string; resultRef: string; outcome?:string; approval: string; success: boolean; text?: string; receipt?: string; options?: string[]; files?: string[]; to?: string; topic?: string; progress?: boolean;
 }
 type Role = "fork" | "watch" | "main" | "voice" | "recall" | "dream" | "heartbeat";
 type MemoryCommands = {
@@ -183,7 +184,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
   const extensions = new ShellCommands(ctx, {
     restricted: !!sandbox, enabled: agent => enabled.has(agent), grants: config.extensionTools,
     reserved: [...Object.values(routes), ...Object.values(dream), "heartbeat", "mem", "journal", "daylog", "dream"],
-    guide: extensionGuide(ctx),
+    guides: [extensionGuide(ctx), packagedGuide(ctx)],
     management: management?.groups,
   });
   installPresentation(ctx);
@@ -295,7 +296,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
       ctx.logger.info(JSON.stringify({ session: agent.session.id, turn, ...action }));
       diagnostic("pa.trace").publish({sessionId:agent.session.id,turn,action:name,callId:id,status:outcome,error:action.approval});
       actions.push(name === "im_send" ? { ...action, text: args.text, receipt: text,
-        options: args.options, files: args.files, to: args.to, topic: args.topic } : action);
+        options: args.options, files: args.files, to: args.to, topic: args.topic, progress: args.progress === true } : action);
       if (result.isError) return failure(/DENI|APPROV/.test(result.error.info?.code ?? "")
         || (extension && result.error.info?.code === "UNKNOWN_TOOL") ? 3 : 1, text);
       if (memoryQuery) return { code: 0, ...JSON.parse(text) };
@@ -413,7 +414,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
         if (!e.agent || !enabled.has(e.agent) || shellCalls.has(e) || admitted.get(e.callId) === e.agent) return;
         // The small, direct IM entry is just for text on the existing route.
         // All richer options still go through the full CLI and DSH tool pipeline.
-        if (e.name === "im_send" && Object.keys(e.arguments ?? {}).some(key => key !== "text"))
+        if (e.name === "im_send" && Object.keys(e.arguments ?? {}).some(key => key !== "text" && key !== "progress"))
           return "指定通道、附件等选项用 pa im send，详见 pa im send --help。";
         if (!native.has(e.name)) return "请用 shell 调用 pa";
       });
@@ -560,7 +561,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
         agent.session.snapshotEvents().findLast(e=>e.type==="step/start")?.data.step === branch.maxSteps)
         tail.push('检索预算已到最后一步。现在提交已核实的引用 JSON，无增量时交 {"refs":[]}。');
       const { projected, presentation } = present(messages, intro, tail, base?.presentation ?? shared?.presentation, rewind);
-      const shown = (branch ? forkReminders(projected) : projected).map(labelSpeaker);
+      const shown = (branch ? foldForkTask(forkReminders(projected)) : projected).map(labelSpeaker);
       // DSH's addition-only/in-history adapters rebuild tools from the session
       // header. That header describes execution, not the shared declaration list.
       const view = markAgentLoopRequest({ ...request, toolHistory: undefined, tools, messages: shown });

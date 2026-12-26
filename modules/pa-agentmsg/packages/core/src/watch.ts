@@ -23,6 +23,10 @@ export interface Verdict {
   refs?: string[];
 }
 const trace = channel("pa.trace");
+// Phones rewrite one notification many times a minute. Judge a burst together.
+const noticeWindow = 30_000;
+const noticeMemory = 7 * 86_400_000;
+export interface Notice { key: string; digest: string; updated: boolean }
 
 // Identifier boundaries matter in mixed Chinese/ASCII questions (V2 vs V24).
 function mentions(question: string, term: string) {
@@ -56,6 +60,7 @@ export function scheduler(
     "CREATE TABLE IF NOT EXISTS morning(seq INTEGER PRIMARY KEY,items TEXT,delivery TEXT,status TEXT)",
     "CREATE TABLE IF NOT EXISTS handovers(seq INTEGER PRIMARY KEY REFERENCES messages(seq) ON DELETE CASCADE,original TEXT)",
     "CREATE TABLE IF NOT EXISTS notices_sent(ref TEXT PRIMARY KEY,at INTEGER)",
+    "CREATE TABLE IF NOT EXISTS notice_seen(rule INTEGER,key TEXT,digest TEXT,seq INTEGER,at INTEGER,PRIMARY KEY(rule,key))",
   ])
     run(sql);
   if (!get("SELECT 1 FROM pragma_table_info('checks') WHERE name='cues'")) run("ALTER TABLE checks ADD COLUMN cues TEXT");
@@ -195,14 +200,30 @@ export function scheduler(
   function acknowledgeSources(shown: Set<number>) {
     for (const key of shown) run("UPDATE checks SET cues=NULL WHERE seq=? AND cues IS NOT NULL",key);
   }
-  function queue(rule: number, m: Message) {
+  // An update that repeats what this rule was already given adds nothing.
+  // Content whose check was withdrawn or never succeeded still counts as new.
+  function repeated(rule: number, key: number | null, notice: Notice) {
+    const old = get<{ digest: string; seq: number }>("SELECT digest,seq FROM notice_seen WHERE rule=? AND key=?", rule, notice.key);
+    if (notice.updated && old?.digest === notice.digest &&
+        get("SELECT 1 FROM checks WHERE rule=? AND seq=? AND state NOT IN ('failed','cancelled')", rule, old.seq)) return true;
+    run("INSERT OR REPLACE INTO notice_seen VALUES(?,?,?,?,?)", rule, notice.key, notice.digest, key, now());
+    return false;
+  }
+  function queue(rule: number, m: Message, notice?: Notice) {
     const s = strategy(rule);
     if (s?.paused) return;
+    if (notice && repeated(rule, seq(m.id), notice)) {
+      trace.publish({ action: "watch.repeat", watchId: "w-" + rule, messageId: m.id });
+      return;
+    }
+    // The first notice opens the window. Later ones join without extending it.
+    const open = notice && get<{ due: number | null }>(
+      "SELECT min(due) due FROM checks WHERE rule=? AND state='pending' AND attempt=0 AND due>?", rule, now());
     run(
       "INSERT OR IGNORE INTO checks(rule,seq,state,due,commitment) VALUES(?,?,'pending',?,?)",
       rule,
       seq(m.id),
-      now() + 300,
+      notice ? Math.min(open?.due ?? Infinity, now() + noticeWindow) : now() + 300,
       s?.commitmentId ?? null,
     );
     trace.publish({ action: "watch.match", watchId: "w-" + rule, messageId: m.id, topicId: m.topic });
@@ -223,6 +244,7 @@ export function scheduler(
       "DELETE FROM candidates WHERE receipt IS NULL AND json_extract(payload,'$.watchRule')=? RETURNING item",rule);
     for (const {item} of removed)
       run("UPDATE checks SET state='cancelled' WHERE rule=? AND seq=? AND state='later'",rule,seq(item.split("@")[0]));
+    run("DELETE FROM notice_seen WHERE rule=?", rule);
     run("DELETE FROM strategies WHERE rule=?", rule);
   }
   // Give the scoped check first refusal for this event only. A retry must
@@ -230,7 +252,9 @@ export function scheduler(
   const ready = `c.state='pending' AND c.due<=? AND (c.commitment IS NOT NULL OR NOT EXISTS (
     SELECT 1 FROM checks peer WHERE peer.seq=c.seq AND peer.commitment IS NOT NULL
       AND (peer.state='running' OR (peer.state='pending' AND peer.attempt=0))))`;
+  let resumeAt = 0;
   function claim() {
+    if (now() < resumeAt) return;
     return tx(() => {
       const first = get<{ rule: number }>(
         `SELECT c.rule FROM checks c WHERE ${ready}
@@ -296,6 +320,13 @@ export function scheduler(
   }
   function contextDone(rule:number, key:number) {
     run("UPDATE checks SET context_result=NULL WHERE rule=? AND seq=?",rule,key);
+  }
+  // The account has no quota left. Nothing was judged, so keep the attempt
+  // count, tell nobody, and hold every rule until the next probe.
+  function defer(job: Run, ms: number) {
+    resumeAt = now() + ms;
+    run("UPDATE checks SET state='pending',run=NULL,due=?,attempt=attempt-1 WHERE run=? AND state='running'", resumeAt, job.id);
+    trace.publish({ action: "watch.defer", watchId: "w-" + job.rule, runId: job.id });
   }
   function finish(job: Run, results: Verdict[]) {
     tx(() => {
@@ -485,6 +516,7 @@ export function scheduler(
     const old = strategy(rule);
     if (scopeChanged || a.paused === true || a.edit && (a.task !== undefined || a.target !== undefined || a.commitmentId !== undefined))
       run("UPDATE checks SET cues=NULL,context_result=NULL WHERE rule=? AND (cues IS NOT NULL OR context_result IS NOT NULL)",rule);
+    if (scopeChanged || a.edit && a.task !== undefined) run("DELETE FROM notice_seen WHERE rule=?", rule);
     if (rule === -1) {
       if (a.target === "main" || a.idle === false) refuse("invalid", "自主心跳只在空闲时派生分支");
       idle.edit(a, a.every ?? old?.every ?? 30);
@@ -530,6 +562,7 @@ export function scheduler(
   function maintenance() {
     run("UPDATE checks SET cues=NULL WHERE cues IS NOT NULL AND due<?",now()-86400000);
     run("DELETE FROM notices_sent WHERE at<?", now() - 86400000);
+    run("DELETE FROM notice_seen WHERE at<?", now() - noticeMemory);
     run(
       "DELETE FROM checks WHERE state NOT IN ('pending','running','paused') AND due<?",
       now() - 30 * 86400000,
@@ -542,5 +575,5 @@ export function scheduler(
     run("UPDATE checks SET state='cancelled',run=NULL,cues=NULL WHERE run=? AND state='running'",job.id);
     changed();
   }
-  return { idle, hasContext, contexts, contextCurrent, contextDone, migrate, strategy, configure, queue, invalidate, revoke, claim, finish, discard, maintenance, pending, matchingCalendar, quietSources, relatedSources, acknowledgeSources };
+  return { idle, hasContext, contexts, contextCurrent, contextDone, migrate, strategy, configure, queue, invalidate, revoke, claim, defer, finish, discard, maintenance, pending, matchingCalendar, quietSources, relatedSources, acknowledgeSources };
 }

@@ -1,4 +1,5 @@
 import { fail as invariantFailure } from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { openStore, seq } from "./store.ts";
 import { formatName, internalTypes, messageFormat } from "./format.ts";
@@ -22,7 +23,7 @@ const defaults: Limits = {
   sendDedupMs: 600_000, dailyNotifyCap: 5, cancelQuietMs: 30_000, keepDoneMs: 30 * 86_400_000,
 };
 import {forum} from "./forum.ts";
-import {scheduler} from "./watch.ts";
+import {scheduler, type Notice} from "./watch.ts";
 import {channel} from "node:diagnostics_channel";
 const timeline=channel("pa.trace");
 /** Long-lived lists info keeps by design. */
@@ -44,6 +45,18 @@ function noticePreview(json: string) {
   const chars = Array.from(str(state?.text) ? state.text : "");
   const text = chars.length > 440 ? [chars.slice(0,220).join(""),chars.slice(-220).join("")].join("\n…\n") : chars.join("");
   return JSON.stringify({entity,event,state:{title,text},truncated:true});
+}
+// One notification on one phone, and what it says. Everything except the time
+// counts as content, so a changed field is never mistaken for a repeat.
+function phoneNotice(e: ExternalEvent): Notice | undefined {
+  if (e.source !== "pa-sense:mobile-edge" || e.kind !== "sense.mobile-edge.report") return;
+  const { node, entity, event, instance, state } = (e.data ?? {}) as Record<string, unknown>;
+  if (entity !== "phone.notifications" || (event !== "notification.posted" && event !== "notification.updated")) return;
+  if (!str(instance) || !state || typeof state !== "object") return;
+  const { at: _, ...content } = state as Record<string, unknown>;
+  const fields = Object.entries(content).sort(([a], [b]) => a < b ? -1 : 1);
+  return { key: JSON.stringify([node, instance]), updated: event === "notification.updated",
+    digest: createHash("sha256").update(JSON.stringify(fields)).digest("hex") };
 }
 // Index only text already visible to the recipient. Wire keys, addresses
 // and the host's trust wrapper are not evidence that a calendar item matches.
@@ -1464,7 +1477,7 @@ export function createCore(o: CoreOptions): Core {
           let queued = false;
           for (const id of matched) {
             if (runner.strategy(id)?.target === "fork") {
-              runner.queue(id, m);
+              runner.queue(id, m, phoneNotice(e));
               queued = true;
             } else targets.add(main);
           }

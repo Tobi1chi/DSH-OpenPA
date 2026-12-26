@@ -15,9 +15,17 @@ import { dreamOutcome, runDream } from "../bin/pa-agentmsg.ts";
 import { contextSources } from "../src/compaction.ts";
 import { createContextManager, decideSwap, excerpts, type SwapState } from "../src/context.ts";
 import { answeredByImSend, delegatedTool, isOurs, isToken, ownerId, ownerMessage, preStep, steerOwner, steerWithAttachments, stripWakeTokens, textOf, turnSettlements, unansweredToolStep, wake, type PaImGateway } from "../src/host.ts";
-import { apply, Config, imSender, promptFor, watchSourceRefs } from "../src/plugin.ts";
+import { apply, Config, imSender, promptFor, quotaSpent, watchSourceRefs } from "../src/plugin.ts";
 import { watchSpool, writeSpool } from "../src/spool.ts";
 import { registerMessenger, registerTools } from "../src/tools.ts";
+
+test("only an exhausted allowance pauses Watch, other failures keep their retries", () => {
+  const error = (message: string) => ({ kind: "error", error: { message, code: "PI_AI_ERROR" } });
+  assert.equal(quotaSpent(error("Codex error: The usage limit has been reached")), true);
+  assert.equal(quotaSpent(error("You have hit your ChatGPT usage limit (pro plan). Try again in ~20 min.")), true);
+  for (const text of ["rate_limit_exceeded", "WebSocket closed 1006", "context limit has been reached"]) assert.equal(quotaSpent(error(text)), false);
+  for (const reason of [undefined, { kind: "completed" }, { kind: "error" }]) assert.equal(quotaSpent(reason), false);
+});
 
 test("Watch binds only this batch of connector refs, including after a Dream", () => {
   const refs = ["desk:1", "L0/pa-sense%3Adesk:pa-sense%3Adesk%3A1:0", "L1/summary", "L2/user", "desk:1", "mail:inbox:2"];
@@ -689,7 +697,9 @@ test("gateway prompts point main to im_send and workers to main by name", () => 
   const worker = { id: "b", name: "信息聚合" };
   const roster = [main, worker];
   assert.match(promptFor(main, roster, null, true),
-    /给用户回信调用 im_send\(\{"text":"…"\}\)，送达以通道回执为准。通话中直接说话。/);
+    /给用户回信调用 im_send\(\{"text":"…"\}\)，送达以通道回执为准。/);
+  assert.match(promptFor(main, roster, null, true), /先发一句 im_send\(\{"text":"…","progress":true\}\)[\s\S]*最后照常用 im_send 发结果/);
+  assert.doesNotMatch(promptFor(worker, roster, null, true), /progress/);
   assert.doesNotMatch(promptFor(main, roster, null, true), /send 给 user/);
   assert.match(promptFor(worker, roster, null, true), /联系用户交给阿主。/);
   assert.doesNotMatch(promptFor(worker, roster, null, true), /发给 user/);
@@ -721,4 +731,15 @@ test("the last successful im_send counts only if no later owner input entered th
   assert.equal(answeredByImSend([user("user"), ...im].values(), 1), undefined);
   assert.equal(answeredByImSend([result("read", 3), call("read", "read_topic"), ...im].values(), 1), undefined);
   assert.equal(answeredByImSend(im, 2), undefined);
+
+  const note = (id: string) => ({ type: "tool/call", data: { turn: 1, callId: id, name: "im_send",
+    arguments: JSON.stringify({ text: "我去查", progress: true }) } }) as SessionEvent;
+  const cli = (step: number, progress: boolean) => ({ type: "tool/result", data: { turn: 1, step,
+    message: { toolCallId: "sh", isError: false }, meta: { paActions: [{ name: "im_send", success: true, progress }] } } }) as unknown as SessionEvent;
+  function* log(...events: SessionEvent[]) { yield* events; }
+  assert.equal(answeredByImSend(log(result("p", 1), note("p")), 1), undefined);
+  assert.equal(answeredByImSend(log(cli(1, true)), 1), undefined);
+  assert.equal(answeredByImSend(log(cli(1, false)), 1), 1);
+  assert.equal(answeredByImSend(log(...im, result("p", 1), note("p")), 1), 2);
+  assert.equal(answeredByImSend(log(result("p", 3), note("p"), ...im), 1), 2);
 });

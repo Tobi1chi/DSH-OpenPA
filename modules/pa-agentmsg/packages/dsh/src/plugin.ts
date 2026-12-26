@@ -122,6 +122,14 @@ declare module "@deepseek-ai/cordis" {
   interface Context { paAgentmsg: PaAgentmsg; paMobileSettings: MobileSettings; paMobileControl: MobileControl }
 }
 
+const quotaRetryMs = 15 * 60_000;
+// Only an exhausted allowance. A short rate limit still uses the normal retry.
+export function quotaSpent(reason: { kind: string; error?: unknown } | undefined) {
+  if (reason?.kind !== "error") return false;
+  const message = (reason.error as { message?: unknown } | undefined)?.message;
+  return typeof message === "string" && /usage[ _]limit[ _](?:has been )?reached|hit your ChatGPT usage limit|insufficient_quota/i.test(message);
+}
+
 export function watchSourceRefs(refs: readonly string[]) {
   return new Set(refs.filter(ref => !/^L[012]\//.test(ref) && /^[^:/\s]+:.+/.test(ref)));
 }
@@ -142,7 +150,7 @@ interface Live {
 function roleInstructions(agent: AgentConfig, configs: AgentConfig[], prompt?: string | null, gateway = false,
   format?: (instruction: string) => string) {
   const delivery = agent.main
-    ? gateway ? '主会话给用户回信调用 im_send({"text":"…"})，送达以通道回执为准。通话中直接说话。分支按末尾职责和授权工作。'
+    ? gateway ? '主会话给用户回信调用 im_send({"text":"…"})，送达以通道回执为准。用户交代的事要先查资料或动手时，先发一句 im_send({"text":"…","progress":true}) 说打算做什么，和第一个操作同时发出。之后有新发现、换了做法或耗时较长再说一句。这几句只讲正在做的事。最后照常用 im_send 发结果。闲聊和马上能答的直接回。通话中直接说话。分支按末尾职责和授权工作。'
       : "回复用户时正文直接送达。主动联系或附按钮用 send 给 user。"
     : gateway || agent.id === "info" ? `答复用 send，联系用户交给${configs.find(a => a.main)?.name ?? "主 PA"}。`
       : "答复用 send，联系用户用 PA 的口吻。";
@@ -928,6 +936,10 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
             }});
           },signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
         if (!canShare()) return core.scheduler.discard(job);
+        if (quotaSpent(branch.reason)) {
+          logger.warn("模型额度已用完，关注检查暂停 15 分钟后再试。");
+          return core.scheduler.defer(job, quotaRetryMs);
+        }
         if (branch.reason?.kind !== "completed") throw Error("Watch branch incomplete");
         const parsed=JSON.parse(branch.text);
         if(Array.isArray(parsed)&&parsed.length===job.messages.length)results=parsed;
