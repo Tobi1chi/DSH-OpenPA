@@ -71,15 +71,15 @@ export class ShellCommands extends Service implements PaCli {
 
   constructor(ctx: Context, options: {
     enabled: (agent: Agent) => boolean; restricted: boolean; grants?: readonly string[];
-    reserved: string[]; guide: ShellCommand; management?: HostGroup[];
+    reserved: string[]; guides: ShellCommand[]; management?: HostGroup[];
   }) {
     super(ctx, "paCli");
     this.restricted = options.restricted;
     this.enabled = options.enabled;
-    this.grants = new Set([...(options.grants ?? []), options.guide.tool.name]);
-    this.reserved = new Set([...options.reserved.map(path => path.split(" ")[0]), options.guide.command,
+    this.grants = new Set([...(options.grants ?? []), ...options.guides.map(guide => guide.tool.name)]);
+    this.reserved = new Set([...options.reserved.map(path => path.split(" ")[0]), ...options.guides.map(guide => guide.command),
       "skill", "mcp", "plugin"]);
-    this.bind(this.roots, "", options.guide);
+    for (const guide of options.guides) this.bind(this.roots, "", guide);
     // Only trusted host policy can create these roots, independently of
     // ordinary plugin grants. Each action is checked again for its target.
     for (const { name, summary, commands } of options.management ?? []) {

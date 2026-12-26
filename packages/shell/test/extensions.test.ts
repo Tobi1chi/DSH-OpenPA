@@ -137,6 +137,29 @@ test("CLI Main and a separate execution agent discover the same bundled extensio
   assert.ok(entry.outputs[2].includes(source));
 });
 
+test("Main reads the skills that installed plugins ship and nothing else", async t => {
+  const { ctx, send } = await fixture(t);
+  const add = (name: string, source: string) => ctx.plugin({ inject: ["skills"], apply(scope: Context) {
+    scope.skills.register({ name, description: name + " 简介", source, provider: "sample", content: name + " 正文" });
+  } });
+  const plugin = add("demo-rules", "bundled");
+  await plugin.await();
+  await add("private-notes", "user-dsh").await();
+  const read = (name: string) => shell("pa guide '" + JSON.stringify({ name }) + "'; echo exit=$?");
+  const { outputs } = await send("看技能", [shell("pa --help"), shell("pa guide"), read("demo-rules"), read("private-notes"), read("../demo-rules")]);
+  assert.match(outputs[0], /pa guide/);
+  assert.match(outputs[1], /demo-rules：demo-rules 简介/);
+  assert.match(outputs[1], /openpa-extend：/);
+  assert.doesNotMatch(outputs[1], /private-notes/);
+  assert.match(outputs[2], /demo-rules 正文[\s\S]*exit=0/);
+  for (const refused of outputs.slice(3)) {
+    assert.match(refused, /exit=[123]/);
+    assert.doesNotMatch(refused, /正文/);
+  }
+  await plugin.dispose();
+  assert.doesNotMatch((await send("再看", [shell("pa guide")])).outputs[0], /demo-rules/);
+});
+
 test("a late HA plugin exposes its own subtree, executes, reads back and unloads with a stable Main header", async t => {
   const { ctx, requests, events, agent, send, nextDay } = await fixture(t, [lamp]);
   const before = await send("先聊天");
@@ -456,7 +479,7 @@ test("multiple plugin roots get a short notice and keep their original anchors a
   const original = await first.send("first");
   const hints = notices(original.request);
   assert.equal(hints.length, 1);
-  assert.match(hints[0], /另有 3 项，见 pa --help/);
+  assert.match(hints[0], /另有 4 项，见 pa --help/);
   assert.doesNotMatch(text(original.request), /desk fan|private-help-only/);
   const summary = readFileSync(join(tmp.path, "pa-main.notices.json"), "utf8");
   assert.doesNotMatch(summary, /private-help-only/);
