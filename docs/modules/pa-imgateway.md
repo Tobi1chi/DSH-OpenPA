@@ -33,7 +33,7 @@ flowchart TD
 
 1. 适配器 `start(sink)` 后通过 `sink.message`、`sink.action` 提交来信和按钮。陌生人私聊时，网关回一个配对码，主人在本机执行 `pa-imgateway pair <码>`（主仓中为 `bin/pa pair <码>`）确认后，网关接着处理有效期内最后那句话。群聊默认只处理主人 @ PA 的消息。入站先持久化，再按会话和类型排队；能匹配待审批项的纯文字应答优先处理。
 2. 装有 `paAgentmsg` 时，来信和按钮经它的 `userMessage`、`userAction` 投递。单独使用网关时，由 `main.ts` 的 `followup` 唤醒主会话（默认 `pa-main`）。带语音时等待可选转写，超时后照常交付。
-3. 主 PA 的 `im_send` 在 CLI 模式只收文字。指定通道、话题、附件或语音时查 `pa im send --help`。本轮最后一条来信决定默认回复位置。通话委派不自动转发到最近的私聊。空闲分支需要真实可用的 IM 路由，不能用网页回执代替。指定 `to` 时仅可选已绑定通道或主人发过消息的会话。相同目标和内容在同轮排队期间去重，明确失败后可重试。Coding 或 Browser 还在执行时，网关等待任务回报，再检查是否漏发。
+3. 主 PA 的 `im_send` 在 CLI 模式只收文字和 `progress` 标记。查资料或动手前的一句话、中途进展带 `progress: true`，照常送达，但不算已答复。本轮结束仍没发结果时，网关提醒主 PA 一次。指定通道、话题、附件或语音时查 `pa im send --help`。本轮最后一条来信决定默认回复位置。通话委派不自动转发到最近的私聊。空闲分支需要真实可用的 IM 路由，不能用网页回执代替。指定 `to` 时仅可选已绑定通道或主人发过消息的会话。相同目标和内容在同轮排队期间去重，明确失败后可重试。Coding 或 Browser 还在执行时，网关等待任务回报，再检查是否漏发。
 4. 出站按通道、账号、会话分队列，同一队列串行，不同队列并行。支持幂等的通道用同一 key 原路重试。不支持幂等且结果不明时，默认留给人核对；窗口关闭、网络或鉴权失败、附件不支持等明确失败可以重试、换通道或去掉附件。状态和失败原因可通过 `paImGateway.status()` 和 CLI 查看。
 5. DSH 发起审批后，网关发出审批卡（不支持按钮的平台用文字），接受按钮、引用回复，以及只有一条待审批时的单发“同意”“不同意”“拒绝”。网页和 IM 同时等待，先提交的有效决定生效。超时按拒绝处理，取消或重启后作废，晚到的应答不改变结果。
 
@@ -44,7 +44,7 @@ flowchart TD
 | 宿主 | `createChannelHost(opts: ChannelHostOptions): ChannelHost`，含 `requestApproval(r): Promise<ApprovalOutcome>`、`pairing`、`drain(options?)`、`stop()`。 |
 | Cordis | `paImGateway.register(a: ChannelAdapter): () => void`、`unavailable(id, detail)`、`status(): ChannelStatus[]`、`deliver(d: UserDelivery)`、`toContentParts(attachments)`。 |
 | 平台适配器 | `id`、`capabilities`、`start(sink: ChannelSink)`、`stop()`、`send(message: OutboundMessage): Promise<SendResult>`，可选 `edit`、`typing`。 |
-| 主 PA 工具 | `im_send({ text, options?, files?, to?, topic? })`，只在主会话可用。 |
+| 主 PA 工具 | `im_send({ text, progress?, options?, files?, to?, topic? })`，只在主会话可用。 |
 | CLI | `pa-imgateway [--data-dir <目录>] status`、`pair <码>`、`pairs`、`bindings`、`unbind <通道> <账号> <发送者>`、`queue`、`retry <key>`。 |
 
 见 [core 类型](https://github.com/Tobi1chi/pa-imgateway/blob/main/gateway/packages/core/src/types.ts)和[扩展指南](../extend/channels.md)。

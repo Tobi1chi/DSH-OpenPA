@@ -150,7 +150,7 @@ interface Live {
 function roleInstructions(agent: AgentConfig, configs: AgentConfig[], prompt?: string | null, gateway = false,
   format?: (instruction: string) => string) {
   const delivery = agent.main
-    ? gateway ? '主会话给用户回信调用 im_send({"text":"…"})，送达以通道回执为准。通话中直接说话。分支按末尾职责和授权工作。'
+    ? gateway ? '主会话给用户回信调用 im_send({"text":"…"})，送达以通道回执为准。用户交代的事要先查资料或动手时，先发一句 im_send({"text":"…","progress":true}) 说打算做什么，和第一个操作同时发出。之后有新发现、换了做法或耗时较长再说一句。这几句只讲正在做的事。最后照常用 im_send 发结果。闲聊和马上能答的直接回。通话中直接说话。分支按末尾职责和授权工作。'
       : "回复用户时正文直接送达。主动联系或附按钮用 send 给 user。"
     : gateway || agent.id === "info" ? `答复用 send，联系用户交给${configs.find(a => a.main)?.name ?? "主 PA"}。`
       : "答复用 send，联系用户用 PA 的口吻。";

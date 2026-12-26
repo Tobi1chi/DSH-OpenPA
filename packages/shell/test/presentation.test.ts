@@ -19,6 +19,10 @@ test("the CLI keeps one stable text entry while full options remain available on
   assert.deepEqual(Object.keys(direct.parameters.properties as object), ["text"]);
   assert.equal(direct.parameters.additionalProperties, false);
   assert.match(direct.description, /pa im send --help/);
+  const progress = { type:"boolean", description:"进度" };
+  const noted = compactEntrypoint({ ...send, parameters: { properties: { ...send.parameters.properties, progress } } });
+  assert.deepEqual(noted.parameters.properties, { text:{type:"string"}, progress });
+  assert.deepEqual(noted.parameters.required, ["text"]);
   assert.ok(send.parameters.properties.files);
   const coding = { name:"coding", description:"a long guide", parameters: { required:["description","prompt"], properties: {
     prompt:{type:"string"}, description:{type:"string"}, custom:{type:"string",enum:["foo","bar"]} } } };

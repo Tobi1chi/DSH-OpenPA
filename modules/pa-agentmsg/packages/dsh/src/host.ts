@@ -89,21 +89,34 @@ export function delegatedTool(newestFirst: Iterable<SessionEvent>, result: Sessi
 }
 
 export function cliActions(event: SessionEvent<"tool/result">) {
-  const meta = event.data.meta as { paActions?: { name: string; success: boolean; text?: string; outcome?: string; to?: string }[] } | undefined;
+  const meta = event.data.meta as { paActions?: { name: string; success: boolean; progress?: boolean; text?: string; outcome?: string; to?: string }[] } | undefined;
   return meta?.paActions ?? [];
+}
+
+function isProgress(args: string) {
+  try { return (JSON.parse(args) as { progress?: unknown }).progress === true; }
+  catch { return false; }
 }
 
 const imTools = new Set(["im_send", "voice_call"]);
 export function answeredByImSend(newestFirst: Iterable<SessionEvent>, turn: number, allowEarlierStep = false): number | undefined {
+  const events: SessionEvent[] = [];
+  const calls = new Map<string, { name: string; progress: boolean }>();
   for (const e of newestFirst) {
-    if (e.type === "turn/start" || (e.type === "turn/end" && e.data.turn !== turn)) return;
+    if (e.type === "turn/start" || (e.type === "turn/end" && e.data.turn !== turn)) break;
+    if (e.type === "tool/call" && e.data.turn === turn) {
+      calls.set(e.data.callId, { name: e.data.name, progress: e.data.name === "im_send" && isProgress(e.data.arguments) });
+    }
+    events.push(e);
+  }
+  for (const e of events) {
     if (!allowEarlierStep && e.type === "user/message" && e.data.source.kind === "user") return;
     if (e.type === "tool/result" && e.data.turn === turn && !e.data.message.isError) {
       const actions = cliActions(e);
-      const last = actions.findLast(a => a.success);
-      if (actions.length && !last) continue;
-      if (last ? imTools.has(last.name) : delegatedTool(newestFirst, e, imTools)) return e.data.step;
-      return;
+      const last = actions.length ? actions.findLast(a => a.success) : calls.get(e.data.message.toolCallId);
+      // A progress note promises an answer. It never settles the owner's message.
+      if ((actions.length && !last) || last?.progress) continue;
+      return last && imTools.has(last.name) ? e.data.step : undefined;
     }
   }
 }
