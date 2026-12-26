@@ -51,7 +51,7 @@ Codex 另有 `provider.prefix` 指纹比较。
 
 实现见 [Codex 发送位置](../packages/fork/src/provider-hook.mjs) 和 [指纹比较](../packages/fork/src/prefix.ts)。当前覆盖 Pi-AI 1.7.0 的 OpenAI Codex Responses WebSocket 与 SSE。启动器仅在调试模式且启用该路由时加载该探针。版本或发送位置不匹配时发出告警，保留原始请求流程。WebSocket 续传时，正文只包含这次发送的增量帧。
 
-**两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维。模型侧统一使用 CLI，工具表保留 `shell` 与获准的 `coding`、`browser`、`send_message`、纯文字 `im_send`。运行 `pa --help` 可以发现可用命令，运行 `pa im send --help` 查看指定通道、附件、语音等参数。Shell 内 [`pa`](../packages/shell/cli/pa) 经 `PA_CHANNEL` 回到当前角色的 `dispatch`。原生命令和 CLI 使用同一审批及结果通道，实际授权由宿主执行。工具契约变更在后续请求中提示。见[配置](config.md#会话分支与命令入口)。
+**两套工具入口**。主机上的 [`bin/pa`](../bin/pa.mjs) 负责服务运维。模型侧统一使用 CLI，工具表保留 `shell` 与获准的 `coding`、`browser`、`send_message`、纯文字 `im_send`（可带 `progress` 标记）。运行 `pa --help` 可以发现可用命令，运行 `pa im send --help` 查看指定通道、附件、语音等参数。Shell 内 [`pa`](../packages/shell/cli/pa) 经 `PA_CHANNEL` 回到当前角色的 `dispatch`。原生命令和 CLI 使用同一审批及结果通道，实际授权由宿主执行。工具契约变更在后续请求中提示。见[配置](config.md#会话分支与命令入口)。
 
 ### 工具声明与调用授权
 

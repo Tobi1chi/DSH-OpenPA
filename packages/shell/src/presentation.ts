@@ -47,10 +47,14 @@ const params = new Map([
 // Direct IM is a stable subset of the authorized tool. Delegation retains
 // every schema constraint, including optional fields from a custom deployment.
 export function compactEntrypoint(tool: ToolSchema): ToolSchema {
-  if (tool.name === "im_send") return {
-    ...tool, description: "向用户发送文字，返回通道回执。附件、语音等选项见 pa im send --help。",
-    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
-  };
+  if (tool.name === "im_send") {
+    const progress = (tool.parameters.properties as Record<string, unknown> | undefined)?.progress;
+    return {
+      ...tool, description: "向用户发送文字，返回通道回执。附件、语音等选项见 pa im send --help。",
+      parameters: { type: "object", properties: { text: { type: "string" }, ...(progress ? { progress } : {}) },
+        required: ["text"], additionalProperties: false },
+    };
+  }
   if (tool.name === "send_message") return { ...tool, description: "按助理名称补充任务或继续原会话。" };
   if (tool.name !== "coding" && tool.name !== "browser") return tool;
   const fields = tool.parameters.properties as Record<string, unknown> | undefined;

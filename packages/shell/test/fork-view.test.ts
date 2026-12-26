@@ -214,7 +214,7 @@ test(
     t.diagnostic(
       JSON.stringify({ roles: 6, requests: requests.length, denied: results.length, sideEffects: actual }),
     );
-    plan.push({ name: "im_send", args: { text: "ok" } });
+    plan.push({ name: "im_send", args: { text: "ok", to: "elsewhere" } }, { name: "im_send", args: { text: "ok", progress: true } });
     await send("second");
     assert.deepEqual(actual, ["im_send"]);
   },

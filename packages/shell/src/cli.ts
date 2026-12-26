@@ -37,7 +37,7 @@ const dream: Record<string, string> = {
   source_list: "sense list", source_search: "sense search", source_read: "sense read", calendar: "calendar", todo: "todo",
 };
 interface Action {
-  name: string; requestId: string; resultRef: string; outcome?:string; approval: string; success: boolean; text?: string; receipt?: string; options?: string[]; files?: string[]; to?: string; topic?: string;
+  name: string; requestId: string; resultRef: string; outcome?:string; approval: string; success: boolean; text?: string; receipt?: string; options?: string[]; files?: string[]; to?: string; topic?: string; progress?: boolean;
 }
 type Role = "fork" | "watch" | "main" | "voice" | "recall" | "dream" | "heartbeat";
 type MemoryCommands = {
@@ -295,7 +295,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
       ctx.logger.info(JSON.stringify({ session: agent.session.id, turn, ...action }));
       diagnostic("pa.trace").publish({sessionId:agent.session.id,turn,action:name,callId:id,status:outcome,error:action.approval});
       actions.push(name === "im_send" ? { ...action, text: args.text, receipt: text,
-        options: args.options, files: args.files, to: args.to, topic: args.topic } : action);
+        options: args.options, files: args.files, to: args.to, topic: args.topic, progress: args.progress === true } : action);
       if (result.isError) return failure(/DENI|APPROV/.test(result.error.info?.code ?? "")
         || (extension && result.error.info?.code === "UNKNOWN_TOOL") ? 3 : 1, text);
       if (memoryQuery) return { code: 0, ...JSON.parse(text) };
@@ -413,7 +413,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
         if (!e.agent || !enabled.has(e.agent) || shellCalls.has(e) || admitted.get(e.callId) === e.agent) return;
         // The small, direct IM entry is just for text on the existing route.
         // All richer options still go through the full CLI and DSH tool pipeline.
-        if (e.name === "im_send" && Object.keys(e.arguments ?? {}).some(key => key !== "text"))
+        if (e.name === "im_send" && Object.keys(e.arguments ?? {}).some(key => key !== "text" && key !== "progress"))
           return "指定通道、附件等选项用 pa im send，详见 pa im send --help。";
         if (!native.has(e.name)) return "请用 shell 调用 pa";
       });
