@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { channel, client, environment, failure, isolation, quote, type Request } from "./channel.ts";
 import { installPresentation, labelSpeaker } from "./presentation.ts";
-import { cliEntries, declarationViews, entrypoints, forkDeclarations, forkReminders } from "./fork-view.ts";
+import { cliEntries, declarationViews, entrypoints, foldForkTask, forkDeclarations, forkReminders } from "./fork-view.ts";
 import { mountBranchTool, withBranchSchema } from "./branch-tool.ts";
 import { discussionCommand, discussionHelp } from "./topic.ts";
 
@@ -560,7 +560,7 @@ export function installCli(ctx: Context, config: { shellPath?: string; extension
         agent.session.snapshotEvents().findLast(e=>e.type==="step/start")?.data.step === branch.maxSteps)
         tail.push('检索预算已到最后一步。现在提交已核实的引用 JSON，无增量时交 {"refs":[]}。');
       const { projected, presentation } = present(messages, intro, tail, base?.presentation ?? shared?.presentation, rewind);
-      const shown = (branch ? forkReminders(projected) : projected).map(labelSpeaker);
+      const shown = (branch ? foldForkTask(forkReminders(projected)) : projected).map(labelSpeaker);
       // DSH's addition-only/in-history adapters rebuild tools from the session
       // header. That header describes execution, not the shared declaration list.
       const view = markAgentLoopRequest({ ...request, toolHistory: undefined, tools, messages: shown });

@@ -15,9 +15,17 @@ import { dreamOutcome, runDream } from "../bin/pa-agentmsg.ts";
 import { contextSources } from "../src/compaction.ts";
 import { createContextManager, decideSwap, excerpts, type SwapState } from "../src/context.ts";
 import { answeredByImSend, delegatedTool, isOurs, isToken, ownerId, ownerMessage, preStep, steerOwner, steerWithAttachments, stripWakeTokens, textOf, turnSettlements, unansweredToolStep, wake, type PaImGateway } from "../src/host.ts";
-import { apply, Config, imSender, promptFor, watchSourceRefs } from "../src/plugin.ts";
+import { apply, Config, imSender, promptFor, quotaSpent, watchSourceRefs } from "../src/plugin.ts";
 import { watchSpool, writeSpool } from "../src/spool.ts";
 import { registerMessenger, registerTools } from "../src/tools.ts";
+
+test("only an exhausted allowance pauses Watch, other failures keep their retries", () => {
+  const error = (message: string) => ({ kind: "error", error: { message, code: "PI_AI_ERROR" } });
+  assert.equal(quotaSpent(error("Codex error: The usage limit has been reached")), true);
+  assert.equal(quotaSpent(error("You have hit your ChatGPT usage limit (pro plan). Try again in ~20 min.")), true);
+  for (const text of ["rate_limit_exceeded", "WebSocket closed 1006", "context limit has been reached"]) assert.equal(quotaSpent(error(text)), false);
+  for (const reason of [undefined, { kind: "completed" }, { kind: "error" }]) assert.equal(quotaSpent(reason), false);
+});
 
 test("Watch binds only this batch of connector refs, including after a Dream", () => {
   const refs = ["desk:1", "L0/pa-sense%3Adesk:pa-sense%3Adesk%3A1:0", "L1/summary", "L2/user", "desk:1", "mail:inbox:2"];

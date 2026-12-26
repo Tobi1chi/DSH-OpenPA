@@ -3,6 +3,7 @@ import { channel } from "node:diagnostics_channel";
 import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setImmediate as nextTick, setTimeout as delay } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import { Context } from "@deepseek-ai/cordis";
@@ -457,4 +458,34 @@ test("the owner's stop ends the turn and its worker, stays quiet, and the next m
   assert.match(seen[3], /go on/);
   const reports = (view: string) => view.match(/"kind":"subagent-settled"/g)?.length;
   assert.deepEqual([reports(seen[2]), reports(seen[3])], [1, 1]);
+});
+
+test("a Watch check that meets an exhausted allowance waits without counting a failure or waking Main", { timeout: 10000 }, async t => {
+  const { ctx, parent, dataDir } = await host(t);
+  const calls: string[] = [];
+  class Model extends LlmAdapter {
+    async *stream(request: Parameters<LlmAdapter["stream"]>[0]): AsyncIterable<StreamChunk> {
+      calls.push(request.sessionId ?? "");
+      yield* [];
+      throw new Error("Codex error: The usage limit has been reached");
+    }
+  }
+  ctx.llm.registerAdapter(["fake"], new Model());
+  await ctx.plugin(DefaultModel, { provider: "fake", model: "scripted" }).await();
+  await ctx.plugin(agentmsg, { dataDir, heartbeatMinutes: 0 }).await();
+  await nextTick();
+  const at = Date.now();
+  await ctx.paAgentmsg.publish({ id: "mail-1", source: "pa-sense:mail", kind: "sense.mail.received",
+    occurredAt: new Date(at).toISOString(), summary: "虚构邮件", refs: ["mail:1"], trust: "external", asked: false });
+  const db = new DatabaseSync(join(dataDir, "agentmsg.db"), { readOnly: true });
+  t.after(() => db.close());
+  const read = () => db.prepare("SELECT state,attempt,due FROM checks").get() as { state: string; attempt: number; due: number };
+  for (let i = 0; i < 200 && !(calls.length && read().state === "pending"); i++) await delay(20);
+  await delay(1500);
+  assert.deepEqual([calls.length, parent.status], [1, "idle"]);
+  assert.match(calls[0], /^pa-watch-/);
+  const held = read();
+  assert.deepEqual([held.state, held.attempt], ["pending", 0]);
+  assert.ok(held.due - at >= 15 * 60_000);
+  assert.equal(db.prepare("SELECT count(*) n FROM inbox").get()?.n, 0);
 });

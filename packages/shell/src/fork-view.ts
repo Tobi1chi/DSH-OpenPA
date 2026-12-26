@@ -55,6 +55,32 @@ export function forkDeclarations(
   return [...common, ...extra.values()];
 }
 
+// Sibling branches share one history and differ only in their task. The
+// Codex backend reuses that history when just the last message is new, so the
+// environment and notices that follow a task join it, with the task at the end.
+export function foldForkTask(messages: readonly RequestMessage[]): RequestMessage[] {
+  const out: RequestMessage[] = [];
+  let task: RequestMessage | undefined;
+  let setup: RequestMessage["content"] = [];
+  const flush = () => {
+    if (task) out.push(setup.length ? { ...task, content: [...setup, ...task.content] } as RequestMessage : task);
+    task = undefined;
+    setup = [];
+  };
+  for (const m of messages) {
+    const kind = m.id === undefined ? undefined : (m.source as { kind: string } | undefined)?.kind;
+    if (task && m.role === "user" && (m.id === undefined || kind === "runtime-context") && m.content.every(b => b.type === "text")) {
+      for (const b of m.content) if (b.type === "text") setup = [...setup, { ...b, text: b.text + "\n\n" }];
+      continue;
+    }
+    flush();
+    if (m.role === "user" && kind === "pa-fork-task") task = m;
+    else out.push(m);
+  }
+  flush();
+  return out;
+}
+
 const guidance = '\n\nTo message other agents, use send_message({ agent: "<agent-name>", message: "..." }).';
 
 // DSH repeats the complete environment if just one tool hint disappears.
