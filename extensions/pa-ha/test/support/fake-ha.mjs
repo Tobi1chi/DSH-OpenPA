@@ -11,6 +11,7 @@ export async function startFakeHa({
   ignoreNextService = false,
   services = {},
   translations = {},
+  slowTranslations = 0,
   entities = {
     "light.study": { state: "off", attributes: { friendly_name: "书房灯" } },
     "sensor.temp": { state: "21.5", attributes: { friendly_name: "温度" } },
@@ -307,7 +308,9 @@ export async function startFakeHa({
       }
       if (msg.type === "get_services" || msg.type === "frontend/get_translations") {
         const result = msg.type === "get_services" ? catalog : { resources: translations };
-        ws.send(JSON.stringify({ id: msg.id, type: "result", success: true, result }));
+        const answer = JSON.stringify({ id: msg.id, type: "result", success: true, result });
+        if (msg.type !== "get_services" && slowTranslations) { setTimeout(() => ws.send(answer), slowTranslations); slowTranslations = 0; }
+        else ws.send(answer);
         return;
       }
       if (msg.type === "ping") {

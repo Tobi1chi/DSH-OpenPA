@@ -406,6 +406,8 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
     let closing = false;
     let nextId = 2;
     let catalogTimer;
+    let reading = false;
+    let again = false;
     let gone = false;
     const replies = new Map();
     // The first id belongs to the state subscription below.
@@ -424,10 +426,14 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
 
     // Services come and go in bursts while integrations load. One pending
     // refresh covers them all, and a failed one keeps the current commands.
+    // Reads never overlap, or a slow older list could replace a newer one.
     function refreshServices(delay) {
-      if (catalogTimer || !live()) return;
+      if (reading) again = true;
+      if (catalogTimer || reading || !live()) return;
       catalogTimer = setTimeout(async () => {
         catalogTimer = undefined;
+        reading = true;
+        again = false;
         try {
           const [services, texts] = await Promise.all([
             ask({ type: "get_services" }),
@@ -437,6 +443,8 @@ export function createHaBridge({ config, client, token, wsImpl = globalThis.WebS
         } catch (error) {
           if (live()) warn(`Home Assistant 服务列表未更新：${error instanceof HaError ? error.message : "处理失败。"}`);
         }
+        reading = false;
+        if (again) refreshServices(1_000);
       }, delay);
       catalogTimer.unref?.();
     }

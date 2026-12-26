@@ -42,6 +42,23 @@ function setup(server, overrides = {}) {
   return { config, client, bridge };
 }
 
+test("a service added during a slow read is not lost to the older list", async t => {
+  // Only the first translation reply is slow, longer than the event debounce.
+  const server = await startFakeHa({ services: { light: { turn_on: {} } }, slowTranslations: 1500 });
+  t.after(() => server.close());
+  const config = configFor(server, { control: "all", requestTimeoutMs: 3000 });
+  const lists = [];
+  const bridge = createHaBridge({ config, token: server.token, onServices: services => { lists.push(Object.keys(services)); },
+    client: createHaClient({ url: config.url, token: server.token }) });
+  t.after(() => bridge.stop());
+  bridge.start(makeSink());
+  assert.ok(await waitFor(() => server.wsMessages.some(message => message.type === "get_services")));
+  server.addService("fan", "toggle", {});
+  assert.ok(await waitFor(() => lists.length === 2));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(lists, [["light"], ["light", "fan"]]);
+});
+
 test("source observes state, emits one stable event per real change, and reads refs", async t => {
   const server = await startFakeHa();
   t.after(() => server.close());
