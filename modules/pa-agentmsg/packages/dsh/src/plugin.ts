@@ -122,6 +122,14 @@ declare module "@deepseek-ai/cordis" {
   interface Context { paAgentmsg: PaAgentmsg; paMobileSettings: MobileSettings; paMobileControl: MobileControl }
 }
 
+const quotaRetryMs = 15 * 60_000;
+// Only an exhausted allowance. A short rate limit still uses the normal retry.
+export function quotaSpent(reason: { kind: string; error?: unknown } | undefined) {
+  if (reason?.kind !== "error") return false;
+  const message = (reason.error as { message?: unknown } | undefined)?.message;
+  return typeof message === "string" && /usage[ _]limit[ _](?:has been )?reached|hit your ChatGPT usage limit|insufficient_quota/i.test(message);
+}
+
 export function watchSourceRefs(refs: readonly string[]) {
   return new Set(refs.filter(ref => !/^L[012]\//.test(ref) && /^[^:/\s]+:.+/.test(ref)));
 }
@@ -928,6 +936,10 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
             }});
           },signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
         if (!canShare()) return core.scheduler.discard(job);
+        if (quotaSpent(branch.reason)) {
+          logger.warn("模型额度已用完，关注检查暂停 15 分钟后再试。");
+          return core.scheduler.defer(job, quotaRetryMs);
+        }
         if (branch.reason?.kind !== "completed") throw Error("Watch branch incomplete");
         const parsed=JSON.parse(branch.text);
         if(Array.isArray(parsed)&&parsed.length===job.messages.length)results=parsed;

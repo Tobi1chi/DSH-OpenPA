@@ -12,7 +12,7 @@ import { SessionId } from "@deepseek-ai/dsh-session";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { installHost } from "./host.ts";
 import { installCli } from "../src/cli.ts";
-import { forkReminders } from "../src/fork-view.ts";
+import { foldForkTask, forkReminders } from "../src/fork-view.ts";
 
 type Request = Parameters<LlmAdapter["stream"]>[0];
 type Step = { name: string; args?: object; before?: () => void };
@@ -504,4 +504,43 @@ test("runtime snapshot projection preserves changed policy, identity, custom ins
   assert.equal(shortened[0], parent);
   assert.match(JSON.stringify(shortened[1].content), /本分支无 send_message/);
   assert.equal(forkReminders([scoped])[0], scoped);
+});
+
+test("sibling branches differ only in their last message, and later steps extend the first", async (t) => {
+  const { ctx, parent, requests, plan, send } = await host(t);
+  await send("first");
+  const text = (m: RequestMessage) => JSON.stringify([m.role, m.content]);
+  const watch = (task: string) => ctx.paFork.run({
+    parent, role: "watch", task, execution: "restricted", allowTools: ["memory_deep_search"] });
+  const mark = requests.length;
+  assert.equal((await watch("task one")).reason?.kind, "completed");
+  plan.push({ name: "memory_deep_search" });
+  assert.equal((await watch("task two")).reason?.kind, "completed");
+  const [one, two, again] = requests.slice(mark).map(r => r.messages.map(text));
+  assert.equal(one.length, two.length);
+  assert.deepEqual(one.slice(0, -1), two.slice(0, -1));
+  for (const [last, task] of [[one.at(-1), "task one"], [two.at(-1), "task two"]] as const) {
+    assert.match(last ?? "", /Permissions: watch.*task (one|two)"\}\]\]$/, "the task comes last");
+    assert.ok(last?.includes(task));
+  }
+  assert.deepEqual(again.slice(0, two.length), two, "a second step replays the first request unchanged");
+  assert.ok(again.length > two.length);
+  // Main moved on. The history the earlier branches saw is still a prefix.
+  await send("second");
+  const next = requests.length;
+  await watch("task three");
+  const three = requests[next].messages.map(text);
+  assert.deepEqual(three.slice(0, one.length - 1), one.slice(0, -1));
+});
+
+test("folding keeps anything that is not setup for the task in place", () => {
+  const from = (kind: string, text: string) => ({ ...msg(text), source: { kind } }) as unknown as RequestMessage;
+  const notice = { role: "user", content: [{ type: "text", text: "notice" }] } as RequestMessage;
+  const task = from("pa-fork-task", "task"), env = from("runtime-context", "env"), user = msg("hello");
+  assert.deepEqual(foldForkTask([env, user, notice]), [env, user, notice]);
+  assert.deepEqual(foldForkTask([user, task]), [user, task]);
+  const folded = foldForkTask([user, task, env, notice, user, notice]);
+  assert.deepEqual(folded.map(m => m.content.map(b => b.type === "text" ? b.text : b.type)),
+    [["hello"], ["env\n\n", "notice\n\n", "task"], ["hello"], ["notice"]]);
+  assert.equal(folded[1].id, task.id);
 });
